@@ -1,0 +1,110 @@
+name: 'NuGet.org Trusted Publishing Push'
+description: 'Push the packages built by dotnet-publish-library to nuget.org with a short-lived Trusted Publishing API key (no NUGET_API_KEY)'
+author: 'BAUER GROUP'
+
+# =============================================================================
+# Why an action in the caller's job and not a step in dotnet-publish-library.yml
+# =============================================================================
+# nuget.org matches a Trusted Publishing policy against the OIDC claims
+# `repository` and `job_workflow_ref`, and job_workflow_ref must start with
+# <owner>/<repo>/.github/workflows/ of the package repository
+# (NuGetGallery, GitHubTokenPolicyValidator). Inside the reusable workflow the
+# claim is bauer-group/automation-templates/.github/workflows/..., which no
+# policy of a library repository can match - the exchange is always refused.
+# A composite action runs inside the calling job, so job_workflow_ref names the
+# caller's own workflow file: the one the nuget.org policy lists.
+#
+# Usage (in the library repository's release workflow):
+#
+#   publish:                      # dotnet-publish-library.yml, push-to-nuget: false
+#     ...
+#   publish-nuget-org:
+#     needs: [release, publish]
+#     if: needs.publish.result == 'success'
+#     runs-on: ubuntu-latest
+#     timeout-minutes: 15
+#     permissions:
+#       id-token: write           # OIDC token for the nuget.org exchange
+#       contents: read
+#     steps:
+#       - uses: bauer-group/automation-templates/.github/actions/nuget-trusted-publish@main
+#         with:
+#           artifact-name: ${{ needs.publish.outputs.artifact-name }}
+#           nuget-user: ${{ secrets.NUGET_USER }}
+#
+# nuget.org policy: Repository Owner = repository owner, Repository = repository
+# name, Workflow File = file name of that release workflow (e.g.
+# dotnet-release.yml), owner = the organization that owns the packages.
+# =============================================================================
+
+inputs:
+  artifact-name:
+    description: 'Package artifact of the same workflow run - the artifact-name output of dotnet-publish-library.yml'
+    required: true
+  nuget-user:
+    description: 'nuget.org profile name of the user who created the Trusted Publishing policy. Not the organization (nuget.org refuses organizations here) and not an e-mail address.'
+    required: true
+  skip-duplicate:
+    description: 'Treat an already published version as success'
+    required: false
+    default: 'true'
+  push-symbols:
+    description: 'Also push the .snupkg symbol package next to each .nupkg'
+    required: false
+    default: 'true'
+  dotnet-version:
+    description: 'SDK used for dotnet nuget push'
+    required: false
+    default: '10.0.x'
+
+outputs:
+  pushed-count:
+    description: 'Number of .nupkg files pushed (versions skipped by skip-duplicate count as pushed)'
+    value: ${{ steps.push.outputs.pushed-count }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: 🔍 Check inputs
+      shell: bash
+      env:
+        ARTIFACT_NAME: ${{ inputs.artifact-name }}
+        NUGET_USER: ${{ inputs.nuget-user }}
+      run: |
+        if [ -z "$ARTIFACT_NAME" ]; then
+          echo "::error title=No package artifact::artifact-name is empty. Pass the artifact-name output of dotnet-publish-library.yml (needs.<job>.outputs.artifact-name)."
+          exit 1
+        fi
+        if [ -z "$NUGET_USER" ]; then
+          echo "::error title=No nuget.org user::nuget-user is empty. Set it to the nuget.org profile name of the user who created the Trusted Publishing policy (e.g. the organization secret NUGET_USER)."
+          exit 1
+        fi
+
+    - name: 📥 Download packages
+      uses: actions/download-artifact@v8
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: ${{ runner.temp }}/nuget-trusted-publish
+
+    - name: 🔧 Setup .NET SDK
+      uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: ${{ inputs.dotnet-version }}
+
+    # Requested right before the push: the key is valid for one hour and each
+    # OIDC token buys exactly one key.
+    - name: 🔐 NuGet login (OIDC → short-lived API key)
+      id: login
+      uses: NuGet/login@v1
+      with:
+        user: ${{ inputs.nuget-user }}
+
+    - name: 📤 Push to nuget.org
+      id: push
+      shell: bash
+      env:
+        NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        PACKAGE_DIR: ${{ runner.temp }}/nuget-trusted-publish
+        SKIP_DUPLICATE: ${{ inputs.skip-duplicate }}
+        PUSH_SYMBOLS: ${{ inputs.push-symbols }}
+      run: bash "$GITHUB_ACTION_PATH/push.sh"

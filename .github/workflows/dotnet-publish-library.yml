@@ -153,7 +153,12 @@ on:
         default: true
 
       nuget-auth-method:
-        description: 'NuGet authentication method (trusted-publishing or api-key)'
+        description: >-
+          NuGet.org authentication for push-to-nuget. 'api-key' pushes from this workflow with
+          the NUGET_API_KEY secret. 'trusted-publishing' cannot push from here (nuget.org matches
+          the policy against job_workflow_ref of the package repository): set push-to-nuget: false
+          and push from a job in your own workflow with .github/actions/nuget-trusted-publish,
+          fed by the artifact-name output. See docs/workflows/dotnet-publish-library.md.
         type: string
         required: false
         default: 'trusted-publishing'
@@ -278,6 +283,10 @@ on:
         description: 'Package version'
         value: ${{ jobs.build.outputs.version }}
 
+      artifact-name:
+        description: 'Name of the package artifact of this call (nuget-packages<suffix>), for a caller job that pushes it - e.g. with .github/actions/nuget-trusted-publish'
+        value: nuget-packages${{ jobs.build.outputs.artifact-suffix }}
+
       package-path:
         description: 'Path to main .nupkg file'
         value: ${{ jobs.build.outputs.package-path }}
@@ -326,10 +335,12 @@ on:
         description: 'Whether Windows validation build succeeded (only when enable-platform-matrix is true)'
         value: ${{ jobs.build-windows.outputs.build-succeeded || 'skipped' }}
 
+# No id-token: nothing here uses OIDC. nuget.org Trusted Publishing has to run in
+# the caller's own job (.github/actions/nuget-trusted-publish), and a called
+# workflow may only narrow what its caller grants.
 permissions:
   contents: write
   packages: write
-  id-token: write
   security-events: write
 
 jobs:
@@ -551,15 +562,24 @@ jobs:
             PUSH_ARGS="$PUSH_ARGS --skip-duplicate"
           fi
 
-          if [ "${{ inputs.nuget-auth-method }}" = "api-key" ] && [ -n "$NUGET_API_KEY" ]; then
+          if [ "${{ inputs.nuget-auth-method }}" = "api-key" ] && [ -z "$NUGET_API_KEY" ]; then
+            echo "::error title=NUGET_API_KEY is empty::nuget-auth-method is api-key but no NUGET_API_KEY reached this workflow. Pass it (secrets: inherit or secrets: NUGET_API_KEY), or switch to Trusted Publishing with .github/actions/nuget-trusted-publish (see docs/workflows/dotnet-publish-library.md). nuget.org API keys are limited to 30 days."
+            echo "pushed=false" >> "$GITHUB_OUTPUT"
+            exit 1
+          elif [ "${{ inputs.nuget-auth-method }}" = "api-key" ]; then
             echo "Using API key authentication"
             PUSH_ARGS="$PUSH_ARGS --api-key $NUGET_API_KEY"
           elif [ -n "$NUGET_API_KEY" ]; then
             echo "Using API key authentication (fallback)"
             PUSH_ARGS="$PUSH_ARGS --api-key $NUGET_API_KEY"
           else
-            echo "Using Trusted Publishing (OIDC)"
-            PUSH_ARGS="$PUSH_ARGS --api-key az"
+            # There used to be a "Trusted Publishing" branch here that pushed with the
+            # placeholder key "az" and could only fail. nuget.org matches a policy against
+            # job_workflow_ref, which inside this reusable workflow names
+            # bauer-group/automation-templates - never the package repository.
+            echo "::error title=Trusted Publishing cannot push from this workflow::nuget.org matches a Trusted Publishing policy against job_workflow_ref of the package repository, and this job runs in bauer-group/automation-templates. Set push-to-nuget: false and push from a job in your own release workflow with bauer-group/automation-templates/.github/actions/nuget-trusted-publish (artifact-name output of this workflow), or set nuget-auth-method: api-key with a NUGET_API_KEY secret. See docs/workflows/dotnet-publish-library.md."
+            echo "pushed=false" >> "$GITHUB_OUTPUT"
+            exit 1
           fi
 
           PUSHED_COUNT=0

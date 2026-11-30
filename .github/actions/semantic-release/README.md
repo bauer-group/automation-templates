@@ -218,7 +218,6 @@ on:
 permissions:
   contents: write
   packages: write
-  id-token: write
 
 jobs:
   release:
@@ -232,10 +231,33 @@ jobs:
     with:
       project-path: 'src/MyLibrary.sln'
       release-version: ${{ needs.release.outputs.version }}
-      push-to-nuget: true
+      push-to-nuget: false   # nuget.org is pushed by publish-nuget-org below
       push-to-github: true
     secrets: inherit
+
+  publish-nuget-org:
+    needs: [release, publish]
+    if: |
+      needs.release.outputs.release-created == 'true' &&
+      needs.publish.outputs.build-succeeded == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      id-token: write   # OIDC token for the nuget.org token exchange
+      contents: read
+    steps:
+      - uses: bauer-group/automation-templates/.github/actions/nuget-trusted-publish@main
+        with:
+          artifact-name: ${{ needs.publish.outputs.artifact-name }}
+          nuget-user: ${{ secrets.NUGET_USER }}
 ```
+
+NuGet Trusted Publishing cannot push from inside `dotnet-publish-library.yml`:
+nuget.org matches the policy against the OIDC claim `job_workflow_ref`, which there
+names `bauer-group/automation-templates`. The `publish-nuget-org` job pushes from your
+own workflow instead, so the nuget.org policy lists **this** workflow's file name, and
+`NUGET_USER` holds the nuget.org profile name of the user who created the policy. See
+[NuGet Authentication Methods](../../../docs/workflows/dotnet-publish-library.md#nuget-authentication-methods).
 
 ## Security: Dependency Code Runs Under Your Write Token
 

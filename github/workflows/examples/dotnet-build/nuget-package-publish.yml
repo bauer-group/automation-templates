@@ -39,6 +39,7 @@ jobs:
       include-source: true
       
       # Publishing
+      # nuget.org API keys are limited to 30 days since 2026 - Trusted Publishing is preferred (dotnet-publish-library.yml + nuget-trusted-publish action)
       push-to-nuget: true
       nuget-source: 'https://api.nuget.org/v3/index.json'
       

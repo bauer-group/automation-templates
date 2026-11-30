@@ -8,7 +8,11 @@
 # 1. Generate SNK file: sn -k MyProject.snk
 # 2. Convert to base64: base64 -w 0 MyProject.snk
 # 3. Add as GitHub secret: DOTNET_SIGNKEY_BASE64
-# 4. Configure Trusted Publishing on NuGet.org
+# 4. Configure Trusted Publishing on NuGet.org with Workflow File = this
+#    file's name (not dotnet-publish-library.yml): nuget.org is pushed by the
+#    publish-nuget-org job of this workflow, never from the reusable workflow
+# 5. Add secret NUGET_USER: nuget.org profile name of the policy's creator
+#    (see docs/workflows/dotnet-publish-library.md)
 # =============================================================================
 
 name: 🔐 Publish Signed NuGet Package
@@ -27,7 +31,6 @@ on:
 permissions:
   contents: write
   packages: write
-  id-token: write
   security-events: write
 
 jobs:
@@ -50,7 +53,7 @@ jobs:
       delay-sign: false
 
       # Publishing
-      push-to-nuget: true
+      push-to-nuget: false  # nuget.org is pushed by publish-nuget-org below
       push-to-github: true
 
       # Package options
@@ -59,3 +62,19 @@ jobs:
       deterministic-build: true
     secrets:
       DOTNET_SIGNKEY_BASE64: ${{ secrets.DOTNET_SIGNKEY_BASE64 }}
+
+  publish-nuget-org:
+    name: Publish to NuGet.org
+    needs: publish
+    if: needs.publish.outputs.build-succeeded == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      id-token: write  # OIDC token for the nuget.org token exchange
+      contents: read
+    steps:
+      - name: Push to nuget.org (Trusted Publishing)
+        uses: bauer-group/automation-templates/.github/actions/nuget-trusted-publish@main
+        with:
+          artifact-name: ${{ needs.publish.outputs.artifact-name }}
+          nuget-user: ${{ secrets.NUGET_USER }}

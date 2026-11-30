@@ -33,7 +33,6 @@ on:
 permissions:
   contents: write
   packages: write
-  id-token: write
   issues: write
   pull-requests: write
 
@@ -121,7 +120,6 @@ jobs:
     permissions:
       contents: write
       packages: write
-      id-token: write
       security-events: write
     with:
       project-path: 'src/MyApp.CLI/MyApp.CLI.csproj'
@@ -133,6 +131,30 @@ jobs:
       extra-msbuild-properties: '-p:KiotaSkip=true'
 
       # Publish
-      push-to-nuget: true
+      push-to-nuget: false  # nuget.org is pushed by publish-nuget-org below
       push-to-github: true
     secrets: inherit
+
+  # ==========================================================================
+  # NuGet.org push (Trusted Publishing, OIDC) — consumes the package artifact
+  # ==========================================================================
+  # Runs in this workflow because nuget.org matches the policy's Workflow
+  # File against this file, never against dotnet-publish-library.yml.
+  # Needs the secret NUGET_USER (see docs/workflows/dotnet-publish-library.md).
+  publish-nuget-org:
+    name: Publish to NuGet.org
+    needs: [release, publish]
+    if: |
+      needs.release.outputs.release-created == 'true' &&
+      needs.publish.outputs.build-succeeded == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      id-token: write  # OIDC token for the nuget.org token exchange
+      contents: read
+    steps:
+      - name: Push to nuget.org (Trusted Publishing)
+        uses: bauer-group/automation-templates/.github/actions/nuget-trusted-publish@main
+        with:
+          artifact-name: ${{ needs.publish.outputs.artifact-name }}
+          nuget-user: ${{ secrets.NUGET_USER }}

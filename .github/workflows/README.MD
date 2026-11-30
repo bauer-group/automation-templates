@@ -78,7 +78,7 @@ billed to the organization".
 
 #### 📚 [dotnet-publish-library.yml](./dotnet-publish-library.yml) - .NET Library / Tool Publish
 **Zweck:** Build, Test, Pack und Push von NuGet-Paketen (Libraries und `PackAsTool`-Tools)  
-**Features:** Trusted Publishing (OIDC), GitHub Packages, Multi-Package Support, optionales Strong-Name Signing
+**Features:** NuGet.org via Trusted Publishing (OIDC) mit der Action [`nuget-trusted-publish`](../actions/nuget-trusted-publish/action.yml) im Job des Aufrufers, GitHub Packages, Multi-Package Support, optionales Strong-Name Signing
 
 #### 🚢 [dotnet-publish-binaries.yml](./dotnet-publish-binaries.yml) - .NET Binary Publish
 **Zweck:** Self-contained Single-File Binaries pro RID bauen und als Release-Assets hochladen  

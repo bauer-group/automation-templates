@@ -12,7 +12,8 @@ Für die meisten Projekte werden folgende **Organization Secrets** benötigt:
 | `DOCKER_USERNAME` | Optional | Docker Hub Benutzername |
 | `DOCKER_PASSWORD` | Optional | Docker Hub Passwort/Token |
 | `GITLEAKS_LICENSE` | Optional | Gitleaks License (kostenlos), nur wenn Gitleaks eingeschaltet ist (opt-in) |
-| `NUGET_API_KEY` | Optional | NuGet.org API Key (Publishing) |
+| `NUGET_API_KEY` | Optional | NuGet.org API Key (Publishing) - seit 2026 höchstens 30 Tage gültig, Trusted Publishing bevorzugen |
+| `NUGET_USER` | Optional | nuget.org-Profilname des Users, der die Trusted-Publishing-Policy angelegt hat (nicht die Organisation, nicht die E-Mail) - für `.github/actions/nuget-trusted-publish` |
 | `DOTNET_NUGET_RESTORE_CREDENTIALS` | Optional | PAT (`read:packages`) für Restore aus privaten NuGet-Feeds |
 | `PYPI_API_TOKEN` | Optional | PyPI Publishing Token |
 | `TEAMS_WEBHOOK_URL` | Optional | Microsoft Teams Notifications |

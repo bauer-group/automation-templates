@@ -42,7 +42,6 @@ on:
 permissions:
   contents: write
   packages: write   # for GitHub Packages (tool path)
-  id-token: write   # for NuGet Trusted Publishing (tool path)
   issues: write
   pull-requests: write
   security-events: write
@@ -72,6 +71,11 @@ jobs:
   # ==========================================================================
   # Path 1: NuGet tool package (consumers: `dotnet tool install -g myapp`)
   # ==========================================================================
+  # publish-tool packs and pushes to GitHub Packages; publish-nuget-org pushes
+  # the same artifact to nuget.org via Trusted Publishing (OIDC). That push
+  # has to run in this workflow: nuget.org matches the policy's Workflow File
+  # against this file, never against dotnet-publish-library.yml. Needs the
+  # secret NUGET_USER (see docs/workflows/dotnet-publish-library.md).
   publish-tool:
     name: Publish Tool (NuGet)
     needs: release
@@ -80,9 +84,27 @@ jobs:
     with:
       project-path: 'src/MyApp.CLI/MyApp.CLI.csproj'
       release-version: ${{ needs.release.outputs.version }}
-      push-to-nuget: true
+      push-to-nuget: false   # nuget.org is pushed by publish-nuget-org below
       push-to-github: true
     secrets: inherit
+
+  publish-nuget-org:
+    name: Publish Tool to NuGet.org
+    needs: [release, publish-tool]
+    if: |
+      needs.release.outputs.release-created == 'true' &&
+      needs.publish-tool.outputs.build-succeeded == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      id-token: write   # OIDC token for the nuget.org token exchange
+      contents: read
+    steps:
+      - name: Push to nuget.org (Trusted Publishing)
+        uses: bauer-group/automation-templates/.github/actions/nuget-trusted-publish@main
+        with:
+          artifact-name: ${{ needs.publish-tool.outputs.artifact-name }}
+          nuget-user: ${{ secrets.NUGET_USER }}
 
   # ==========================================================================
   # Path 2: Self-contained binaries (consumers: downloads from the Release)

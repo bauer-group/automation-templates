@@ -25,7 +25,6 @@ on:
 permissions:
   contents: write
   packages: write
-  id-token: write
   security-events: write
 
 jobs:
@@ -62,10 +61,29 @@ jobs:
       collect-coverage: true
 
       # Publishing
-      push-to-nuget: true
+      push-to-nuget: false  # nuget.org is pushed by publish-nuget-org below
       push-to-github: true
 
       # Package options
       include-symbols: true
       deterministic-build: true
     secrets: inherit
+
+  # Push to NuGet.org via Trusted Publishing (OIDC). Runs in this workflow
+  # because nuget.org matches the policy's Workflow File against this file,
+  # never against dotnet-publish-library.yml. Needs the secret NUGET_USER.
+  publish-nuget-org:
+    name: Publish to NuGet.org
+    needs: publish
+    if: needs.publish.outputs.build-succeeded == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      id-token: write  # OIDC token for the nuget.org token exchange
+      contents: read
+    steps:
+      - name: Push to nuget.org (Trusted Publishing)
+        uses: bauer-group/automation-templates/.github/actions/nuget-trusted-publish@main
+        with:
+          artifact-name: ${{ needs.publish.outputs.artifact-name }}
+          nuget-user: ${{ secrets.NUGET_USER }}

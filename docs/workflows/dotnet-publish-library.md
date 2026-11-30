@@ -54,7 +54,6 @@ on:
 permissions:
   contents: write
   packages: write
-  id-token: write  # Required for Trusted Publishing
   security-events: write
 
 jobs:
@@ -62,10 +61,25 @@ jobs:
     uses: bauer-group/automation-templates/.github/workflows/dotnet-publish-library.yml@main
     with:
       project-path: 'src/MyLibrary/MyLibrary.csproj'
-      push-to-nuget: true
+      push-to-nuget: false   # nuget.org push happens in the job below
       push-to-github: true
     secrets: inherit
+
+  publish-nuget-org:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      id-token: write   # OIDC token for the nuget.org exchange
+      contents: read
+    steps:
+      - uses: bauer-group/automation-templates/.github/actions/nuget-trusted-publish@main
+        with:
+          artifact-name: ${{ needs.publish.outputs.artifact-name }}
+          nuget-user: ${{ secrets.NUGET_USER }}
 ```
+
+See [NuGet Authentication Methods](#nuget-authentication-methods) for the nuget.org policy.
 
 ### With Semantic Release Integration
 
@@ -139,31 +153,74 @@ The workflow supports two authentication methods for NuGet.org:
 
 #### 1. Trusted Publishing (OIDC) - Recommended
 
-Trusted Publishing uses OpenID Connect (OIDC) for secure, keyless authentication:
+Trusted Publishing exchanges the job's GitHub OIDC token for an API key that is valid
+for one hour - no long-lived `NUGET_API_KEY` to store or rotate.
+
+**It cannot run inside this reusable workflow.** nuget.org matches a policy against the
+token claims `repository` and `job_workflow_ref`, and `job_workflow_ref` must start with
+`<owner>/<repo>/.github/workflows/` of the package repository (NuGetGallery,
+`GitHubTokenPolicyValidator`). A job of this workflow carries
+`bauer-group/automation-templates/.github/workflows/dotnet-publish-library.yml`, so every
+exchange from here is refused. The push therefore runs in a job of your own release
+workflow, through the composite action
+[`.github/actions/nuget-trusted-publish`](../../.github/actions/nuget-trusted-publish/action.yml),
+which keeps `job_workflow_ref` on your workflow file:
 
 ```yaml
-permissions:
-  id-token: write  # Required for OIDC
-
 jobs:
   publish:
     uses: bauer-group/automation-templates/.github/workflows/dotnet-publish-library.yml@main
     with:
       project-path: 'src/MyLibrary.csproj'
-      push-to-nuget: true
-      nuget-auth-method: 'trusted-publishing'  # Default
+      push-to-nuget: false          # this workflow only builds, signs and packs
+      push-to-github: true
+    secrets: inherit
+
+  publish-nuget-org:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      id-token: write               # required for the OIDC token
+      contents: read
+    steps:
+      - uses: bauer-group/automation-templates/.github/actions/nuget-trusted-publish@main
+        with:
+          artifact-name: ${{ needs.publish.outputs.artifact-name }}
+          nuget-user: ${{ secrets.NUGET_USER }}
 ```
 
-**Setup on NuGet.org:**
-1. Go to NuGet.org > Manage Packages > Your Package > Trusted Publishers
-2. Add GitHub Actions as trusted publisher:
-   - Repository: `your-org/your-repo`
-   - Workflow: `dotnet-publish-library.yml` (or your calling workflow)
-   - Environment: `production` (optional)
+**Setup on nuget.org** (once per repository):
+
+1. Sign in as a user who administers the owning organization, open your user menu and
+   choose **Trusted Publishing**.
+2. Add a policy for GitHub Actions, owned by the organization that owns the packages:
+   - **Repository Owner:** `bauer-group`
+   - **Repository:** the library repository, e.g. `LIB-Shared-NET`
+   - **Workflow File:** the file name of the release workflow that contains the
+     `publish-nuget-org` job, e.g. `dotnet-release.yml` - file name only, and **not**
+     `dotnet-publish-library.yml`
+   - **Environment:** leave empty unless the job uses `environment:`
+   - **Scopes:** *Push new packages and package versions*, with a glob that covers every
+     package ID the repository ships (e.g. `BAUERGROUP.Shared.*`). *Push only new
+     versions* fails with 403 the first time a new project is added, and a too narrow
+     glob fails for the packages outside it.
+3. Store the nuget.org **profile name of the user who created the policy** as the
+   organization secret `NUGET_USER`, visible to the library repositories (visibility
+   *All repositories* or *Selected repositories* - *Private repositories* does not reach
+   a public library). nuget.org refuses an organization name here, and the profile name
+   is not the e-mail address.
+
+A policy can start out *temporarily active* for 7 days (usually for private
+repositories) until the first successful publish locks it to the repository and owner
+IDs; check its status on the Trusted Publishing page.
 
 #### 2. API Key (Fallback)
 
-For repositories without Trusted Publishing configured:
+For repositories without a Trusted Publishing policy. Since 2026-08-17 nuget.org issues
+API keys for at most 30 days, and keys created with a longer lifetime stopped working on
+2026-11-01 - a `NUGET_API_KEY` secret has to be rotated at least monthly. A push with an
+expired key fails with `403 The specified API key has expired`:
 
 ```yaml
 jobs:
@@ -451,7 +508,8 @@ for restore at all - restore authenticates with HTTP Basic and needs a PAT carry
 | `test-passed` | Test success status |
 | `test-skipped` | Tests skipped (no projects) |
 | `coverage-percentage` | Code coverage % |
-| `pushed-to-nuget` | NuGet.org publish status |
+| `artifact-name` | Name of this call's package artifact (`nuget-packages<suffix>`) - input of `nuget-trusted-publish` |
+| `pushed-to-nuget` | NuGet.org publish status (API-key push from this workflow) |
 | `pushed-to-github` | GitHub Packages publish status |
 | `has-windows-tfms` | Windows TFMs detected (platform matrix) |
 | `has-crossplatform-tfms` | Cross-platform TFMs detected (platform matrix) |
@@ -759,12 +817,21 @@ If you see "package already exists" errors:
 
 ### Trusted Publishing Fails
 
-If OIDC authentication fails:
+If `NuGet/login` returns no key or the push is refused:
 
-1. Verify `id-token: write` permission is set
-2. Check NuGet.org Trusted Publishers configuration
-3. Ensure repository and workflow match the configuration
-4. Try API key fallback: set `NUGET_API_KEY` secret
+1. The `publish-nuget-org` job has `permissions: id-token: write`
+2. The policy names your repository and the file name of **your** release workflow -
+   a policy on `dotnet-publish-library.yml` never matches
+3. `NUGET_USER` is the nuget.org profile name of the policy's creator, not the
+   organization and not an e-mail address
+4. A policy of a private repository that saw no publish within 7 days is inactive -
+   renew it on the Trusted Publishing page
+5. `Trusted Publishing cannot push from this workflow` from this reusable workflow means
+   `push-to-nuget: true` without any `NUGET_API_KEY`: switch to the `nuget-trusted-publish`
+   job above. With `nuget-auth-method: api-key` the error reads `NUGET_API_KEY is empty`
+   instead.
+6. `nuget-user is empty` from the action: the `NUGET_USER` secret is missing or not
+   visible to the repository (see step 3 of the setup)
 
 ### Tests Not Found
 

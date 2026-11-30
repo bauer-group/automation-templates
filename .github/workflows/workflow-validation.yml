@@ -130,6 +130,14 @@ jobs:
         shell: bash
         run: bash .github/actions/docker-build/tests/install-trivy.test.sh
 
+      # LIB-Shared-NET stopped reaching nuget.org when its API key expired, and the
+      # template's "trusted-publishing" branch only passed a placeholder key. Pins the
+      # push of the nuget-trusted-publish action: every .nupkg with the NuGet/login key,
+      # a partial publish fails, a missing key or package fails loudly.
+      - name: "🧪 nuget-trusted-publish: pushes every package with the OIDC key"
+        shell: bash
+        run: bash .github/actions/nuget-trusted-publish/tests/push.test.sh
+
       # Same failure class as the security-scan tests: attest-sbom produced a green
       # attestation that named the SBOM file instead of the image, so verifying the
       # image found nothing (#104). Pins image vs file mode, the inputs that select

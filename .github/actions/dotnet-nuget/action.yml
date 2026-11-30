@@ -762,12 +762,14 @@ runs:
           PUSH_ARGS="$PUSH_ARGS --skip-duplicate"
         fi
 
-        # Try Trusted Publishing first (OIDC), fall back to API key
+        # API key only. The former "Trusted Publishing" fallback pushed with the
+        # placeholder key 'az', which nuget.org always rejects. Trusted Publishing
+        # runs in the caller's own job: .github/actions/nuget-trusted-publish.
         if [ -n "${{ inputs.nuget-api-key }}" ]; then
           PUSH_ARGS="$PUSH_ARGS --api-key ${{ inputs.nuget-api-key }}"
         else
-          # Use 'az' for OIDC/Trusted Publishing
-          PUSH_ARGS="$PUSH_ARGS --api-key az"
+          echo "::error title=No NuGet.org API key::push-to-nuget is true but nuget-api-key is empty. This action has no Trusted Publishing login - pass nuget-api-key, or push with .github/actions/nuget-trusted-publish (OIDC) from your own workflow's job."
+          exit 1
         fi
 
         # Find ALL .nupkg files (not just the first one)

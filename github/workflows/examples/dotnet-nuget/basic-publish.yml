@@ -2,11 +2,21 @@
 # Basic NuGet Package Publish
 # =============================================================================
 # Simple workflow for publishing a .NET library to NuGet.org and GitHub Packages
-# on tag push. Uses Trusted Publishing (OIDC) for authentication.
+# on tag push. Uses Trusted Publishing (OIDC) for NuGet.org.
+#
+# Trusted Publishing cannot push from inside dotnet-publish-library.yml:
+# nuget.org matches the policy against the OIDC claim job_workflow_ref, which
+# there names bauer-group/automation-templates. The reusable workflow builds
+# and packs, the publish-nuget-org job of THIS workflow pushes to nuget.org.
 #
 # Prerequisites:
-# 1. Configure Trusted Publishing on NuGet.org for your package
-# 2. No secrets required for NuGet.org with Trusted Publishing
+# 1. Trusted Publishing policy on NuGet.org: Repository Owner + Repository =
+#    this repository, Workflow File = this file's name (not
+#    dotnet-publish-library.yml), scope "push new packages and package
+#    versions" with a glob covering your package IDs
+# 2. Secret NUGET_USER: nuget.org profile name of the user who created the
+#    policy (not the organization, not an e-mail address)
+# See docs/workflows/dotnet-publish-library.md, "NuGet Authentication Methods"
 # =============================================================================
 
 name: 📦 Publish NuGet Package
@@ -25,7 +35,6 @@ on:
 permissions:
   contents: write
   packages: write
-  id-token: write  # Required for NuGet Trusted Publishing
   security-events: write
 
 jobs:
@@ -44,10 +53,26 @@ jobs:
       collect-coverage: true
 
       # Publishing
-      push-to-nuget: true
+      push-to-nuget: false  # nuget.org is pushed by publish-nuget-org below
       push-to-github: true
 
       # Package options
       include-symbols: true
       deterministic-build: true
     secrets: inherit
+
+  publish-nuget-org:
+    name: Publish to NuGet.org
+    needs: publish
+    if: needs.publish.outputs.build-succeeded == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      id-token: write  # OIDC token for the nuget.org token exchange
+      contents: read
+    steps:
+      - name: Push to nuget.org (Trusted Publishing)
+        uses: bauer-group/automation-templates/.github/actions/nuget-trusted-publish@main
+        with:
+          artifact-name: ${{ needs.publish.outputs.artifact-name }}
+          nuget-user: ${{ secrets.NUGET_USER }}
