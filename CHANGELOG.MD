@@ -4,6 +4,16 @@ All notable changes to this project are documented here. This file is maintained
 automatically by [semantic-release](https://github.com/semantic-release/semantic-release)
 on every release to `main`.
 
+## [11.13.0](https://github.com/bauer-group/automation-templates/compare/v11.12.7...v11.13.0) (2026-11-30)
+
+### 🚀 Features
+
+* **dotnet:** added Trusted Publishing push for nuget.org ([d1d86f0](https://github.com/bauer-group/automation-templates/commit/d1d86f0e03da98bf1cd5d7ad8817c35d72f7d96f))
+
+### 🔧 Maintenance
+
+* **ci:** bump actions/dependency-review-action from 5.0.0 to 5.0.1 ([8a2f7f5](https://github.com/bauer-group/automation-templates/commit/8a2f7f5cf1125429b0f3c082ceaf49761d00b85b))
+
 ## [11.12.7](https://github.com/bauer-group/automation-templates/compare/v11.12.6...v11.12.7) (2026-11-24)
 
 ### 🐛 Bug Fixes
