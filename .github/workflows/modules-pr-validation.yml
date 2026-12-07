@@ -87,13 +87,52 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
           fetch-depth: 0
 
+      # wagoid resolves configFile in the CALLER's checkout and quietly falls back
+      # to plain @commitlint/config-conventional when the file is not there. Most
+      # callers carry no .github/config/commitlint.config.mjs, so the template's
+      # rules never reached them - above all the exemption for Dependabot's
+      # unwrappable body lines, and their Dependabot PRs failed
+      # body-max-line-length (LIB-BG-MCPCore #11). A caller's own file still wins.
+      # Without one, the template's copy is fetched from automation-templates@main
+      # (sparse: that one file) into the workspace, the only place the action's
+      # container can read. A failed fetch keeps the old fallback and warns.
+      - name: 📥 Resolve Commitlint Config
+        id: commitlint-config
+        if: inputs.enable-commit-lint == true
+        shell: bash
+        run: |
+          CALLER_CONFIG=".github/config/commitlint.config.mjs"
+          TEMPLATE_DIR=".automation-templates"
+          TEMPLATE_CONFIG="$TEMPLATE_DIR/$CALLER_CONFIG"
+          TEMPLATE_REPO="https://github.com/bauer-group/automation-templates.git"
+
+          if [ -f "$CALLER_CONFIG" ]; then
+            echo "Using this repository's own $CALLER_CONFIG"
+            echo "config-file=$CALLER_CONFIG" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # http.lowSpeed* aborts a stalled transfer instead of hanging the job.
+          if git clone --quiet --depth 1 --branch main --filter=blob:none --no-checkout \
+              -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 \
+              "$TEMPLATE_REPO" "$TEMPLATE_DIR" \
+            && git -C "$TEMPLATE_DIR" sparse-checkout set --no-cone "/$CALLER_CONFIG" \
+            && git -C "$TEMPLATE_DIR" checkout --quiet \
+            && [ -f "$TEMPLATE_CONFIG" ]; then
+            echo "No $CALLER_CONFIG in this repository - using the template's copy from bauer-group/automation-templates@main"
+            echo "config-file=$TEMPLATE_CONFIG" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning title=Commitlint config::Could not fetch the template's $CALLER_CONFIG - linting with plain @commitlint/config-conventional instead, so Dependabot commits are not exempt from its line limits."
+            echo "config-file=$CALLER_CONFIG" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: 📋 Validate Conventional Commits
         id: commits
         if: inputs.enable-commit-lint == true
         continue-on-error: true
         uses: wagoid/commitlint-github-action@v6
         with:
-          configFile: .github/config/commitlint.config.mjs
+          configFile: ${{ steps.commitlint-config.outputs.config-file }}
           failOnWarnings: false
 
       # Secrets-only scan keeps PRs fast; the full vuln/SCA sweep stays in the

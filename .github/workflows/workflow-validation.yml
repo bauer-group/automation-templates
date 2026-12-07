@@ -328,6 +328,15 @@ jobs:
         shell: bash
         run: bash .github/workflows/tests/ai-issue-summary-labels.test.sh
 
+      # commitlint read its config from the caller's checkout only, so callers
+      # without one linted with plain config-conventional and their Dependabot PRs
+      # failed body-max-line-length (LIB-BG-MCPCore #11). Pins the caller's own
+      # file first, the sparse fetch of the template's copy otherwise, and the old
+      # fallback with a warning when that fetch fails.
+      - name: "🧪 pr-validation: callers without a commitlint config get the template's"
+        shell: bash
+        run: bash .github/workflows/tests/pr-validation-commitlint-config.test.sh
+
   # The integration the unit test cannot reach: a real pull_request event, a token
   # that cannot list the pull request's commits, and the real download, checksum
   # check and commit range. In a private repository that is what
