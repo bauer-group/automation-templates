@@ -144,7 +144,7 @@ else
 fi
 
 # Comments may name the host; no command line may use it (issue #136).
-if grep -hv '^[[:space:]]*#' "$ACTION_FILE" "$FORK_WORKFLOW" | grep -q 'get\.trivy\.dev\|trivy/main/contrib/install\.sh'; then
+if grep -q 'get\.trivy\.dev\|trivy/main/contrib/install\.sh' <<< "$(grep -hv '^[[:space:]]*#' "$ACTION_FILE" "$FORK_WORKFLOW")"; then
   fail "neither docker-build nor fork-docker-build runs Trivy's install.sh"
 else
   pass "neither docker-build nor fork-docker-build runs Trivy's install.sh"

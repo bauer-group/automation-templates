@@ -547,12 +547,12 @@ expect_eq "failed after the tag: committed images" "$(out commit-images)" '["app
 expect_eq "failed after the tag: retry-commit" "$(out retry-commit)" true
 expect_eq "failed after the tag: details heading" "$(details "$FAKE/env" | head -n 1)" \
   "Release retried - the previous run failed after its release was tagged:"
-if details "$FAKE/env" | grep -qF "Failed run: $SERVER/$REPO/actions/runs/110 (failure)"; then
+if grep -qF "Failed run: $SERVER/$REPO/actions/runs/110 (failure)" <<< "$(details "$FAKE/env")"; then
   pass "failed after the tag: failed run in the details"
 else
   fail "failed after the tag: failed run in the details" "$(details "$FAKE/env" | tr '\n' '|')"
 fi
-if details "$FAKE/env" | grep -q "Base image digest changed"; then fail "failed after the tag: no digest-change section" "present"; else pass "failed after the tag: no digest-change section"; fi
+if grep -q "Base image digest changed" <<< "$(details "$FAKE/env")"; then fail "failed after the tag: no digest-change section" "present"; else pass "failed after the tag: no digest-change section"; fi
 
 # Write-back consumers push "chore: update Dockerfile version" after the
 # tag. That is not a base image commit, so the retry still gets its own.
@@ -1044,7 +1044,7 @@ else
 fi
 run_step check CONFIG_FILE="$CFG" RESOLVED_IMAGES="$RESOLVED"; expect_rc "drift, resolved: the check succeeds" $? 0
 expect_eq "drift, resolved: the real tag's new digest is an update" "$(out new-images)" '["python"]'
-if details "$FAKE/env" | grep -qF -- "- python (python:3.15-alpine)"; then pass "drift, resolved: the commit names the real tag"; else fail "drift, resolved: the commit names the real tag" "$(details "$FAKE/env" | tr '\n' '|')"; fi
+if grep -qF -- "- python (python:3.15-alpine)" <<< "$(details "$FAKE/env")"; then pass "drift, resolved: the commit names the real tag"; else fail "drift, resolved: the commit names the real tag" "$(details "$FAKE/env" | tr '\n' '|')"; fi
 if grep -qF "python: python:3.15-alpine (FROM in src/app/Dockerfile)" "$FAKE/log"; then pass "drift, resolved: the log names the Dockerfile"; else fail "drift, resolved: the log names the Dockerfile" "missing"; fi
 
 # The step does not fail for an entry: the job fails in its last step, after
@@ -1249,7 +1249,7 @@ run_step release UPDATED_IMAGES_JSON='["app","engine"]' UPDATE_DETAILS=$'Base im
 expect_rc "release: step succeeds" $? 0
 expect_eq "release: pushed" "$(origin_subject)" "chore(deps): update base image app, engine [skip ci]"
 expect_eq "release: commit-sha is the pushed commit" "$(out commit-sha)" "$(git -C "$FAKE/origin.git" rev-parse HEAD)"
-if git -C "$FAKE/origin.git" log -1 --format=%B | grep -q "^- app (x)$"; then pass "release: details in the body"; else fail "release: details in the body" "missing"; fi
+if grep -q "^- app (x)$" <<< "$(git -C "$FAKE/origin.git" log -1 --format=%B)"; then pass "release: details in the body"; else fail "release: details in the body" "missing"; fi
 
 reset release-commit-mode
 run_step release TARGET_WORKFLOW="" UPDATED_IMAGES_JSON='["app"]' UPDATE_DETAILS="x"
@@ -1388,7 +1388,7 @@ COMMITS=$(origin_count)
 cycle; expect_rc "cycle 3 (failed after the tag): succeeds" $? 0
 expect_eq "cycle 3: new release commit pushed" "$(origin_count)" "$((COMMITS + 1))"
 expect_eq "cycle 3: release commit subject" "$(origin_subject)" "$BASE_SUBJECT"
-if git -C "$FAKE/origin.git" log -1 --format=%B | grep -qF "Failed run: $SERVER/$REPO/actions/runs/202 (failure)"; then
+if grep -qF "Failed run: $SERVER/$REPO/actions/runs/202 (failure)" <<< "$(git -C "$FAKE/origin.git" log -1 --format=%B)"; then
   pass "cycle 3: failed run named in the commit"
 else
   fail "cycle 3: failed run named in the commit" "$(git -C "$FAKE/origin.git" log -1 --format=%B | tr '\n' '|')"

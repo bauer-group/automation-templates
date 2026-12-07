@@ -97,7 +97,9 @@ static_check() {
 }
 step_has() {
   local name="$1" step="$2" pattern="$3"
-  if step_yaml "$step" | grep -qF -- "$pattern"; then
+  # Captured first: under pipefail `awk | grep -q` reports "not found" when
+  # grep exits on the match and awk, still writing, is killed by SIGPIPE.
+  if grep -qF -- "$pattern" <<< "$(step_yaml "$step")"; then
     pass "$name"
   else
     fail "$name" "'$pattern' not found in step $step"
@@ -135,7 +137,7 @@ step_has "real updates are still stored only after every earlier step succeeded"
 step_has "real updates are not stored in a dry run" persist "          && inputs.dry-run != true"
 step_has "persist stores only the real updates" persist \
   "VARIABLE_UPDATES: \${{ steps.base-images.outputs.variable-updates }}"
-if step_yaml persist | grep -q "migration"; then
+if grep -q "migration" <<< "$(step_yaml persist)"; then
   fail "persist does not see migrations" "the step mentions them"
 else
   pass "persist does not see migrations"

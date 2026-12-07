@@ -386,7 +386,7 @@ expect_eq "base image and dependencies: one commit" "$(origin_count)" "2"
 expect_eq "base image and dependencies: requirements pushed" "$(pushed_files)" "requirements.txt"
 expect_eq "base image and dependencies: push CI kept (no [skip ci])" "$(origin_subject)" \
   "fix(deps): automated maintenance update"
-if git -C "$FAKE/origin.git" log -1 --format=%b main | grep -q "Base image updates: python-alpine"; then
+if grep -q "Base image updates: python-alpine" <<< "$(git -C "$FAKE/origin.git" log -1 --format=%b main)"; then
   pass "base image and dependencies: body names the image"
 else
   fail "base image and dependencies: body names the image" "$(git -C "$FAKE/origin.git" log -1 --format=%b main)"
