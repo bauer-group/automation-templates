@@ -1,10 +1,12 @@
 name: 🏷️ Pull Request Labeler
 
 # This workflow automatically labels and triages pull requests
-# It runs on pull_request_target to have write permissions for PRs from forks
+# It runs on pull_request: GitHub blocks pull_request_target in public repositories
+# since 2026-12-02. Pull requests from forks get a read-only token there, so every
+# job that writes is skipped for them (the module skips its own job).
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, synchronize, reopened]
 
 permissions:
@@ -15,7 +17,9 @@ jobs:
   # Basic labeling using GitHub's labeler action
   basic-labeler:
     name: 📁 File-based Labels
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/labeler@v6
         with:
@@ -42,7 +46,8 @@ jobs:
     name: 🎨 Custom Labels
     needs: [basic-labeler, advanced-triage]
     runs-on: ubuntu-latest
-    if: github.event.pull_request.draft == false
+    timeout-minutes: 10
+    if: github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository
     steps:
       - name: Check PR Status
         id: pr-status
@@ -86,7 +91,8 @@ jobs:
     name: 📢 Notify
     needs: [advanced-triage]
     runs-on: ubuntu-latest
-    if: always()
+    timeout-minutes: 10
+    if: always() && github.event.pull_request.head.repo.full_name == github.repository
     steps:
       - name: Comment PR with Label Info
         env:

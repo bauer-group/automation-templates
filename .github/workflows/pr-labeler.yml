@@ -44,7 +44,10 @@ on:
         description: 'GitHub Token with pull-requests write permission'
         required: false
         
-  pull_request_target:
+  # pull_request, not pull_request_target: GitHub blocks pull_request_target in
+  # public repositories since 2026-12-02. Fork pull requests are skipped by the
+  # module, because their token cannot write labels.
+  pull_request:
     types: [opened, edited, synchronize, reopened]
 
 permissions:

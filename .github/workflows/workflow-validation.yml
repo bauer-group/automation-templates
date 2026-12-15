@@ -337,6 +337,13 @@ jobs:
         shell: bash
         run: bash .github/workflows/tests/pr-validation-commitlint-config.test.sh
 
+      # pull_request_target is blocked in public repositories since 2026-12-02, so
+      # every public caller of the labeler ended as startup_failure. Pins the
+      # pull_request trigger, the fork skip (read-only token) and the timeout.
+      - name: "🧪 pr-labeler: pull_request trigger, forks skipped, timeout"
+        shell: bash
+        run: bash .github/workflows/tests/pr-labeler-trigger.test.sh
+
   # The integration the unit test cannot reach: a real pull_request event, a token
   # that cannot list the pull request's commits, and the real download, checksum
   # check and commit range. In a private repository that is what
