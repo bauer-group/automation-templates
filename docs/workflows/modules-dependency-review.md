@@ -15,7 +15,9 @@ base vs. head dependency graph, so a risky dependency is caught **before merge**
 - **Severity threshold** — configurable (`low` → `critical`)
 
 > **Trigger requirement:** this module reads the pull-request diff, so the calling workflow
-> **must** be triggered by `pull_request` (or `pull_request_target`).
+> **must** be triggered by `pull_request`. Do not use `pull_request_target`: GitHub blocks it
+> by default in public repositories since 2026-12-02, and such a run ends as `startup_failure`
+> without any job.
 
 ## Quick Start
 

@@ -61,6 +61,12 @@ Organized configuration files for GitHub Actions workflows and modules.
 ### 🤖 Issue Automation (`issues/`)
 **Modules:** `modules-issue-automation.yml`, `modules-ai-issue-summary.yml`
 
+> **Trigger:** call `modules-issue-automation.yml` on `issues: [labeled]` and
+> `pull_request: [labeled]`. Do not use `pull_request_target`: GitHub blocks it by default in
+> public repositories since 2026-12-02 (`startup_failure`). Pull requests from forks are
+> skipped, their token is read-only; on pull requests the module reads `label-actions.yml`
+> from the base commit, so a pull request cannot change the actions applied to itself.
+
 - **`label-actions.yml`** - Automated actions based on issue/PR labels
   - Close issues with specific messages (support, feature, duplicate)
   - Add comments and additional labels

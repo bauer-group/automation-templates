@@ -12,7 +12,10 @@ name: 🤖 Issue AI Summary
 on:
   issues:
     types: [opened]
-  pull_request_target:
+  # pull_request, not pull_request_target: GitHub blocks pull_request_target in
+  # public repositories since 2026-12-02. Pull requests from forks get a read-only
+  # token and no secrets there, so the job below skips them.
+  pull_request:
     types: [opened]
 
 permissions:
@@ -24,7 +27,7 @@ permissions:
 jobs:
   summarize-new-issue:
     name: Generate AI Summary
-    if: github.event_name == 'issues' || github.event_name == 'pull_request_target'
+    if: github.event_name == 'issues' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
     uses: bauer-group/automation-templates/.github/workflows/modules-ai-issue-summary.yml@main
     with:
       summary-type: 'brief'           # Options: brief, detailed, technical, user-friendly

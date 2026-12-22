@@ -665,7 +665,7 @@ jobs:
 | **🟢 Repository Cleanup** | Available | Automated repository maintenance | `uses: {{REPO_FULL_NAME}}/.github/workflows/repository-cleanup.yml@main` |
 | **🟢 Coolify Deploy** | Available | Coolify deployment automation | `uses: {{REPO_FULL_NAME}}/.github/workflows/coolify-deploy.yml@main` |
 | **🟡 AI Issue Summary** | Paused - being reworked, see [#105](https://github.com/bauer-group/automation-templates/issues/105) | AI-powered issue summarization | - |
-| **🟢 Issue Automation** | Available | Automated issue management | `uses: {{REPO_FULL_NAME}}/.github/workflows/issue-automation.yml@main` |
+| **🟢 Issue Automation** | Available | Automated issue management | `uses: {{REPO_FULL_NAME}}/.github/workflows/modules-issue-automation.yml@main` |
 | **🟢 PR Labeler** | Available | Automated pull request labeling | `uses: {{REPO_FULL_NAME}}/.github/workflows/pr-labeler.yml@main` |
 
 ### 📋 Repository Management Workflows

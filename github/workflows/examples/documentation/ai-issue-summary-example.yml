@@ -12,7 +12,10 @@ name: 🤖 AI-Powered Issue Analysis
 on:
   issues:
     types: [opened, edited]
-  pull_request_target:
+  # pull_request, not pull_request_target: GitHub blocks pull_request_target in
+  # public repositories since 2026-12-02. Pull requests from forks get a read-only
+  # token and no secrets there, so the jobs that handle pull requests skip them.
+  pull_request:
     types: [opened, edited]
   workflow_dispatch:
     inputs:
@@ -31,7 +34,7 @@ jobs:
   # Basic summary for all new issues/PRs
   basic-summary:
     name: 📝 Basic Summary
-    if: github.event.action == 'opened'
+    if: github.event.action == 'opened' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     uses: bauer-group/automation-templates/.github/workflows/modules-ai-issue-summary.yml@main
     with:
       summary-type: 'brief'
@@ -170,7 +173,7 @@ jobs:
   # PR description enhancer
   pr-description:
     name: 📋 PR Description
-    if: github.event_name == 'pull_request_target' && github.event.action == 'opened'
+    if: github.event_name == 'pull_request' && github.event.action == 'opened' && github.event.pull_request.head.repo.full_name == github.repository
     uses: bauer-group/automation-templates/.github/workflows/modules-ai-issue-summary.yml@main
     with:
       summary-type: 'technical'

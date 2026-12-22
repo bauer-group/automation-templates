@@ -161,8 +161,9 @@ runs:
         # They must never be interpolated into the script body: a quoted heredoc stops
         # expansion of the CONTENT, but expression substitution happens before bash ever
         # parses the script - so a body containing the terminator line closes the heredoc
-        # early and everything after it executes as shell. Reachable unauthenticated via
-        # pr-labeler.yml's pull_request_target trigger.
+        # early and everything after it executes as shell. Anyone who can open a pull
+        # request controls them, and a caller still on pull_request_target (as
+        # pr-labeler.yml was until 2026-12) runs this step with a write token.
         PR_TITLE="$EVENT_PR_TITLE"
         PR_BODY="$EVENT_PR_BODY"
 
@@ -223,8 +224,9 @@ runs:
         # They must never be interpolated into the script body: a quoted heredoc stops
         # expansion of the CONTENT, but expression substitution happens before bash ever
         # parses the script - so a body containing the terminator line closes the heredoc
-        # early and everything after it executes as shell. Reachable unauthenticated via
-        # pr-labeler.yml's pull_request_target trigger.
+        # early and everything after it executes as shell. Anyone who can open a pull
+        # request controls them, and a caller still on pull_request_target (as
+        # pr-labeler.yml was until 2026-12) runs this step with a write token.
         BRANCH_NAME="$EVENT_HEAD_REF"
         PR_TITLE="$EVENT_PR_TITLE"
 
