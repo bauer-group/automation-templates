@@ -358,6 +358,13 @@ jobs:
         shell: bash
         run: bash .github/workflows/tests/issue-automation-labels.test.sh
 
+      # The two fixes above, generalised: no YAML file in the repository - workflow,
+      # action, shipped example or tool config - names pull_request_target outside
+      # comments, unless it is allow-listed in the test with a reason (none is).
+      - name: "🧪 workflows: the blocked PR-target trigger appears nowhere"
+        shell: bash
+        run: bash .github/workflows/tests/pull-request-target-trigger.test.sh
+
   # The integration the unit test cannot reach: a real pull_request event, a token
   # that cannot list the pull request's commits, and the real download, checksum
   # check and commit range. In a private repository that is what
