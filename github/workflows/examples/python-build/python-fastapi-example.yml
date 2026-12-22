@@ -19,6 +19,14 @@ jobs:
   # Use reusable Python build workflow with custom configuration
   test-and-build:
     name: Test & Build FastAPI App
+    # python-build.yml calls modules-code-quality.yml, which declares
+    # `pull-requests: write`. GitHub checks that when the run starts, even with
+    # enable-sonar off, so the workflow-level grant above is not enough. checks:
+    # write is for the test report the build job publishes.
+    permissions:
+      contents: read
+      checks: write
+      pull-requests: write    # required by modules-code-quality.yml
     uses: bauer-group/automation-templates/.github/workflows/python-build.yml@main
     with:
       # Python Configuration
