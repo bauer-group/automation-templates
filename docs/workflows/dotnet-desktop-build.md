@@ -89,8 +89,8 @@ jobs:
       artifact-retention-days: 30
       
     secrets:
-      SIGNING_CERTIFICATE: ${{ secrets.CODE_SIGNING_CERT }}
-      CERTIFICATE_PASSWORD: ${{ secrets.CERT_PASSWORD }}
+      DOTNET_SIGNING_CERTIFICATE_BASE64: ${{ secrets.DOTNET_SIGNING_CERTIFICATE_BASE64 }}
+      DOTNET_SIGNING_CERTIFICATE_PASSWORD: ${{ secrets.DOTNET_SIGNING_CERTIFICATE_PASSWORD }}
 ```
 
 ## Configuration Options
@@ -320,8 +320,8 @@ publish-type: 'msix'
    ```
 
 3. **Add to GitHub Secrets**:
-   - `SIGNING_CERTIFICATE`: Contents of `cert_base64.txt`
-   - `CERTIFICATE_PASSWORD`: Certificate password
+   - `DOTNET_SIGNING_CERTIFICATE_BASE64`: Contents of `cert_base64.txt`
+   - `DOTNET_SIGNING_CERTIFICATE_PASSWORD`: Certificate password
 
 ### Usage in Workflow
 
@@ -330,8 +330,8 @@ with:
   sign-output: true
   timestamp-server: 'http://timestamp.digicert.com'
 secrets:
-  SIGNING_CERTIFICATE: ${{ secrets.CODE_SIGNING_CERT }}
-  CERTIFICATE_PASSWORD: ${{ secrets.CERT_PASSWORD }}
+  DOTNET_SIGNING_CERTIFICATE_BASE64: ${{ secrets.DOTNET_SIGNING_CERTIFICATE_BASE64 }}
+  DOTNET_SIGNING_CERTIFICATE_PASSWORD: ${{ secrets.DOTNET_SIGNING_CERTIFICATE_PASSWORD }}
 ```
 
 ## Configuration Files
@@ -403,8 +403,8 @@ jobs:
       configurations: '["Release"]'
       platforms: '["x64", "x86"]'
     secrets:
-      SIGNING_CERTIFICATE: ${{ secrets.CERT }}
-      CERTIFICATE_PASSWORD: ${{ secrets.CERT_PWD }}
+      DOTNET_SIGNING_CERTIFICATE_BASE64: ${{ secrets.DOTNET_SIGNING_CERTIFICATE_BASE64 }}
+      DOTNET_SIGNING_CERTIFICATE_PASSWORD: ${{ secrets.DOTNET_SIGNING_CERTIFICATE_PASSWORD }}
 ```
 
 ### Multi-Project Solution

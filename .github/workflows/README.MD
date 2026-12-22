@@ -172,8 +172,6 @@ jobs:
     uses: ./.github/workflows/modules-semantic-release.yml
     with:
       dry-run: false
-    secrets:
-      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 ```
 
 ## 📊 Workflow-Matrix

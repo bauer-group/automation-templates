@@ -117,9 +117,9 @@ jobs:
       build-docker: true
       
     secrets:
-      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
-      DOCKER_USERNAME: ${{ secrets.DOCKER_USER }}
-      DOCKER_PASSWORD: ${{ secrets.DOCKER_PASS }}
+      NPM_REGISTRY_PUBLISH_TOKEN: ${{ secrets.NPM_REGISTRY_PUBLISH_TOKEN }}
+      DOCKER_REGISTRY_USERNAME: ${{ secrets.DOCKER_REGISTRY_USERNAME }}
+      DOCKER_REGISTRY_PASSWORD: ${{ secrets.DOCKER_REGISTRY_PASSWORD }}
 ```
 
 ## Configuration Options
@@ -294,10 +294,10 @@ See [Self-Hosted Runner Documentation](../self-hosted-runners.md) for details.
 
 | Secret | Description | Required |
 |--------|-------------|----------|
-| `NPM_TOKEN` | NPM auth token | For NPM publishing |
-| `GITHUB_TOKEN` | GitHub token | For GitHub Packages |
-| `DOCKER_USERNAME` | Docker username | For Docker push |
-| `DOCKER_PASSWORD` | Docker password | For Docker push |
+| `NPM_REGISTRY_PUBLISH_TOKEN` | npm auth token (not needed with `publish-provenance: true`, the default) | For npm publishing |
+| `GITHUB_PACKAGES_TOKEN` | Token for GitHub Packages (falls back to `GITHUB_TOKEN`) | For GitHub Packages |
+| `DOCKER_REGISTRY_USERNAME` | Docker registry username | For Docker push |
+| `DOCKER_REGISTRY_PASSWORD` | Docker registry password | For Docker push |
 | `CODECOV_TOKEN` | Codecov token | For coverage upload |
 | `SONARQUBE_TOKEN` | Self-hosted SonarQube Server token | When `enable-sonar: true` |
 | `SONARQUBE_HOST_URL` | Self-hosted SonarQube Server URL | When `enable-sonar: true` |
@@ -362,7 +362,7 @@ jobs:
       publish-package: true
       publish-registry: 'npm'
     secrets:
-      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+      NPM_REGISTRY_PUBLISH_TOKEN: ${{ secrets.NPM_REGISTRY_PUBLISH_TOKEN }}
 ```
 
 ### React Application
@@ -482,7 +482,7 @@ jobs:
       publish-registry: 'npm'
       version: ${{ github.ref_name }}
     secrets:
-      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+      NPM_REGISTRY_PUBLISH_TOKEN: ${{ secrets.NPM_REGISTRY_PUBLISH_TOKEN }}
 ```
 
 ### NPM OIDC Trusted Publishing
@@ -598,8 +598,8 @@ with:
   docker-registry: 'ghcr.io'
   docker-image-name: '${{ github.repository }}'
 secrets:
-  DOCKER_USERNAME: ${{ github.actor }}
-  DOCKER_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+  DOCKER_REGISTRY_USERNAME: ${{ github.actor }}
+  DOCKER_REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
 ```
 
 ## Best Practices

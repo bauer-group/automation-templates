@@ -116,9 +116,9 @@ jobs:
       push-to-nuget: true
       
     secrets:
-      NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
-      DOCKER_USERNAME: ${{ secrets.DOCKER_USER }}
-      DOCKER_PASSWORD: ${{ secrets.DOCKER_PASS }}
+      DOTNET_NUGET_PUBLISH_API_KEY: ${{ secrets.DOTNET_NUGET_PUBLISH_API_KEY }}
+      DOCKER_REGISTRY_USERNAME: ${{ secrets.DOCKER_REGISTRY_USERNAME }}
+      DOCKER_REGISTRY_PASSWORD: ${{ secrets.DOCKER_REGISTRY_PASSWORD }}
 ```
 
 ## Configuration Options
@@ -269,9 +269,9 @@ See [Self-Hosted Runner Documentation](../self-hosted-runners.md) for details.
 
 | Secret | Description | Required |
 |--------|-------------|----------|
-| `NUGET_API_KEY` | NuGet API key | When pushing packages |
-| `DOCKER_USERNAME` | Docker username | When pushing images |
-| `DOCKER_PASSWORD` | Docker password | When pushing images |
+| `DOTNET_NUGET_PUBLISH_API_KEY` | NuGet API key for publishing to NuGet.org or a private feed | When pushing packages |
+| `DOCKER_REGISTRY_USERNAME` | Docker registry username | When pushing images |
+| `DOCKER_REGISTRY_PASSWORD` | Docker registry password | When pushing images |
 | `CODECOV_TOKEN` | Codecov token | For coverage upload |
 | `SONARQUBE_TOKEN` | Self-hosted SonarQube Server token | When `enable-sonar: true` |
 | `SONARQUBE_HOST_URL` | Self-hosted SonarQube Server URL | When `enable-sonar: true` |
@@ -402,8 +402,8 @@ jobs:
       docker-registry: 'ghcr.io'
       docker-image-name: '${{ github.repository }}'
     secrets:
-      DOCKER_USERNAME: ${{ github.actor }}
-      DOCKER_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+      DOCKER_REGISTRY_USERNAME: ${{ github.actor }}
+      DOCKER_REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
 ```
 
 ### Class Library with NuGet
@@ -418,7 +418,7 @@ jobs:
       include-symbols: true
       push-to-nuget: true
     secrets:
-      NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+      DOTNET_NUGET_PUBLISH_API_KEY: ${{ secrets.DOTNET_NUGET_PUBLISH_API_KEY }}
 ```
 
 ### Signed Assembly Build
