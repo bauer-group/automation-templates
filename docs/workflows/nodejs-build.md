@@ -38,7 +38,7 @@ on:
 
 jobs:
   build:
-    uses: your-org/automation-templates/.github/workflows/nodejs-build.yml@main
+    uses: bauer-group/automation-templates/.github/workflows/nodejs-build.yml@main
     with:
       node-version: '22.x'
       package-manager: 'npm'
@@ -58,7 +58,7 @@ jobs:
       contents: read
       pull-requests: write    # required by modules-code-quality.yml
       # packages: write / id-token: write — add when publishing
-    uses: your-org/automation-templates/.github/workflows/nodejs-build.yml@main
+    uses: bauer-group/automation-templates/.github/workflows/nodejs-build.yml@main
     with:
       node-version: '22.x'
     secrets: inherit
@@ -81,7 +81,7 @@ See [GHCR internal visibility](../ghcr-internal-visibility.md) for the full ceil
 ```yaml
 jobs:
   build:
-    uses: your-org/automation-templates/.github/workflows/nodejs-build.yml@main
+    uses: bauer-group/automation-templates/.github/workflows/nodejs-build.yml@main
     with:
       # Node.js Configuration
       node-version: '22.x'
@@ -353,7 +353,7 @@ test-command: 'bun test'
 ```yaml
 jobs:
   publish:
-    uses: your-org/automation-templates/.github/workflows/nodejs-build.yml@main
+    uses: bauer-group/automation-templates/.github/workflows/nodejs-build.yml@main
     with:
       node-version: '22.x'
       build-command: 'npm run build'
@@ -370,7 +370,7 @@ jobs:
 ```yaml
 jobs:
   build-react:
-    uses: your-org/automation-templates/.github/workflows/nodejs-build.yml@main
+    uses: bauer-group/automation-templates/.github/workflows/nodejs-build.yml@main
     with:
       node-version: '22.x'
       build-command: 'npm run build'
@@ -385,7 +385,7 @@ jobs:
 ```yaml
 jobs:
   build-nextjs:
-    uses: your-org/automation-templates/.github/workflows/nodejs-build.yml@main
+    uses: bauer-group/automation-templates/.github/workflows/nodejs-build.yml@main
     with:
       node-version: '22.x'
       build-command: 'npm run build'
@@ -399,7 +399,7 @@ jobs:
 ```yaml
 jobs:
   build-monorepo:
-    uses: your-org/automation-templates/.github/workflows/nodejs-build.yml@main
+    uses: bauer-group/automation-templates/.github/workflows/nodejs-build.yml@main
     with:
       package-manager: 'pnpm'
       is-monorepo: true
@@ -420,7 +420,7 @@ jobs:
         node: ['20.x', '22.x', '24.x']
         pm: [npm, yarn, pnpm]
     
-    uses: your-org/automation-templates/.github/workflows/nodejs-build.yml@main
+    uses: bauer-group/automation-templates/.github/workflows/nodejs-build.yml@main
     with:
       node-version: ${{ matrix.node }}
       package-manager: ${{ matrix.pm }}
@@ -476,7 +476,7 @@ on:
 
 jobs:
   publish:
-    uses: your-org/automation-templates/.github/workflows/nodejs-build.yml@main
+    uses: bauer-group/automation-templates/.github/workflows/nodejs-build.yml@main
     with:
       publish-package: true
       publish-registry: 'npm'
@@ -695,9 +695,9 @@ with:
 
 ## Support
 
-- 📚 [Documentation](https://github.com/your-org/automation-templates)
-- 🐛 [Issues](https://github.com/your-org/automation-templates/issues)
-- 💬 [Discussions](https://github.com/your-org/automation-templates/discussions)
+- 📚 [Documentation](https://github.com/bauer-group/automation-templates)
+- 🐛 [Issues](https://github.com/bauer-group/automation-templates/issues)
+- 💬 [Discussions](https://github.com/bauer-group/automation-templates/discussions)
 - 📧 [Contact](mailto:devops@your-org.com)
 
 ## License

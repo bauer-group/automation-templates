@@ -182,7 +182,7 @@ jobs:
     name: 🧹 Execute Scheduled Maintenance
     needs: pre-maintenance-check
     if: needs.pre-maintenance-check.outputs.maintenance-approved == 'true'
-    uses: ./.github/workflows/modules-repository-cleanup.yml
+    uses: bauer-group/automation-templates/.github/workflows/modules-repository-cleanup.yml@main
     
     with:
       # Use maintenance configuration profile

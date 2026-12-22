@@ -20,7 +20,7 @@ jobs:
   handle-labeled-issue:
     name: Handle Labeled Issue/PR
     if: github.event_name == 'issues' || github.event_name == 'pull_request'
-    uses: ./.github/workflows/modules-issue-automation.yml
+    uses: bauer-group/automation-templates/.github/workflows/modules-issue-automation.yml@main
     with:
       action: 'auto'  # Automatically determine action from config
       label-config-path: '.github/config/issues/label-actions.yml'

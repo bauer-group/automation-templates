@@ -196,7 +196,7 @@ jobs:
     name: 🔥 Execute Aggressive Cleanup
     needs: [safety-validation, backup-reminder]
     if: needs.safety-validation.outputs.proceed-with-cleanup == 'true'
-    uses: ./.github/workflows/modules-repository-cleanup.yml
+    uses: bauer-group/automation-templates/.github/workflows/modules-repository-cleanup.yml@main
     
     with:
       # Repository configuration

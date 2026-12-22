@@ -12,7 +12,7 @@ on:
 
 jobs:
   create-msix:
-    uses: ./.github/workflows/dotnet-desktop-build.yml
+    uses: bauer-group/automation-templates/.github/workflows/dotnet-desktop-build.yml@main
     with:
       # Build Configuration
       dotnet-version: '8.0.x'

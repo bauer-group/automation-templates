@@ -30,7 +30,7 @@ jobs:
         # active LTS and current lines.
       fail-fast: false
     
-    uses: ./.github/workflows/nodejs-build.yml
+    uses: bauer-group/automation-templates/.github/workflows/nodejs-build.yml@main
     with:
       node-version: ${{ matrix.node }}
       package-manager: ${{ matrix.package-manager }}

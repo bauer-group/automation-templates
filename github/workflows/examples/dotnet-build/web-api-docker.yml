@@ -21,7 +21,7 @@ jobs:
     permissions:
       contents: read
       packages: write
-    uses: ./.github/workflows/dotnet-build.yml
+    uses: bauer-group/automation-templates/.github/workflows/dotnet-build.yml@main
     with:
       # .NET Configuration
       dotnet-version: '8.0.x'

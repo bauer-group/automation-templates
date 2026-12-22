@@ -184,7 +184,10 @@ Use the `/.github/config/` structure:
 
 ### Test Examples
 
-Create test workflows in `github/workflows/examples/` directories:
+Create test workflows in `github/workflows/examples/` directories. Examples are
+copied into other repositories, so they call the templates by their full remote
+name pinned to `@main`. A local `uses: ./.github/workflows/...` path only resolves
+inside this repository and breaks as soon as the example is copied:
 
 ```yaml
 name: Test Example - Node.js Build
@@ -198,12 +201,16 @@ on:
 
 jobs:
   test-nodejs-build:
-    uses: ./.github/workflows/nodejs-build.yml
+    permissions:
+      contents: read
+      pull-requests: write    # required by modules-code-quality.yml
+    uses: bauer-group/automation-templates/.github/workflows/nodejs-build.yml@main
     with:
-      node-versions: '["20", "22", "24"]'
+      enable-matrix: true
+      matrix-node: '["20", "22", "24"]'
       package-manager: 'npm'
     secrets:
-      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+      NPM_REGISTRY_PUBLISH_TOKEN: ${{ secrets.NPM_REGISTRY_PUBLISH_TOKEN }}
 ```
 
 ## 📚 Documentation Standards

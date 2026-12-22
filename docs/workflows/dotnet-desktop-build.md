@@ -39,7 +39,7 @@ on:
 
 jobs:
   build:
-    uses: your-org/automation-templates/.github/workflows/dotnet-desktop-build.yml@main
+    uses: bauer-group/automation-templates/.github/workflows/dotnet-desktop-build.yml@main
     with:
       dotnet-version: '8.0.x'
       solution-path: 'src/MyApp.sln'
@@ -52,7 +52,7 @@ jobs:
 ```yaml
 jobs:
   build:
-    uses: your-org/automation-templates/.github/workflows/dotnet-desktop-build.yml@main
+    uses: bauer-group/automation-templates/.github/workflows/dotnet-desktop-build.yml@main
     with:
       # .NET Configuration
       dotnet-version: '8.0.x'
@@ -395,7 +395,7 @@ on:
 
 jobs:
   build:
-    uses: your-org/automation-templates/.github/workflows/dotnet-desktop-build.yml@main
+    uses: bauer-group/automation-templates/.github/workflows/dotnet-desktop-build.yml@main
     with:
       solution-path: 'src/WpfApp.sln'
       publish-type: 'single-file'
@@ -420,7 +420,7 @@ jobs:
           - path: 'src/App2/App2.csproj'
             type: 'self-contained'
     
-    uses: your-org/automation-templates/.github/workflows/dotnet-desktop-build.yml@main
+    uses: bauer-group/automation-templates/.github/workflows/dotnet-desktop-build.yml@main
     with:
       project-path: ${{ matrix.project.path }}
       publish-type: ${{ matrix.project.type }}
@@ -431,7 +431,7 @@ jobs:
 ```yaml
 jobs:
   create-msix:
-    uses: your-org/automation-templates/.github/workflows/dotnet-desktop-build.yml@main
+    uses: bauer-group/automation-templates/.github/workflows/dotnet-desktop-build.yml@main
     with:
       solution-path: 'src/StoreApp.sln'
       create-msix: true
@@ -548,9 +548,9 @@ with:
 
 ## Support
 
-- 📚 [Documentation](https://github.com/your-org/automation-templates)
-- 🐛 [Issues](https://github.com/your-org/automation-templates/issues)
-- 💬 [Discussions](https://github.com/your-org/automation-templates/discussions)
+- 📚 [Documentation](https://github.com/bauer-group/automation-templates)
+- 🐛 [Issues](https://github.com/bauer-group/automation-templates/issues)
+- 💬 [Discussions](https://github.com/bauer-group/automation-templates/discussions)
 - 📧 [Contact](mailto:devops@your-org.com)
 
 ## License

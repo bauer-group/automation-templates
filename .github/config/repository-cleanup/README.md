@@ -97,7 +97,7 @@ safety:
 ```yaml
 jobs:
   cleanup:
-    uses: ./.github/workflows/modules-repository-cleanup.yml
+    uses: bauer-group/automation-templates/.github/workflows/modules-repository-cleanup.yml@main
     with:
       config-profile: 'conservative'
       dry-run: true
@@ -107,7 +107,7 @@ jobs:
 ```yaml
 jobs:
   cleanup:
-    uses: ./.github/workflows/modules-repository-cleanup.yml
+    uses: bauer-group/automation-templates/.github/workflows/modules-repository-cleanup.yml@main
     with:
       config-profile: 'aggressive'
       dry-run: false
@@ -118,7 +118,7 @@ jobs:
 ```yaml
 jobs:
   cleanup:
-    uses: ./.github/workflows/modules-repository-cleanup.yml
+    uses: bauer-group/automation-templates/.github/workflows/modules-repository-cleanup.yml@main
     with:
       config-profile: 'custom'
       cleanup-workflow-runs: true
@@ -137,6 +137,6 @@ jobs:
 ## 📞 Support
 
 For questions about repository cleanup configuration:
-- Review the [Repository Cleanup Action Documentation](./.github/actions/repository-cleanup/README.md)
-- Check the [Module Workflow Documentation](./.github/workflows/modules-repository-cleanup.yml)
+- Review the [Repository Cleanup Action Documentation](../../actions/repository-cleanup/README.md)
+- Check the [Module Workflow Documentation](../../workflows/modules-repository-cleanup.yml)
 - Open an issue in the automation templates repository

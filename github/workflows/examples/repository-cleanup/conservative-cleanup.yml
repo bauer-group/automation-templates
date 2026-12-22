@@ -104,7 +104,7 @@ jobs:
     name: 🧹 Execute Conservative Cleanup
     needs: validate-inputs
     if: needs.validate-inputs.outputs.proceed-with-cleanup == 'true'
-    uses: ./.github/workflows/modules-repository-cleanup.yml
+    uses: bauer-group/automation-templates/.github/workflows/modules-repository-cleanup.yml@main
     
     with:
       # Repository configuration

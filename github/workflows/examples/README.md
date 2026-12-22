@@ -95,7 +95,7 @@ github/workflows/examples/
 3. **Modify the configuration** to match your project structure
 4. **Update the `uses:` statement** to reference this repository:
    ```yaml
-   uses: your-org/automation-templates/.github/workflows/[workflow-name].yml@main
+   uses: bauer-group/automation-templates/.github/workflows/[workflow-name].yml@main
    ```
 
 ## Available Reusable Workflows

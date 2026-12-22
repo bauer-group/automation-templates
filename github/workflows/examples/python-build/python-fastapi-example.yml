@@ -19,7 +19,7 @@ jobs:
   # Use reusable Python build workflow with custom configuration
   test-and-build:
     name: Test & Build FastAPI App
-    uses: ./.github/workflows/python-build.yml
+    uses: bauer-group/automation-templates/.github/workflows/python-build.yml@main
     with:
       # Python Configuration
       python-version: "3.12"

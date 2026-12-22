@@ -18,7 +18,7 @@ permissions:
 jobs:
   build:
     name: Build & Test Application
-    uses: ./.github/workflows/python-build.yml
+    uses: bauer-group/automation-templates/.github/workflows/python-build.yml@main
     with:
       # Basic Configuration
       python-version: "3.12"

@@ -386,7 +386,7 @@ test-coverage-threshold: 80
 ```yaml
 jobs:
   ci:
-    uses: ./.github/workflows/php-build.yml@main
+    uses: bauer-group/automation-templates/.github/workflows/php-build.yml@main
     with:
       run-tests: true
       run-phpcs: true
@@ -395,7 +395,7 @@ jobs:
   cd:
     needs: ci
     if: github.ref == 'refs/heads/main'
-    uses: ./.github/workflows/php-build.yml@main
+    uses: bauer-group/automation-templates/.github/workflows/php-build.yml@main
     with:
       run-tests: false
       deploy-to: 'production'

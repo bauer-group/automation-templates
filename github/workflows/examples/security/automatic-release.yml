@@ -35,7 +35,7 @@ jobs:
   pr-validation:
     name: PR Quality Gate
     if: github.event_name == 'pull_request'
-    uses: ./.github/workflows/modules-pr-validation.yml
+    uses: bauer-group/automation-templates/.github/workflows/modules-pr-validation.yml@main
     with:
       enable-security-scan: true
       enable-license-check: true
@@ -53,7 +53,7 @@ jobs:
   security-scan:
     name: Security Analysis
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    uses: ./.github/workflows/modules-security-scan.yml
+    uses: bauer-group/automation-templates/.github/workflows/modules-security-scan.yml@main
     with:
       scan-engine: ${{ inputs.security-engine || 'gitleaks' }}  # opt-in, see pr-validation
       scan-type: 'all'
@@ -64,7 +64,7 @@ jobs:
   license-compliance:
     name: License Compliance
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    uses: ./.github/workflows/modules-license-compliance.yml
+    uses: bauer-group/automation-templates/.github/workflows/modules-license-compliance.yml@main
     with:
       fail-on-forbidden: false
       fail-on-unknown: false
@@ -77,7 +77,7 @@ jobs:
     name: Release Management
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [security-scan, license-compliance]
-    uses: ./.github/workflows/modules-semantic-release.yml
+    uses: bauer-group/automation-templates/.github/workflows/modules-semantic-release.yml@main
     with:
       target-branch: 'main'
       dry-run: false
@@ -88,7 +88,7 @@ jobs:
     name: Generate Artifacts
     if: needs.release-management.outputs.release-created == 'true'
     needs: release-management
-    uses: ./.github/workflows/modules-artifact-generation.yml
+    uses: bauer-group/automation-templates/.github/workflows/modules-artifact-generation.yml@main
     with:
       artifact-types: ${{ inputs.artifact-types || 'source' }}
       tag-name: ${{ needs.release-management.outputs.tag-name }}

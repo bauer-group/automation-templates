@@ -37,7 +37,7 @@ jobs:
   
   build-monorepo:
     needs: detect-changes
-    uses: ./.github/workflows/nodejs-build.yml
+    uses: bauer-group/automation-templates/.github/workflows/nodejs-build.yml@main
     with:
       node-version: '22.x'
       package-manager: 'pnpm'

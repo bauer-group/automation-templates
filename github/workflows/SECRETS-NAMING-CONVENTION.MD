@@ -172,7 +172,7 @@ gh secret set DOTNET_SIGNING_CERTIFICATE_BASE64 --env production
 ```yaml
 jobs:
   build:
-    uses: ./.github/workflows/dotnet-desktop-build.yml
+    uses: bauer-group/automation-templates/.github/workflows/dotnet-desktop-build.yml@main
     with:
       # The package source key in the repository's nuget.config, spelled EXACTLY.
       # NuGet's lookup is case-sensitive on Linux and case-insensitive on Windows.
@@ -189,7 +189,7 @@ jobs:
 ```yaml
 jobs:
   publish:
-    uses: ./.github/workflows/nodejs-build.yml
+    uses: bauer-group/automation-templates/.github/workflows/nodejs-build.yml@main
     secrets:
       NPM_REGISTRY_PUBLISH_TOKEN: ${{ secrets.NPM_REGISTRY_PUBLISH_TOKEN }}
       GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -199,7 +199,7 @@ jobs:
 ```yaml
 jobs:
   docker:
-    uses: ./.github/workflows/dotnet-build.yml
+    uses: bauer-group/automation-templates/.github/workflows/dotnet-build.yml@main
     secrets:
       DOCKER_REGISTRY_USERNAME: ${{ secrets.DOCKER_REGISTRY_USERNAME }}
       DOCKER_REGISTRY_PASSWORD: ${{ secrets.DOCKER_REGISTRY_PASSWORD }}

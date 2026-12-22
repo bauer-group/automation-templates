@@ -31,7 +31,7 @@ jobs:
             platform: x86
       fail-fast: false
     
-    uses: ./.github/workflows/dotnet-desktop-build.yml
+    uses: bauer-group/automation-templates/.github/workflows/dotnet-desktop-build.yml@main
     with:
       dotnet-version: ${{ matrix.dotnet }}
       configurations: '["${{ matrix.config }}"]'

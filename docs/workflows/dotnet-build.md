@@ -39,7 +39,7 @@ on:
 
 jobs:
   build:
-    uses: your-org/automation-templates/.github/workflows/dotnet-build.yml@main
+    uses: bauer-group/automation-templates/.github/workflows/dotnet-build.yml@main
     with:
       dotnet-version: '8.0.x'
       project-path: 'src/MyProject.csproj'
@@ -57,7 +57,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: write    # required by modules-code-quality.yml
-    uses: your-org/automation-templates/.github/workflows/dotnet-build.yml@main
+    uses: bauer-group/automation-templates/.github/workflows/dotnet-build.yml@main
     with:
       dotnet-version: '8.0.x'
     secrets: inherit
@@ -80,7 +80,7 @@ See [GHCR internal visibility](../ghcr-internal-visibility.md) for the full ceil
 ```yaml
 jobs:
   build:
-    uses: your-org/automation-templates/.github/workflows/dotnet-build.yml@main
+    uses: bauer-group/automation-templates/.github/workflows/dotnet-build.yml@main
     with:
       # .NET Configuration
       dotnet-version: '8.0.x'
@@ -394,7 +394,7 @@ for restore at all - restore authenticates with HTTP Basic and needs a PAT carry
 ```yaml
 jobs:
   build-api:
-    uses: your-org/automation-templates/.github/workflows/dotnet-build.yml@main
+    uses: bauer-group/automation-templates/.github/workflows/dotnet-build.yml@main
     with:
       project-path: 'src/WebApi.csproj'
       build-docker: true
@@ -411,7 +411,7 @@ jobs:
 ```yaml
 jobs:
   build-library:
-    uses: your-org/automation-templates/.github/workflows/dotnet-build.yml@main
+    uses: bauer-group/automation-templates/.github/workflows/dotnet-build.yml@main
     with:
       project-path: 'src/MyLibrary.csproj'
       create-package: true
@@ -428,7 +428,7 @@ For projects with `SignAssembly=true` in `.csproj` or `Directory.Build.props`:
 ```yaml
 jobs:
   build-signed:
-    uses: your-org/automation-templates/.github/workflows/dotnet-build.yml@main
+    uses: bauer-group/automation-templates/.github/workflows/dotnet-build.yml@main
     with:
       project-path: 'MyLibrary.sln'
       # Path must match AssemblyOriginatorKeyFile in your project
@@ -452,7 +452,7 @@ The workflow decodes `DOTNET_SIGNKEY_BASE64` and creates the SNK file at the spe
 ```yaml
 jobs:
   build-blazor:
-    uses: your-org/automation-templates/.github/workflows/dotnet-build.yml@main
+    uses: bauer-group/automation-templates/.github/workflows/dotnet-build.yml@main
     with:
       project-path: 'src/BlazorApp.csproj'
       publish: true
@@ -466,7 +466,7 @@ jobs:
 ```yaml
 jobs:
   build-microservice:
-    uses: your-org/automation-templates/.github/workflows/dotnet-build.yml@main
+    uses: bauer-group/automation-templates/.github/workflows/dotnet-build.yml@main
     with:
       project-path: 'src/Microservice.csproj'
       runtime: 'linux-musl-x64'
@@ -486,7 +486,7 @@ jobs:
         dotnet: ['6.0.x', '8.0.x']
         configuration: [Debug, Release]
     
-    uses: your-org/automation-templates/.github/workflows/dotnet-build.yml@main
+    uses: bauer-group/automation-templates/.github/workflows/dotnet-build.yml@main
     with:
       dotnet-version: ${{ matrix.dotnet }}
       configuration: ${{ matrix.configuration }}
@@ -709,9 +709,9 @@ verbosity: 'diagnostic'
 
 ## Support
 
-- 📚 [Documentation](https://github.com/your-org/automation-templates)
-- 🐛 [Issues](https://github.com/your-org/automation-templates/issues)
-- 💬 [Discussions](https://github.com/your-org/automation-templates/discussions)
+- 📚 [Documentation](https://github.com/bauer-group/automation-templates)
+- 🐛 [Issues](https://github.com/bauer-group/automation-templates/issues)
+- 💬 [Discussions](https://github.com/bauer-group/automation-templates/discussions)
 - 📧 [Contact](mailto:devops@your-org.com)
 
 ## License
