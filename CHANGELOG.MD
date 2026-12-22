@@ -4,6 +4,14 @@ All notable changes to this project are documented here. This file is maintained
 automatically by [semantic-release](https://github.com/semantic-release/semantic-release)
 on every release to `main`.
 
+## [11.13.3](https://github.com/bauer-group/automation-templates/compare/v11.13.2...v11.13.3) (2026-12-22)
+
+### 🐛 Bug Fixes
+
+* **issue-automation:** skipped empty label lists in label actions ([c7b6a8c](https://github.com/bauer-group/automation-templates/commit/c7b6a8c3debc39aa25f50b33a674e5b77e9ea1cd))
+* **issue-automation:** stopped pasting label names into scripts ([3c436ea](https://github.com/bauer-group/automation-templates/commit/3c436ea76f82e6ea81d714a999a4f3ec52d3b876))
+* **issue-automation:** switched to the pull_request trigger ([7f01faa](https://github.com/bauer-group/automation-templates/commit/7f01faa1c2ce0627e4ec485af3a6d4eef9f0abf6))
+
 ## [11.13.2](https://github.com/bauer-group/automation-templates/compare/v11.13.1...v11.13.2) (2026-12-15)
 
 ### 🐛 Bug Fixes
