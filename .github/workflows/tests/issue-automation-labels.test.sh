@@ -12,7 +12,8 @@
 #   - a label name with an apostrophe, a space or a command substitution is
 #     matched against the configuration as it is, and nothing in it executes;
 #   - close, comment, add_labels and remove_labels call gh as configured, a
-#     dry run calls nothing, an unconfigured label is skipped;
+#     dry run calls nothing, an unconfigured label is skipped, an empty list
+#     adds or removes nothing;
 #   - the repository placeholder in a comment is replaced;
 #   - an unreadable configuration fails the step instead of passing silently.
 #
@@ -89,6 +90,12 @@ needs info:
 
 silent:
   action: comment
+
+no extras:
+  action: comment
+  comment: Nothing to add.
+  add_labels: []
+  remove_labels: [""]
 EOF
 
 # details <ISSUE_NUMBER> <PR_NUMBER> <ISSUE_LABELS_JSON> <PR_LABELS_JSON>: runs the
@@ -159,6 +166,12 @@ echo "process: an entry without a comment"
 process '["silent"]'
 check "the step succeeds" "$?" 0
 check "gh is not called" "$(wc -l < "$WORK/run/gh.log" | tr -d ' ')" 0
+
+echo "process: empty add_labels and remove_labels"
+process '["no extras"]'
+check "the step succeeds" "$?" 0
+check "only the comment is posted, no empty label reaches gh" "$(cat "$WORK/run/gh.log")" \
+  'gh [issue] [comment] [7] [--body] [Nothing to add.]'
 
 echo "process: dry run"
 process "$LABELS_JSON" true

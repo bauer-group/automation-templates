@@ -271,7 +271,11 @@ jobs:
           if value is None:
               value = os.environ["DEFAULT"]
           if isinstance(value, list):
-              print("\n".join(str(item) for item in value))
+              # An empty list or item prints nothing: an empty line would reach
+              # gh as an empty label name and fail the step.
+              items = [str(item) for item in value if item not in (None, "")]
+              if items:
+                  print("\n".join(items))
           elif value != "":
               # A comment may contain the repository placeholder. It is built
               # in two parts so that the runner does not substitute it here.
