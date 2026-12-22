@@ -109,6 +109,13 @@ jobs:
     name: Release Management
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [test, security-scan, license-compliance]
+    # Release exactly the commit the gates above checked. If main has moved
+    # on meanwhile, semantic-release publishes nothing ("local branch is
+    # behind the remote one") and the newer commit's own run releases it
+    # after passing its own gates. One release at a time per branch.
+    concurrency:
+      group: release-${{ github.ref }}
+      cancel-in-progress: false
     uses: bauer-group/automation-templates/.github/workflows/modules-semantic-release.yml@main
     # modules-semantic-release.yml requests these; a called workflow can never hold more than its caller grants
     permissions:
@@ -117,6 +124,7 @@ jobs:
       pull-requests: write
     with:
       target-branch: 'main'
+      ref: ${{ github.sha }}
 
   # Build and publish artifacts
   build-and-publish:
@@ -126,8 +134,11 @@ jobs:
     runs-on: ubuntu-latest
     
     steps:
+      # Build the tagged release commit, so the published package matches the tag
       - name: 🚀 Checkout
         uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.release.outputs.tag-name }}
 
       - name: 📦 Setup Node.js
         uses: actions/setup-node@v6

@@ -40,7 +40,9 @@ jobs:
       # Dependabot secret).
       scan-engine: ${{ inputs.scan-engine || 'gitleaks' }}
       scan-type: 'all'
-      fail-on-findings: ${{ github.event_name == 'pull_request' }}  # Strict for PRs, informative for scheduled runs
+      # Blocking on pull requests and pushes - a push to main is what releases,
+      # so findings there must stop secure-release. Informative for scheduled runs.
+      fail-on-findings: ${{ github.event_name != 'schedule' }}
       exclude-paths: '.git,node_modules,vendor,test/fixtures'
     secrets:
       GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
@@ -84,13 +86,36 @@ jobs:
     secrets:
       GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
 
+  # Manual approval before anything is released. Create the environment
+  # "release" under Settings > Environments with required reviewers:
+  # without protection rules GitHub creates it on first use and this job
+  # passes straight through.
+  release-approval:
+    name: Release Approval
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [security-analysis, compliance-check]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: release
+    permissions: {}
+    steps:
+      - name: ✅ Release approved
+        run: echo "Release of $GITHUB_SHA approved"
+
   # Security-aware release management
   secure-release:
     name: Secure Release
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [security-analysis, compliance-check]
-    # Only proceed if security and compliance checks pass. semantic-release
-    # releases straight from main, so the review happens on the pull request.
+    # Runs only when the blocking scan, the license check and the manual
+    # approval all passed.
+    needs: [security-analysis, compliance-check, release-approval]
+    # Release exactly the commit the gates above checked. If main has moved
+    # on meanwhile, semantic-release publishes nothing ("local branch is
+    # behind the remote one") and the newer commit's own run releases it
+    # after passing its own gates. One release at a time per branch.
+    concurrency:
+      group: release-${{ github.ref }}
+      cancel-in-progress: false
     uses: bauer-group/automation-templates/.github/workflows/modules-semantic-release.yml@main
     # modules-semantic-release.yml requests these; a called workflow can never hold more than its caller grants
     permissions:
@@ -99,6 +124,7 @@ jobs:
       pull-requests: write
     with:
       target-branch: 'main'
+      ref: ${{ github.sha }}
 
   # Secure artifact generation with signing
   secure-artifacts:

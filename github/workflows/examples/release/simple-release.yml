@@ -23,6 +23,10 @@ jobs:
   # the last tag and creates tag, GitHub release and changelog
   release:
     name: Simple Release
+    # Release the commit this run was started for; one release at a time
+    concurrency:
+      group: release-${{ github.ref }}
+      cancel-in-progress: false
     uses: bauer-group/automation-templates/.github/workflows/modules-semantic-release.yml@main
     permissions:
       contents: write
@@ -30,6 +34,7 @@ jobs:
       pull-requests: write
     with:
       target-branch: 'main'
+      ref: ${{ github.sha }}
       force-release: ${{ inputs.force-release || false }}
 
   # Optional: Generate basic artifacts for the release
