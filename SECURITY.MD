@@ -1,5 +1,5 @@
 <!-- AUTO-GENERATED FILE. DO NOT EDIT. Edit docs/SECURITY.template.MD instead. -->
-<!-- Generated on 2026-12-22 20:13:29 UTC -->
+<!-- Generated on 2026-12-22 22:02:37 UTC -->
 
 # 🛡️ Security Policy
 
@@ -271,7 +271,7 @@ We track and report on:
 ### Internal Resources
 - [Secrets Naming Convention](github/workflows/SECRETS-NAMING-CONVENTION.MD)
 - [Contributing Guidelines](CONTRIBUTING.MD)
-- [Security-Focused Workflow Examples](github/workflows/examples/ci-cd/security-focused.yml) (obsolete: its release job calls the removed `modules-release-management.yml`)
+- [Security-Focused Workflow Examples](github/workflows/examples/ci-cd/security-focused.yml)
 
 ### External Resources
 - [GitHub Security Best Practices](https://docs.github.com/en/actions/security-guides)
@@ -312,7 +312,7 @@ We recognize security contributors through:
 
 This security policy is subject to BAUER GROUP's information security policies and applicable laws. By using this repository, you agree to follow these security guidelines and report any security issues responsibly.
 
-**Last Updated**: 2026-12-22 20:13:29 UTC  
+**Last Updated**: 2026-12-22 22:02:37 UTC  
 **Next Review**: December 2027  
 **Policy Version**: 1.0.0  
 **Repository Version**: 11.13.4
