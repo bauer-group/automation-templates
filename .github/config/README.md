@@ -66,6 +66,10 @@ Organized configuration files for GitHub Actions workflows and modules.
 > public repositories since 2026-12-02 (`startup_failure`). Pull requests from forks are
 > skipped, their token is read-only; on pull requests the module reads `label-actions.yml`
 > from the base commit, so a pull request cannot change the actions applied to itself.
+>
+> **Permissions:** the calling workflow grants `contents: read` (the module checks out
+> `label-actions.yml`), `issues: write` and `pull-requests: write`. A called workflow
+> cannot get more than its caller grants, so a missing scope ends in `startup_failure`.
 
 - **`label-actions.yml`** - Automated actions based on issue/PR labels
   - Close issues with specific messages (support, feature, duplicate)

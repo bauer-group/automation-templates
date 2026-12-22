@@ -33,7 +33,12 @@ on:
         description: 'GitHub Token with issues write permission'
         required: false
 
+# contents: read is for the checkout of the label configuration. Naming any
+# scope sets every unnamed one to none, and a GITHUB_TOKEN without it cannot
+# check out a private repository. Callers must grant all three scopes, or
+# GitHub refuses to start the run.
 permissions:
+  contents: read
   issues: write
   pull-requests: write
 
