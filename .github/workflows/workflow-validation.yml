@@ -18,6 +18,7 @@ on:
       - 'tools/workflow-audit/**'
       - 'tools/deploy_automations.py'
       - 'tools/deploy-config.yml'
+      - 'tools/check_example_calls.py'
       - 'tools/tests/**'
   pull_request:
     branches: [main]
@@ -29,6 +30,7 @@ on:
       - 'tools/workflow-audit/**'
       - 'tools/deploy_automations.py'
       - 'tools/deploy-config.yml'
+      - 'tools/check_example_calls.py'
       - 'tools/tests/**'
   workflow_dispatch:
 
@@ -452,3 +454,19 @@ jobs:
       - name: "🧪 deploy tool: generated callers"
         shell: bash
         run: python tools/tests/test_deploy_automations.py
+
+      # The examples call templates as bauer-group/automation-templates/...@main,
+      # the form a consumer copies. actionlint cannot resolve that ref and the
+      # permission ceiling check reads .github/workflows only, so a demo could
+      # call a deleted template or pass a dropped input without anything
+      # turning red. This resolves each call to the template in this checkout
+      # and fails on what GitHub refuses at startup: a missing or non-reusable
+      # template, undeclared or missing inputs and secrets, unknown outputs,
+      # and scopes (nested calls included) the caller does not grant.
+      - name: "🧪 example calls: self-test"
+        shell: bash
+        run: python tools/tests/test_check_example_calls.py
+
+      - name: "🔍 example calls: shipped examples match the templates they call"
+        shell: bash
+        run: python tools/check_example_calls.py

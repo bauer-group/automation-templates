@@ -300,3 +300,4 @@ When adding new examples:
 2. Use descriptive names
 3. Include comments explaining key configurations
 4. Update this README with the new example
+5. Run `python tools/check_example_calls.py` - it checks each template call against the template it calls
