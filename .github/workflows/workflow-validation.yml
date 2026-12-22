@@ -344,6 +344,13 @@ jobs:
         shell: bash
         run: bash .github/workflows/tests/pr-labeler-trigger.test.sh
 
+      # Same block, same fix for the issue automation: its pull request label
+      # events ended as startup_failure. Pins the pull_request trigger, the fork
+      # skip, the timeout and the label configuration read from the base commit.
+      - name: "🧪 issue-automation: pull_request trigger, forks skipped, config from base"
+        shell: bash
+        run: bash .github/workflows/tests/issue-automation-trigger.test.sh
+
   # The integration the unit test cannot reach: a real pull_request event, a token
   # that cannot list the pull request's commits, and the real download, checksum
   # check and commit range. In a private repository that is what

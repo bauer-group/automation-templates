@@ -2,11 +2,16 @@ name: 🤖 Issue & PR Label Automation
 
 # Example workflow showing how to use the issue automation module
 # from the bauer-group/automation-templates repository
+#
+# It runs on pull_request: GitHub blocks pull_request_target in public repositories
+# since 2026-12-02. Pull requests from forks get a read-only token there, so the
+# module skips them; issues, same-repository and Dependabot pull requests are
+# handled with the write permissions below.
 
 on:
   issues:
     types: [labeled]
-  pull_request_target:
+  pull_request:
     types: [labeled]
 
 permissions:
@@ -28,6 +33,7 @@ jobs:
     name: Handle Support Issues
     if: contains(github.event.issue.labels.*.name, 'support')
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Post Support Message
         uses: peter-evans/close-issue@v3
@@ -47,6 +53,7 @@ jobs:
     name: Handle Feature Requests
     if: contains(github.event.issue.labels.*.name, 'feature')
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Thank and Close Feature Request
         uses: peter-evans/close-issue@v3

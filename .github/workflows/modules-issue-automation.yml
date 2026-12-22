@@ -40,13 +40,28 @@ permissions:
 jobs:
   process-issue:
     name: 🏷️ Process Issue Based on Label
+    # Callers trigger on pull_request (pull_request_target is blocked in public
+    # repositories since 2026-12-02). A pull request from a fork gets a read-only
+    # token there, so commenting, closing and labelling would fail; it is skipped
+    # instead. Issues, same-repository and Dependabot pull requests get the
+    # caller's issues/pull-requests: write. Callers still on pull_request_target
+    # (private repositories) and other events are not affected.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
-    
+    timeout-minutes: 10
+
     steps:
+      # The label configuration decides what gets closed, commented and labelled,
+      # so on pull request events it is read from the base commit. Under
+      # pull_request the default checkout is the merge ref, which would let a pull
+      # request change the actions applied to itself. Issue events have no base
+      # and check out the default branch as before.
       - name: 🚀 Checkout Repository
         uses: actions/checkout@v7
         with:
           token: ${{ secrets.token || secrets.GITHUB_TOKEN }}
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
       
       - name: 📋 Get Issue Details
         id: issue
