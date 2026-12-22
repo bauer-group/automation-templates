@@ -515,6 +515,7 @@ permissions:
   contents: write
   id-token: write    # Erforderlich für npm OIDC
   packages: write
+  pull-requests: write    # Erforderlich für modules-code-quality.yml, auch ohne Sonar
 
 jobs:
   publish:
