@@ -37,6 +37,9 @@ jobs:
   
   build-monorepo:
     needs: detect-changes
+    permissions:
+      contents: read
+      pull-requests: write    # required by modules-code-quality.yml
     uses: bauer-group/automation-templates/.github/workflows/nodejs-build.yml@main
     with:
       node-version: '22.x'

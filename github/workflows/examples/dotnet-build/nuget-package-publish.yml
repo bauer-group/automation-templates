@@ -16,6 +16,9 @@ on:
 
 jobs:
   build-package:
+    permissions:
+      contents: read
+      pull-requests: write    # required by modules-code-quality.yml
     uses: bauer-group/automation-templates/.github/workflows/dotnet-build.yml@main
     with:
       # .NET Configuration

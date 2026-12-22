@@ -25,6 +25,9 @@ on:
 
 jobs:
   test-and-build:
+    permissions:
+      contents: read
+      pull-requests: write    # required by modules-code-quality.yml
     uses: bauer-group/automation-templates/.github/workflows/nodejs-build.yml@main
     with:
       node-version: '22.x'
@@ -41,6 +44,10 @@ jobs:
   
   publish-npm:
     needs: test-and-build
+    permissions:
+      contents: read
+      pull-requests: write    # required by modules-code-quality.yml
+      id-token: write         # npm provenance (publish-provenance defaults to true)
     uses: bauer-group/automation-templates/.github/workflows/nodejs-build.yml@main
     with:
       node-version: '22.x'
@@ -56,6 +63,11 @@ jobs:
   
   publish-github:
     needs: test-and-build
+    permissions:
+      contents: read
+      pull-requests: write    # required by modules-code-quality.yml
+      packages: write         # GitHub Packages, published with GITHUB_TOKEN
+      id-token: write         # npm provenance (publish-provenance defaults to true)
     uses: bauer-group/automation-templates/.github/workflows/nodejs-build.yml@main
     with:
       node-version: '22.x'
