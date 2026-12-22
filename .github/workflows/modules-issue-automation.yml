@@ -62,43 +62,49 @@ jobs:
           token: ${{ secrets.token || secrets.GITHUB_TOKEN }}
           ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
-      
+
       - name: 📋 Get Issue Details
         id: issue
         env:
-          GITHUB_TOKEN: ${{ secrets.token || secrets.GITHUB_TOKEN }}
-          ISSUE_TITLE: ${{ github.event.issue.title }}
-          PR_TITLE: ${{ github.event.pull_request.title }}
+          # Label names are free text and were pasted inside SINGLE shell quotes,
+          # so an apostrophe in a label closed the string and handed the rest to
+          # the shell. They arrive as environment values now; the title is not
+          # needed here at all (the summary reads it from the event).
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          ISSUE_LABELS_JSON: ${{ toJson(github.event.issue.labels.*.name) }}
+          PR_LABELS_JSON: ${{ toJson(github.event.pull_request.labels.*.name) }}
         run: |
           echo "🔍 Getting issue/PR details..."
 
           # Determine if this is an issue or PR
-          if [ -n "${{ github.event.issue }}" ]; then
-            echo "type=issue" >> "$GITHUB_OUTPUT"
-            echo "number=${{ github.event.issue.number }}" >> "$GITHUB_OUTPUT"
-            # Use heredoc for multiline JSON to avoid format errors
-            {
-              echo 'labels<<EOF'
-              echo '${{ toJson(github.event.issue.labels.*.name) }}'
-              echo 'EOF'
-            } >> "$GITHUB_OUTPUT"
-            echo "title=$ISSUE_TITLE" >> "$GITHUB_OUTPUT"
-          elif [ -n "${{ github.event.pull_request }}" ]; then
-            echo "type=pull_request" >> "$GITHUB_OUTPUT"
-            echo "number=${{ github.event.pull_request.number }}" >> "$GITHUB_OUTPUT"
-            # Use heredoc for multiline JSON to avoid format errors
-            {
-              echo 'labels<<EOF'
-              echo '${{ toJson(github.event.pull_request.labels.*.name) }}'
-              echo 'EOF'
-            } >> "$GITHUB_OUTPUT"
-            echo "title=$PR_TITLE" >> "$GITHUB_OUTPUT"
+          if [ -n "$ISSUE_NUMBER" ]; then
+            TYPE="issue"
+            NUMBER="$ISSUE_NUMBER"
+            LABELS_JSON="$ISSUE_LABELS_JSON"
+          elif [ -n "$PR_NUMBER" ]; then
+            TYPE="pull_request"
+            NUMBER="$PR_NUMBER"
+            LABELS_JSON="$PR_LABELS_JSON"
+          else
+            echo "⚠️ Neither an issue nor a pull request event - nothing to process"
+            echo 'labels=[]' >> "$GITHUB_OUTPUT"
+            exit 0
           fi
-      
+
+          # One compact JSON line: no heredoc delimiter a label name could match.
+          {
+            echo "type=$TYPE"
+            echo "number=$NUMBER"
+            echo "labels=$(jq -c . <<< "$LABELS_JSON")"
+          } >> "$GITHUB_OUTPUT"
+
       - name: 📖 Load Label Configuration
         id: config
+        env:
+          INPUT_LABEL_CONFIG_PATH: ${{ inputs.label-config-path }}
         run: |
-          CONFIG_PATH="${{ inputs.label-config-path }}"
+          CONFIG_PATH="$INPUT_LABEL_CONFIG_PATH"
           
           # Check if config file exists, otherwise use default
           if [ ! -f "$CONFIG_PATH" ]; then
@@ -225,162 +231,147 @@ jobs:
         id: process
         env:
           GITHUB_TOKEN: ${{ secrets.token || secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          CONFIG_FILE: ${{ steps.config.outputs.config-path }}
+          ISSUE_NUMBER: ${{ steps.issue.outputs.number }}
+          ISSUE_TYPE: ${{ steps.issue.outputs.type }}
+          LABELS_JSON: ${{ steps.issue.outputs.labels }}
+          DRY_RUN: ${{ inputs.dry-run }}
         run: |
           echo "🔄 Processing labels..."
-          
-          CONFIG_FILE="${{ steps.config.outputs.config-path }}"
-          ISSUE_NUMBER="${{ steps.issue.outputs.number }}"
-          ISSUE_TYPE="${{ steps.issue.outputs.type }}"
-          DRY_RUN="${{ inputs.dry-run }}"
-          
-          # Parse labels from event
-          LABELS=$(echo '${{ steps.issue.outputs.labels }}' | jq -r '.[]' 2>/dev/null || echo "")
-          
-          if [ -z "$LABELS" ]; then
+
+          # Label names are free text. They are read one per line (a name may
+          # contain spaces) and reach Python through the environment: never pasted
+          # into shell or Python source, and never used as a grep pattern.
+          mapfile -t LABELS < <(jq -r '.[]' <<< "$LABELS_JSON")
+
+          if [ "${#LABELS[@]}" -eq 0 ]; then
             echo "⚠️ No labels found on this $ISSUE_TYPE"
             exit 0
           fi
-          
-          echo "📋 Found labels: $LABELS"
-          
+
+          echo "📋 Found labels: ${LABELS[*]}"
+
+          # label_field <field> <default>: prints one field of the entry for
+          # $LABEL, a list one item per line; nothing when the value is empty.
+          # Exit code 3: the label has no entry in the configuration.
+          label_field() {
+            FIELD="$1" DEFAULT="$2" python3 - << 'PY'
+          import os
+          import sys
+
+          import yaml
+
+          with open(os.environ["CONFIG_FILE"], encoding="utf-8") as f:
+              config = yaml.safe_load(f) or {}
+          entry = config.get(os.environ["LABEL"]) if isinstance(config, dict) else None
+          if not isinstance(entry, dict):
+              sys.exit(3)
+          value = entry.get(os.environ["FIELD"])
+          if value is None:
+              value = os.environ["DEFAULT"]
+          if isinstance(value, list):
+              print("\n".join(str(item) for item in value))
+          elif value != "":
+              # A comment may contain the repository placeholder. It is built
+              # in two parts so that the runner does not substitute it here.
+              placeholder = "$" + "{{ github.repository }}"
+              print(str(value).replace(placeholder, os.environ["GITHUB_REPOSITORY"]))
+          PY
+          }
+
           # Process each label
-          for LABEL in $LABELS; do
+          for LABEL in "${LABELS[@]}"; do
+            export LABEL
             echo "Processing label: $LABEL"
-            
-            # Check if label has configuration
-            if ! grep -q "^$LABEL:" "$CONFIG_FILE" 2>/dev/null; then
+
+            RC=0
+            ACTION=$(label_field action none) || RC=$?
+            if [ "$RC" -eq 3 ]; then
               echo "  ℹ️ No configuration for label: $LABEL"
               continue
+            elif [ "$RC" -ne 0 ]; then
+              echo "::error::Could not read the label configuration $CONFIG_FILE"
+              exit 1
             fi
-            
-            # Extract action for this label using Python (more reliable than bash for YAML)
-            ACTION=$(python3 -c "
-          import yaml
-          with open('$CONFIG_FILE', 'r') as f:
-              config = yaml.safe_load(f)
-              if '$LABEL' in config:
-                  print(config['$LABEL'].get('action', 'none'))
-              else:
-                  print('none')
-          " 2>/dev/null || echo "none")
-            
+
             echo "  Action: $ACTION"
-            
+
             if [ "$DRY_RUN" = "true" ]; then
               echo "  🔍 DRY RUN: Would perform action '$ACTION' for label '$LABEL'"
               continue
             fi
-            
+
             case "$ACTION" in
               "close")
                 echo "  📝 Adding comment and closing $ISSUE_TYPE..."
-                # Get comment and close reason
-                COMMENT=$(python3 -c "
-          import yaml
-          with open('$CONFIG_FILE', 'r') as f:
-              config = yaml.safe_load(f)
-              if '$LABEL' in config:
-                  comment = config['$LABEL'].get('comment', '')
-                  # Replace repository variable
-                  comment = comment.replace('\${{ github.repository }}', '${{ github.repository }}')
-                  print(comment)
-          " 2>/dev/null || echo "")
-                
-                CLOSE_REASON=$(python3 -c "
-          import yaml
-          with open('$CONFIG_FILE', 'r') as f:
-              config = yaml.safe_load(f)
-              if '$LABEL' in config:
-                  print(config['$LABEL'].get('close_reason', 'completed'))
-          " 2>/dev/null || echo "completed")
-                
+                COMMENT=$(label_field comment "")
+                CLOSE_REASON=$(label_field close_reason completed)
+
                 # Add comment if specified
                 if [ -n "$COMMENT" ]; then
                   gh issue comment "$ISSUE_NUMBER" --body "$COMMENT"
                 fi
-                
+
                 # Close the issue/PR
                 gh issue close "$ISSUE_NUMBER" --reason "$CLOSE_REASON"
                 echo "  ✅ Closed $ISSUE_TYPE #$ISSUE_NUMBER with reason: $CLOSE_REASON"
                 ;;
-                
+
               "comment")
                 echo "  💬 Adding comment to $ISSUE_TYPE..."
-                COMMENT=$(python3 -c "
-          import yaml
-          with open('$CONFIG_FILE', 'r') as f:
-              config = yaml.safe_load(f)
-              if '$LABEL' in config:
-                  comment = config['$LABEL'].get('comment', '')
-                  comment = comment.replace('\${{ github.repository }}', '${{ github.repository }}')
-                  print(comment)
-          " 2>/dev/null || echo "")
-                
+                COMMENT=$(label_field comment "")
+
                 if [ -n "$COMMENT" ]; then
                   gh issue comment "$ISSUE_NUMBER" --body "$COMMENT"
                   echo "  ✅ Added comment to $ISSUE_TYPE #$ISSUE_NUMBER"
                 fi
-                
+
                 # Add additional labels if specified
-                ADD_LABELS=$(python3 -c "
-          import yaml
-          with open('$CONFIG_FILE', 'r') as f:
-              config = yaml.safe_load(f)
-              if '$LABEL' in config:
-                  labels = config['$LABEL'].get('add_labels', [])
-                  print(' '.join(labels))
-          " 2>/dev/null || echo "")
-                
-                if [ -n "$ADD_LABELS" ]; then
-                  for NEW_LABEL in $ADD_LABELS; do
-                    gh issue edit "$ISSUE_NUMBER" --add-label "$NEW_LABEL"
-                    echo "  ➕ Added label: $NEW_LABEL"
-                  done
-                fi
-                
+                mapfile -t ADD_LABELS < <(label_field add_labels "")
+                for NEW_LABEL in "${ADD_LABELS[@]}"; do
+                  gh issue edit "$ISSUE_NUMBER" --add-label "$NEW_LABEL"
+                  echo "  ➕ Added label: $NEW_LABEL"
+                done
+
                 # Remove labels if specified
-                REMOVE_LABELS=$(python3 -c "
-          import yaml
-          with open('$CONFIG_FILE', 'r') as f:
-              config = yaml.safe_load(f)
-              if '$LABEL' in config:
-                  labels = config['$LABEL'].get('remove_labels', [])
-                  print(' '.join(labels))
-          " 2>/dev/null || echo "")
-                
-                if [ -n "$REMOVE_LABELS" ]; then
-                  for OLD_LABEL in $REMOVE_LABELS; do
-                    gh issue edit "$ISSUE_NUMBER" --remove-label "$OLD_LABEL"
-                    echo "  ➖ Removed label: $OLD_LABEL"
-                  done
-                fi
+                mapfile -t REMOVE_LABELS < <(label_field remove_labels "")
+                for OLD_LABEL in "${REMOVE_LABELS[@]}"; do
+                  gh issue edit "$ISSUE_NUMBER" --remove-label "$OLD_LABEL"
+                  echo "  ➖ Removed label: $OLD_LABEL"
+                done
                 ;;
-                
+
               *)
                 echo "  ℹ️ No action configured for label: $LABEL"
                 ;;
             esac
           done
-      
+
       - name: 📊 Summary
         if: always()
         env:
-          ISSUE_TITLE: ${{ steps.issue.outputs.title }}
+          ISSUE_TITLE: ${{ github.event.issue.title || github.event.pull_request.title }}
+          ISSUE_TYPE: ${{ steps.issue.outputs.type }}
+          ISSUE_NUMBER: ${{ steps.issue.outputs.number }}
           ISSUE_LABELS: ${{ steps.issue.outputs.labels }}
+          DRY_RUN: ${{ inputs.dry-run }}
         run: |
-          echo "### 🤖 Issue Automation Summary" >> "$GITHUB_STEP_SUMMARY"
-          echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "| Field | Value |" >> "$GITHUB_STEP_SUMMARY"
-          echo "|-------|-------|" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Type** | ${{ steps.issue.outputs.type }} |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Number** | #${{ steps.issue.outputs.number }} |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Title** | $ISSUE_TITLE |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Labels** | $ISSUE_LABELS |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Dry Run** | ${{ inputs.dry-run }} |" >> "$GITHUB_STEP_SUMMARY"
-          echo "" >> "$GITHUB_STEP_SUMMARY"
-          
-          if [ "${{ inputs.dry-run }}" = "true" ]; then
-            echo "🔍 **This was a dry run - no actual changes were made**" >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "✅ **Automation completed successfully**" >> "$GITHUB_STEP_SUMMARY"
-          fi
+          {
+            echo "### 🤖 Issue Automation Summary"
+            echo ""
+            echo "| Field | Value |"
+            echo "|-------|-------|"
+            echo "| **Type** | $ISSUE_TYPE |"
+            echo "| **Number** | #$ISSUE_NUMBER |"
+            echo "| **Title** | $ISSUE_TITLE |"
+            echo "| **Labels** | $ISSUE_LABELS |"
+            echo "| **Dry Run** | $DRY_RUN |"
+            echo ""
+
+            if [ "$DRY_RUN" = "true" ]; then
+              echo "🔍 **This was a dry run - no actual changes were made**"
+            else
+              echo "✅ **Automation completed successfully**"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

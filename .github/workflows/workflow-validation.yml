@@ -351,6 +351,13 @@ jobs:
         shell: bash
         run: bash .github/workflows/tests/issue-automation-trigger.test.sh
 
+      # Label names were pasted into single shell quotes, Python source and a grep
+      # pattern, and a name with a space was split in two. Runs the real step
+      # bodies with hostile label names and a gh stub.
+      - name: "🧪 issue-automation: label names never reach shell or Python source"
+        shell: bash
+        run: bash .github/workflows/tests/issue-automation-labels.test.sh
+
   # The integration the unit test cannot reach: a real pull_request event, a token
   # that cannot list the pull request's commits, and the real download, checksum
   # check and commit range. In a private repository that is what
