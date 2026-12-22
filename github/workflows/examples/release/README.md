@@ -16,9 +16,9 @@ Uses conventional commits to determine version bumps:
 
 ### [simple-release.yml](simple-release.yml)
 
-Basic release workflow for manual version management.
-
-> **Obsolete:** it calls `modules-release-management.yml`, which was removed on 2025-08-20 (switch from Release Please to semantic-release), so it no longer starts. Kept for reference only.
+Basic release via `modules-semantic-release.yml`, followed by a source archive from
+`modules-artifact-generation.yml` when a release was created. A manual run can set
+`force-release` to release even without conventional commits since the last tag.
 
 ## Using the Module
 
