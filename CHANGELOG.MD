@@ -4,6 +4,12 @@ All notable changes to this project are documented here. This file is maintained
 automatically by [semantic-release](https://github.com/semantic-release/semantic-release)
 on every release to `main`.
 
+## [11.13.7](https://github.com/bauer-group/automation-templates/compare/v11.13.6...v11.13.7) (2026-12-22)
+
+### 🐛 Bug Fixes
+
+* **deps:** updated semver to 7.8.6 in the changelog notes toolchain ([aa3fd53](https://github.com/bauer-group/automation-templates/commit/aa3fd53156e271d65b61cf67e78d3a830d28d0e7))
+
 ## [11.13.6](https://github.com/bauer-group/automation-templates/compare/v11.13.5...v11.13.6) (2026-12-22)
 
 ### 🐛 Bug Fixes
