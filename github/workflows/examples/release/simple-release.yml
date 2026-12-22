@@ -1,9 +1,3 @@
-# OBSOLETE - this example no longer starts as-is.
-# Its release job calls modules-release-management.yml, which was removed on
-# 2025-08-20 (switch from Release Please to semantic-release). GitHub rejects
-# the whole run when a called workflow does not exist. Kept for reference
-# only - for releases use modules-semantic-release.yml.
-
 name: 🚀 Simple Release Example
 
 # This is a simple example showing how to use the modular release workflows
@@ -19,23 +13,24 @@ on:
         type: boolean
         default: false
 
-# What the called workflows request; a called workflow can never hold more than its caller grants
+# Each job grants what its called workflow requests; a called workflow can
+# never hold more than its caller grants
 permissions:
-  contents: write
-  packages: write
-  actions: read
+  contents: read
 
 jobs:
-  # Simple release workflow using the modular components
+  # semantic-release derives the version from the conventional commits since
+  # the last tag and creates tag, GitHub release and changelog
   release:
     name: Simple Release
-    # OBSOLETE: modules-release-management.yml was removed on 2025-08-20 - use modules-semantic-release.yml
-    uses: bauer-group/automation-templates/.github/workflows/modules-release-management.yml@main
+    uses: bauer-group/automation-templates/.github/workflows/modules-semantic-release.yml@main
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
     with:
-      release-type: 'simple'
+      target-branch: 'main'
       force-release: ${{ inputs.force-release || false }}
-      auto-merge-enabled: true
-      cleanup-release-branch: true
 
   # Optional: Generate basic artifacts for the release
   artifacts:
@@ -43,8 +38,11 @@ jobs:
     if: needs.release.outputs.release-created == 'true'
     needs: release
     uses: bauer-group/automation-templates/.github/workflows/modules-artifact-generation.yml@main
+    permissions:
+      contents: write
+      packages: write
+      actions: read
     with:
       artifact-types: 'source'
       tag-name: ${{ needs.release.outputs.tag-name }}
       version: ${{ needs.release.outputs.version }}
-      release-url: ${{ needs.release.outputs.release-url }}

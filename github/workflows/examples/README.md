@@ -19,8 +19,8 @@ github/workflows/examples/
 │   ├── offsite-s3-new-host.yml
 │   └── compose-variants-matrix.yml
 ├── ci-cd/                   # CI/CD pipeline examples
-│   ├── comprehensive-ci-cd.yml   # obsolete
-│   └── security-focused.yml      # obsolete
+│   ├── comprehensive-ci-cd.yml
+│   └── security-focused.yml
 ├── documentation/           # Documentation & automation examples
 │   ├── ai-issue-summary.yml
 │   ├── documentation.yml
@@ -52,12 +52,12 @@ github/workflows/examples/
 │   └── README.MD
 ├── release/                 # Release automation examples
 │   ├── semantic-release.yml
-│   └── simple-release.yml    # obsolete
+│   └── simple-release.yml
 ├── security/               # Security workflow examples
 │   ├── automatic-release.yml
 │   └── manual-release.yml
 ├── project-templates/      # Complete project workflow templates
-│   └── nodejs-project.yml    # obsolete
+│   └── nodejs-project.yml
 ├── docker/                 # Docker build examples
 │   ├── simple-docker-build.yml
 │   ├── dockerhub-with-readme-sync.yml
@@ -204,8 +204,8 @@ Base image digests and dependency updates (npm, pip, .NET, Go) in one scheduled 
 Complete CI/CD pipeline configurations
 
 **Examples:**
-- `ci-cd/comprehensive-ci-cd.yml` - Full CI/CD pipeline with all checks (**obsolete**: its release job calls the removed `modules-release-management.yml`)
-- `ci-cd/security-focused.yml` - Security-first CI/CD pipeline (**obsolete**: its release job calls the removed `modules-release-management.yml`)
+- `ci-cd/comprehensive-ci-cd.yml` - Full CI/CD pipeline with all checks, released with `modules-semantic-release.yml`
+- `ci-cd/security-focused.yml` - Security-first CI/CD pipeline, released with `modules-semantic-release.yml` once the scans pass
 
 ### Documentation & Automation
 Various automation and documentation workflows
@@ -222,7 +222,7 @@ Release and versioning workflows
 
 **Examples:**
 - `release/semantic-release.yml` - Semantic versioning automation
-- `release/simple-release.yml` - Basic release workflow (**obsolete**: calls the removed `modules-release-management.yml`)
+- `release/simple-release.yml` - Basic release via `modules-semantic-release.yml` plus source artifacts
 
 ### Security Workflows
 Security scanning and compliance workflows
@@ -235,7 +235,7 @@ Security scanning and compliance workflows
 Complete workflow templates for specific project types
 
 **Examples:**
-- `project-templates/nodejs-project.yml` - Complete Node.js project setup (**obsolete**: its release job calls the removed `modules-release-management.yml`)
+- `project-templates/nodejs-project.yml` - Complete Node.js project setup, released with `modules-semantic-release.yml`
 
 ### Claude Code Assistant (`claude-code.yml`)
 
