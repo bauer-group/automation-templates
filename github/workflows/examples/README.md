@@ -47,8 +47,8 @@ github/workflows/examples/
 │   ├── react-app-deploy.yml
 │   ├── nextjs-docker-deploy.yml
 │   └── monorepo-turborepo.yml
-├── python-release/           # Python package release examples (obsolete)
-│   ├── nocodb-simpleclient-example.yml
+├── python-release/           # Python package release examples
+│   ├── python-example.yml
 │   └── README.MD
 ├── release/                 # Release automation examples
 │   ├── semantic-release.yml
@@ -132,14 +132,12 @@ For building Node.js applications and packages
 - `nodejs-build/nextjs-docker-deploy.yml` - Next.js with Docker
 - `nodejs-build/monorepo-turborepo.yml` - Monorepo management
 
-### Python Release (`python-automatic-release.yml`)
+### Python Release (`python-semantic-release.yml`)
 For building and releasing Python packages with comprehensive CI/CD
 
-> **Obsolete:** `python-automatic-release.yml` was removed on 2025-09-01, so these examples no longer start. They are kept for reference only — use `python-semantic-release.yml` instead.
-
 **Examples:**
-- `python-release/nocodb-simpleclient-example.yml` - Complete Python package release
-- `python-release/README.MD` - Detailed documentation and GitHub Packages installation guide
+- `python-release/python-example.yml` - Complete Python package release: tests, security scan, semantic-release and PyPI
+- `python-release/README.MD` - Inputs, secrets, Trusted Publishing and direct GitHub installation
 
 ### Backup Round-Trip Test (`modules-backup-roundtrip-test.yml`)
 Starts a compose stack with its BackupHelper sidecar, seeds data, backs it up, deletes it, restores it and proves it is back — before an image is released

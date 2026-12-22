@@ -1,12 +1,7 @@
-# OBSOLETE - this example no longer starts as-is.
-# It calls python-automatic-release.yml, which was removed on 2025-09-01.
-# GitHub rejects the whole run when a called workflow does not exist. Kept
-# for reference only - use python-semantic-release.yml instead
-# (docs/workflows/python-semantic-release.md has a migration section).
-
 # Example: Python Package CI/CD Pipeline
 # =====================================
-# Complete usage example for Python projects using the modernized automation templates
+# Tests, security scan, semantic-release and PyPI publishing for a Python
+# package in one call. See docs/workflows/python-semantic-release.md.
 
 name: 🐍 Python CI/CD Pipeline (Automatic Release)
 
@@ -28,14 +23,10 @@ on:
   workflow_dispatch:
     inputs:
       security-engine:
-        description: 'Security scan engine'
+        description: "Secret scan engine ('none' = Gitleaks off, the default)"
         type: choice
-        default: 'gitleaks'
-        options: ['gitleaks']
-      force-release:
-        description: 'Force create release'
-        type: boolean
-        default: false
+        default: 'none'
+        options: ['none', 'gitleaks']
       skip-pypi:
         description: 'Skip PyPI publishing'
         type: boolean
@@ -45,23 +36,34 @@ on:
         type: string
         default: '3.12'
 
+# What python-semantic-release.yml requests; a called workflow can never hold more than its caller grants
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+  id-token: write
+  checks: write
+  security-events: write
+  actions: read
+
 jobs:
   # Main Python CI/CD Pipeline using modular automation templates
   python-pipeline:
     name: 🐍 Python Release Pipeline
-    # OBSOLETE: python-automatic-release.yml was removed on 2025-09-01 - use python-semantic-release.yml
-    uses: bauer-group/automation-templates/.github/workflows/python-automatic-release.yml@main
+    uses: bauer-group/automation-templates/.github/workflows/python-semantic-release.yml@main
     with:
       # Python Configuration
       python-version: ${{ inputs.python-version || '3.12' }}
-      package-source-path: 'src'  # Adjust to your package structure
-      
-      # Security Configuration  
-      security-engine: ${{ inputs.security-engine || 'gitleaks' }}
-      
-      # Release Configuration
-      force-release: ${{ inputs.force-release || false }}
+
+      # Security Configuration: 'none' keeps Gitleaks off and Trivy scans the
+      # dependencies; 'gitleaks' adds the secret scan for repositories without
+      # GitHub secret scanning (organization repositories need GITLEAKS_LICENSE)
+      security-engine: ${{ inputs.security-engine || 'none' }}
+
+      # Release Configuration: semantic-release releases when the conventional
+      # commits since the last tag call for it; PyPI via Trusted Publishing or
+      # the PYPI_API_TOKEN secret
       skip-pypi: ${{ inputs.skip-pypi || false }}
-      
+
     secrets: inherit
     
