@@ -289,12 +289,9 @@ jobs:
   docker:
     uses: {{REPO_FULL_NAME}}/.github/workflows/docker-build.yml@main
     with:
-      config-file: 'web-application'
-      image-name: 'my-app'
-      image-tag: ${{ github.sha }}
+      ghcr-image-name: 'my-org/my-app'   # defaults to the repository name
       security-scan: true
-    secrets:
-      REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    secrets: inherit   # DOCKER_USERNAME / DOCKER_PASSWORD for Docker Hub pulls, when they exist
 ```
 
 ### 🐍 Python Semantic Release System
@@ -334,11 +331,8 @@ jobs:
     with:
       python-version: '3.12'
       run-tests: true
-      build-local-wheel: true
       update-documentation: true
-      collect-coverage: true
-    secrets:
-      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+    secrets: inherit   # PYPI_API_TOKEN only without Trusted Publishing
 ```
 
 ### 🛡️ Security & Compliance System
@@ -438,7 +432,7 @@ jobs:
     uses: {{REPO_FULL_NAME}}/.github/workflows/stm32-build.yml@main
     with:
       build-system: 'cmake'
-      mcus: '["STM32F446RE", "STM32H743ZI"]'
+      target-mcus: '["STM32F446RE", "STM32H743ZI"]'
       cubeide-version: '1.16.0'
       run-tests: true
 ```
@@ -735,13 +729,13 @@ export default {
 
    ```bash
    # For Docker projects
-   cp .github/workflows/examples/docker/web-application-build.yml .github/workflows/
+   cp github/workflows/examples/docker/web-application-build.yml .github/workflows/
    
    # For Python projects
    cp github/workflows/examples/python-build/python-semantic-release.yml .github/workflows/python-release.yml
    
    # For Zephyr RTOS projects
-   cp .github/workflows/examples/zephyr-build/basic-zephyr-app.yml .github/workflows/
+   cp github/workflows/examples/zephyr-build/basic-zephyr-app.yml .github/workflows/
    
    # For Shopware 5 plugins
    cp github/workflows/examples/shopware5-build/simple-modern-plugin.yml .github/workflows/shopware.yml
@@ -753,11 +747,11 @@ export default {
 3. **Configure required secrets:**
 
    ```bash
-   # Basic (always required)
-   gh secret set GITHUB_TOKEN --body "${{ secrets.GITHUB_TOKEN }}"
-   
-   # Docker builds
-   gh secret set REGISTRY_TOKEN --body "your-registry-token"
+   # GITHUB_TOKEN is provided by GitHub - there is nothing to set
+
+   # Docker builds (Docker Hub: required to push there, optional for GHCR pulls)
+   gh secret set DOCKER_USERNAME --body "your-dockerhub-user"
+   gh secret set DOCKER_PASSWORD --body "your-dockerhub-token"
    gh secret set COSIGN_PRIVATE_KEY --body "$(cat cosign.key)"
    gh secret set COSIGN_PASSWORD --body "your-cosign-password"
    
@@ -813,16 +807,13 @@ jobs:
   docker:
     uses: {{REPO_FULL_NAME}}/.github/workflows/docker-build.yml@main
     with:
-      config-file: 'web-application'
-      image-name: 'my-webapp'
-      image-tag: ${{ github.ref_name }}-${{ github.sha }}
+      ghcr-image-name: 'my-org/my-webapp'   # tags come from the git ref (auto-tags)
       platforms: 'linux/amd64,linux/arm64'
       security-scan: true
       generate-sbom: true
       sign-image: true
-      deploy: ${{ github.ref == 'refs/heads/main' }}
+      deploy-enabled: ${{ github.ref == 'refs/heads/main' }}
     secrets:
-      REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
       COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
 ```
@@ -839,40 +830,43 @@ on:
   pull_request:
     branches: [main]
 
-# What the called workflows request; a called workflow can never hold more than its caller grants
+# Each job grants what its called workflow requests; a called workflow can
+# never hold more than its caller grants
 permissions:
-  contents: write
-  issues: write
-  pull-requests: write
-  id-token: write
-  checks: write
-  security-events: write
-  actions: read
+  contents: read
 
 jobs:
   build:
-    uses: {{REPO_FULL_NAME}}/.github/workflows/python-semantic-release.yml@main
+    uses: {{REPO_FULL_NAME}}/.github/workflows/python-build.yml@main
+    permissions:
+      contents: read
+      pull-requests: write
     with:
-      config-file: 'application'
       python-version: '3.12'
       package-manager: 'poetry'
       run-tests: true
       collect-coverage: true
-      security-scan: true
-      quality-checks: true
+      run-security-scan: true
+      run-lint: true
     secrets:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
-      
+
   publish:
     if: github.ref == 'refs/heads/main'
     needs: build
     uses: {{REPO_FULL_NAME}}/.github/workflows/python-semantic-release.yml@main
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+      id-token: write
+      checks: write
+      security-events: write
+      actions: read
     with:
-      config-file: 'application'
-      package-manager: 'poetry'
-      registry: 'pypi'
+      python-version: '3.12'
     secrets:
-      PYPI_API_TOKEN: ${{ secrets.PYPI_API_TOKEN }}
+      PYPI_API_TOKEN: ${{ secrets.PYPI_API_TOKEN }}   # omit with Trusted Publishing
 ```
 
 #### ⚡ Zephyr RTOS Project Setup
@@ -897,9 +891,6 @@ jobs:
       run-tests: true
       enable-coverage: true
       static-analysis: true
-    secrets:
-      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
-      TEAMS_WEBHOOK_URL: ${{ secrets.TEAMS_WEBHOOK_URL }}
 ```
 
 ### Using Individual Actions

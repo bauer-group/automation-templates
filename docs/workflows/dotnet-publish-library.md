@@ -170,6 +170,11 @@ which keeps `job_workflow_ref` on your workflow file:
 jobs:
   publish:
     uses: bauer-group/automation-templates/.github/workflows/dotnet-publish-library.yml@main
+    # dotnet-publish-library.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: write
+      packages: write
+      security-events: write
     with:
       project-path: 'src/MyLibrary.csproj'
       push-to-nuget: false          # this workflow only builds, signs and packs

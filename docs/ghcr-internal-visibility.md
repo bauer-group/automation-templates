@@ -49,15 +49,35 @@ Hat euer aufrufender Workflow einen `permissions:`-Block, ergänzt `packages: re
 
 ```yaml
 jobs:
-  build:
+  backup-roundtrip:
     permissions:
       contents: read
       packages: read      # Pflicht für internal/private GHCR-Pakete
-    uses: bauer-group/automation-templates/.github/workflows/docker-build.yml@main
+    uses: bauer-group/automation-templates/.github/workflows/modules-backup-roundtrip-test.yml@main
+    with:
+      backup-service: 'app-backup'
     secrets: inherit
 ```
 
 Hat er keinen Block, ist nichts zu tun.
+
+Templates, die selbst pushen, fordern `packages: write`, das `read` einschließt, und dazu weitere Scopes. `docker-build.yml` etwa braucht den vollständigen Block:
+
+```yaml
+jobs:
+  build:
+    permissions:
+      contents: write
+      packages: write     # schließt packages: read ein
+      security-events: write
+      attestations: write
+      id-token: write
+      actions: read
+    uses: bauer-group/automation-templates/.github/workflows/docker-build.yml@main
+    secrets: inherit
+```
+
+Ohne Block reicht der Default `Read repository contents and packages permissions` dort nicht.
 
 > **Gilt nur für `packages: read`.** Beide Repository-Defaults enthalten diesen Scope, deshalb rettet hier das Weglassen des Blocks. Bei anderen Scopes tut es das nicht: `pull-requests: write` — von `modules-code-quality.yml` deklariert und damit von `dotnet-build.yml`, `nodejs-build.yml`, `php-build.yml` und `python-build.yml` gefordert — fehlt im Default `Read repository contents and package permissions` ebenfalls. Dort muss der Scope explizit gewährt werden, auch ganz ohne `permissions:`-Block. Details in den jeweiligen Workflow-Docs unter `docs/workflows/`.
 

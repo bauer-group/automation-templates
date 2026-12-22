@@ -300,7 +300,9 @@ jobs:
 
 ### Factory Provisioning
 
-For mass production, use factory images:
+For mass production, build with the industrial configuration, flash encryption and
+secure boot. The workflow builds no separate factory image; provision the devices
+from the firmware artifacts of the build:
 
 ```yaml
 jobs:
@@ -308,9 +310,10 @@ jobs:
     uses: bauer-group/automation-templates/.github/workflows/esp32-build.yml@main
     with:
       config-file: industrial
-      create-factory-image: true
       flash-encryption: true
       secure-boot: true
+    secrets:
+      SECURE_BOOT_SIGNING_KEY: ${{ secrets.SECURE_BOOT_SIGNING_KEY }}
 ```
 
 ## Security Features

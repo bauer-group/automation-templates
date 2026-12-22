@@ -517,15 +517,16 @@ Combine with Teams notifications for deployment alerts:
 jobs:
   deploy:
     uses: bauer-group/automation-templates/.github/workflows/coolify-deploy.yml@main
-    # ...
+    with:
+      coolify-url: 'https://coolify.example.com'
+      app-uuid: 'your-app-uuid'
+    secrets: inherit   # COOLIFY_API_TOKEN
 
   notify:
     needs: deploy
     if: always()
     uses: bauer-group/automation-templates/.github/workflows/teams-notifications.yml@main
-    with:
-      status: ${{ needs.deploy.outputs.deployment-status }}
-    secrets: inherit
+    secrets: inherit   # TEAMS_WEBHOOK_URL
 ```
 
 ## Troubleshooting

@@ -130,6 +130,10 @@ on: pull_request
 jobs:
   dependency-review:
     uses: bauer-group/automation-templates/.github/workflows/modules-dependency-review.yml@main
+    # modules-dependency-review.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       fail-on-severity: 'high'
       deny-licenses: 'GPL-3.0, AGPL-3.0'
@@ -148,7 +152,6 @@ with:
   scan-dependencies: true
   generate-sbom: true
 secrets:
-  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
   FOSSA_API_KEY: ${{ secrets.FOSSA_API_KEY }}
 ```
 
@@ -300,8 +303,6 @@ uses: bauer-group/automation-templates/.github/workflows/modules-semantic-releas
 with:
   target-branch: 'main'
   dry-run: false
-secrets:
-  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 ```
 
 **Ausgaben:**
@@ -318,9 +319,6 @@ with:
   artifact-types: 'all'
   tag-name: ${{ needs.release.outputs.tag-name }}
   version: ${{ needs.release.outputs.version }}
-  release-url: ${{ needs.release.outputs.release-url }}
-secrets:
-  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 ```
 
 **Ausgaben:**
@@ -379,15 +377,21 @@ secrets: inherit
 jobs:
   release:
     uses: bauer-group/automation-templates/.github/workflows/modules-semantic-release.yml@main
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
     with:
       target-branch: 'main'
-    secrets:
-      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   artifacts:
     if: needs.release.outputs.release-created == 'true'
     needs: release
     uses: bauer-group/automation-templates/.github/workflows/modules-artifact-generation.yml@main
+    permissions:
+      contents: write
+      packages: write
+      actions: read
     with:
       artifact-types: 'source'
       tag-name: ${{ needs.release.outputs.tag-name }}
@@ -446,6 +450,11 @@ jobs:
     needs: backup-roundtrip
     if: needs.backup-roundtrip.result == 'success' && github.event_name != 'pull_request'
     uses: bauer-group/automation-templates/.github/workflows/modules-semantic-release.yml@main
+    # modules-semantic-release.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
     secrets: inherit
 ```
 

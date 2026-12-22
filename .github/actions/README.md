@@ -248,6 +248,10 @@ permissions:
 jobs:
   security:
     uses: bauer-group/automation-templates/.github/workflows/modules-security-scan.yml@main
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
     with:
       scan-engine: gitleaks   # opt-in
     secrets: inherit
@@ -255,17 +259,19 @@ jobs:
   compliance:
     needs: security
     uses: bauer-group/automation-templates/.github/workflows/modules-license-compliance.yml@main
-    secrets:
-      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    permissions:
+      contents: read
+      actions: read
   
   release:
     needs: [security, compliance]
-    # OBSOLETE: modules-release-management.yml was removed on 2025-08-20 - use modules-semantic-release.yml
-    uses: bauer-group/automation-templates/.github/workflows/modules-release-management.yml@main
+    uses: bauer-group/automation-templates/.github/workflows/modules-semantic-release.yml@main
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
     with:
-      release-type: simple
-    secrets:
-      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      target-branch: main
 ```
 
 ### Conditional Execution
@@ -274,17 +280,19 @@ jobs:
   pr-security:
     if: github.event_name == 'pull_request'
     uses: bauer-group/automation-templates/.github/workflows/modules-pr-validation.yml@main
-    secrets:
-      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    permissions:
+      contents: read
+      pull-requests: write
+      security-events: write
+      checks: write
   
   release:
     if: github.ref == 'refs/heads/main'
-    # OBSOLETE: modules-release-management.yml was removed on 2025-08-20 - use modules-semantic-release.yml
-    uses: bauer-group/automation-templates/.github/workflows/modules-release-management.yml@main
-    with:
-      release-type: simple
-    secrets:
-      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    uses: bauer-group/automation-templates/.github/workflows/modules-semantic-release.yml@main
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
 ```
 
 ## 📊 Performance Metrics

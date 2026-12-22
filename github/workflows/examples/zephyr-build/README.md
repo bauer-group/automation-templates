@@ -16,8 +16,8 @@ Simple example for getting started with Zephyr builds:
 ```yaml
 uses: bauer-group/automation-templates/.github/workflows/zephyr-build.yml@main
 with:
-  board: 'qemu_x86'
-  build-type: 'debug'
+  boards: '["qemu_x86"]'
+  build-types: '["debug"]'
   run-tests: true
 ```
 

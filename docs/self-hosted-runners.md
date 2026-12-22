@@ -70,7 +70,7 @@ jobs:
   build:
     uses: bauer-group/automation-templates/.github/workflows/docker-build.yml@main
     with:
-      image-name: 'myapp'
+      ghcr-image-name: 'my-org/myapp'
       runs-on: '["self-hosted", "linux", "docker", "high-memory"]'
 ```
 

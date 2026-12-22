@@ -40,6 +40,10 @@ on:
 jobs:
   build:
     uses: bauer-group/automation-templates/.github/workflows/dotnet-build.yml@main
+    # dotnet-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       dotnet-version: '8.0.x'
       project-path: 'src/MyProject.csproj'

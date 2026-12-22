@@ -206,6 +206,7 @@ The Docker Hub login matters once several round trips run at the same time. Dock
   backup-roundtrip:
     uses: bauer-group/automation-templates/.github/workflows/modules-backup-roundtrip-test.yml@main
     with:
+      backup-service: 'app-backup'
       # ...
     secrets: inherit
 ```
@@ -232,6 +233,8 @@ A reusable workflow can only **restrict** the caller's permissions. Grant both o
       contents: read
       packages: read
     uses: bauer-group/automation-templates/.github/workflows/modules-backup-roundtrip-test.yml@main
+    with:
+      backup-service: 'app-backup'
 ```
 
 A *partial* `permissions:` block that omits `packages` sets it to `none`, and pulls of internal images then fail. See [GHCR Internal Visibility](../ghcr-internal-visibility.md).
@@ -417,6 +420,7 @@ jobs:
       packages: read
     uses: bauer-group/automation-templates/.github/workflows/modules-backup-roundtrip-test.yml@main
     with:
+      backup-service: 'app-backup'
       # ... see Quick Start
     secrets: inherit
 
@@ -591,6 +595,7 @@ jobs:
     uses: bauer-group/automation-templates/.github/workflows/modules-backup-roundtrip-test.yml@main
     with:
       compose-file: ${{ matrix.compose-file }}
+      backup-service: 'app-backup'
       profiles: 'backup'
       external-networks: 'auto'   # the proxy network the variant declares external
       env-overrides: |

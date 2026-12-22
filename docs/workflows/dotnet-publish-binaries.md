@@ -578,8 +578,10 @@ Run a per-platform signing job *after* the binary publish completes, downloading
 When consuming this workflow from a release pipeline, pin to a semver tag rather than `@main` to avoid surprise breaking changes:
 
 ```yaml
-uses: bauer-group/automation-templates/.github/workflows/dotnet-publish-binaries.yml@v1.4.0
+uses: bauer-group/automation-templates/.github/workflows/dotnet-publish-binaries.yml@v11.13.4
 ```
+
+The tag must contain the workflow: `dotnet-publish-binaries.yml` exists from v6.3.0 on.
 
 ### 2. Default `fail-fast: false`
 

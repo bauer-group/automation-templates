@@ -61,8 +61,6 @@ jobs:
       enable-coverage: true
       static-analysis: true
       upload-artifacts: true
-    secrets:
-      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 ```
 
 ### Embedded System (Production)
@@ -88,9 +86,6 @@ jobs:
       run-compliance: true
       static-analysis: true
       timeout-minutes: 120
-    secrets:
-      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
-      TEAMS_WEBHOOK_URL: ${{ secrets.TEAMS_WEBHOOK_URL }}
 ```
 
 ## Configuration System
@@ -566,8 +561,6 @@ jobs:
       static-analysis: true
       upload-artifacts: true
       runner-os: '["ubuntu-latest", "macos-latest"]'
-    secrets:
-      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
       
   # Weekly comprehensive test
   weekly-full:

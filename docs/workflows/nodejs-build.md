@@ -39,6 +39,10 @@ on:
 jobs:
   build:
     uses: bauer-group/automation-templates/.github/workflows/nodejs-build.yml@main
+    # nodejs-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       node-version: '22.x'
       package-manager: 'npm'
@@ -477,6 +481,10 @@ on:
 jobs:
   publish:
     uses: bauer-group/automation-templates/.github/workflows/nodejs-build.yml@main
+    # nodejs-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       publish-package: true
       publish-registry: 'npm'

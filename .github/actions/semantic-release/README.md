@@ -215,19 +215,28 @@ on:
   push:
     branches: [main]
 
+# Each job grants what its called workflow requests; a called workflow can
+# never hold more than its caller grants
 permissions:
-  contents: write
-  packages: write
+  contents: read
 
 jobs:
   release:
     uses: bauer-group/automation-templates/.github/workflows/modules-semantic-release.yml@main
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
     secrets: inherit
 
   publish:
     needs: release
     if: needs.release.outputs.release-created == 'true'
     uses: bauer-group/automation-templates/.github/workflows/dotnet-publish-library.yml@main
+    permissions:
+      contents: write
+      packages: write
+      security-events: write
     with:
       project-path: 'src/MyLibrary.sln'
       release-version: ${{ needs.release.outputs.version }}

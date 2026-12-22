@@ -132,8 +132,8 @@ Each example uses one of the predefined configuration files:
 1. **Choose the appropriate example** based on your use case
 2. **Copy the example file** to your repository's `.github/workflows/` directory
 3. **Customize the configuration** by modifying:
-   - `image-name`: Your application name
-   - `registry`: Your container registry
+   - `ghcr-image-name` / `docker-image-name`: Your image name on GHCR / Docker Hub
+   - `publish-to`: `ghcr` (default), `dockerhub` or `both`
    - `build-args`: Application-specific build arguments
    - `platforms`: Target platforms for your application
    - Deployment settings and secrets
@@ -144,7 +144,6 @@ Each example uses one of the predefined configuration files:
      optional for GHCR builds, which then pull base images from Docker Hub logged
      in instead of hitting its anonymous rate limit - see
      [Docker Hub Pull Login](../../../../docs/workflows/docker-build.md#docker-hub-pull-login))
-   - `REGISTRY_TOKEN` (for custom registries)
    - `COSIGN_PRIVATE_KEY` and `COSIGN_PASSWORD` (for image signing)
    - `KUBECONFIG` (for Kubernetes deployment)
 
@@ -152,14 +151,15 @@ Each example uses one of the predefined configuration files:
 
 ### Image Naming
 ```yaml
-image-name: 'my-app'
-image-tag: ${{ github.ref_name }}-${{ github.sha }}
+ghcr-image-name: 'my-org/my-app'     # GHCR; defaults to the repository name
+docker-image-name: 'myuser/my-app'   # Docker Hub, with publish-to: 'dockerhub' or 'both'
+image-tags: 'stable'                 # extra tags; auto-tags derives the rest from the git ref
 ```
 
 ### Conditional Deployment
 ```yaml
-deploy: ${{ github.ref == 'refs/heads/main' }}
-deployment-environment: ${{ github.ref == 'refs/heads/main' && 'production' || 'staging' }}
+deploy-enabled: ${{ github.ref == 'refs/heads/main' }}
+deploy-environment: ${{ github.ref == 'refs/heads/main' && 'production' || 'staging' }}
 ```
 
 ### Multi-Platform Builds
@@ -172,7 +172,7 @@ platforms: 'linux/amd64,linux/arm64'
 ### Security Scanning
 ```yaml
 security-scan: true
-fail-on-severity: 'HIGH'
+security-fail-on: 'HIGH'
 generate-sbom: true
 sign-image: true
 ```
@@ -191,11 +191,10 @@ sign-image: true
 
 You can customize any example by:
 
-1. **Modifying the configuration file** used (`config-file` parameter)
-2. **Creating custom build arguments** in the `build-args` section
-3. **Adjusting security settings** based on your requirements
-4. **Adding custom deployment commands** for your infrastructure
-5. **Implementing custom testing strategies**
+1. **Creating custom build arguments** in the `build-args` input
+2. **Adjusting security settings** based on your requirements
+3. **Adding custom deployment commands** (`deploy-command`) for your infrastructure
+4. **Implementing custom testing strategies** (`run-tests`, `test-command`)
 
 ## Support
 

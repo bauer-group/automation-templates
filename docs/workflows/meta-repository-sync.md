@@ -98,8 +98,10 @@ jobs:
       generate-txt: true
       auto-commit: true
       # base-branch: ''  # Auto-detects default branch
-    secrets:
-      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    # Only with include-private: true - the workflow's own token cannot read
+    # other private repositories of the organization:
+    # secrets:
+    #   GITHUB_PAT: ${{ secrets.GITHUB_PAT }}
 ```
 
 ### 4. Push and Run
