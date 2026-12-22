@@ -39,8 +39,8 @@ jobs:
       # Disable auto-approve (require manual review)
       auto-approve: false
 
-      # Faster polling for CI checks
-      wait-interval: 15
+      # No polling interval to tune: the template enables GitHub's native
+      # auto-merge, and GitHub merges once the required checks have passed
     secrets: inherit
 
 # =============================================================================
