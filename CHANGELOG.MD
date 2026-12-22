@@ -4,6 +4,15 @@ All notable changes to this project are documented here. This file is maintained
 automatically by [semantic-release](https://github.com/semantic-release/semantic-release)
 on every release to `main`.
 
+## [11.13.5](https://github.com/bauer-group/automation-templates/compare/v11.13.4...v11.13.5) (2026-12-22)
+
+### 🐛 Bug Fixes
+
+* **examples:** removed undeclared wait-interval from the renovate demo ([19480a6](https://github.com/bauer-group/automation-templates/commit/19480a6d9b011fd02ced20e8c8e750070f21d4e3))
+* **examples:** replaced removed python-setup action in the FastAPI demo ([b2a027c](https://github.com/bauer-group/automation-templates/commit/b2a027cbbf7e8d74910b63da7e743f9853b25501))
+* **examples:** repointed python release demo to python-semantic-release ([15a278b](https://github.com/bauer-group/automation-templates/commit/15a278b75a9e692abcdca123bb30bcb4ecb2960e))
+* **examples:** repointed release demos to modules-semantic-release.yml ([e48fcdc](https://github.com/bauer-group/automation-templates/commit/e48fcdcff20443f28c4a21c50c3e105653403eb8))
+
 ## [11.13.4](https://github.com/bauer-group/automation-templates/compare/v11.13.3...v11.13.4) (2026-12-22)
 
 ### 🐛 Bug Fixes
