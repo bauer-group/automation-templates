@@ -392,9 +392,9 @@ def case_broken_copies_of_a_real_example_and_template_fail():
 
 
 def case_composite_action_steps_are_checked_like_template_steps():
-    # Shipped actions run from other repositories too: any ref is checked
-    # against the local action, as for a template.
-    for uses in (f"{ACTIONS}/notify@main", f"{ACTIONS}/notify@v1", "./.github/actions/notify"):
+    # Shipped actions run from other repositories too: any ref of the remote
+    # form is checked against the local action, as for a template.
+    for uses in (f"{ACTIONS}/notify@main", f"{ACTIONS}/notify@v1"):
         composite = COMPOSITE.replace(f"{ACTIONS}/notify@main", uses)
         assert findings({}, composite, {"notify": NOTIFY}) == [], uses
     # A JavaScript or Docker action has no steps to check.
@@ -402,6 +402,25 @@ def case_composite_action_steps_are_checked_like_template_steps():
     root = TOOLS.parent
     real = root / ".github/actions/docker-build/action.yml"
     assert cec.check_file(str(real), cec.Templates(str(root))) == [], "the real action must pass"
+
+
+def case_composite_actions_must_not_use_the_local_form():
+    # In a composite action ./ resolves in the caller's workspace, so the
+    # step breaks for every repository but this one - and is still checked
+    # against the local action.
+    local = COMPOSITE.replace(f"{ACTIONS}/notify@main", "./.github/actions/notify")
+    assert findings({}, local, {"notify": NOTIFY}) == [
+        "composite step 2 -> actions/notify: use it as bauer-group/automation-templates/"
+        ".github/actions/notify@main - a ./ path resolves in the workspace of the "
+        "repository that runs the action"]
+    broken = local.replace("message: done", "msg: done")
+    found = findings({}, broken, {"notify": NOTIFY})
+    expect(found, "a ./ path resolves in the workspace",
+           "actions/notify: with.msg is not an input of the action")
+    assert len(found) == 2, found
+    # The rule is for composite actions only: a template's job step keeps ./.
+    template_step = STEP_CALLER.replace(f"{ACTIONS}/notify@main", "./.github/actions/notify")
+    assert findings({}, template_step, {"notify": NOTIFY}, example=False) == []
 
 
 def case_broken_composite_action_steps_fail():
@@ -421,6 +440,7 @@ def case_broken_composite_action_steps_fail():
     attest = next(s for s in steps if "actions/sbom-attest@" in str(s.get("uses")))
     del attest["with"]["sbom-path"]
     attest["with"]["sbom-file"] = "sbom.json"
+    attest["uses"] = "./.github/actions/sbom-attest"
     vex = next(s for s in steps if "actions/vex-generate@" in str(s.get("uses")))
     vex["uses"] = vex["uses"].replace("vex-generate", "vex-document")
     tmp = Path(tempfile.mkdtemp(prefix="example-calls-"))
@@ -430,6 +450,8 @@ def case_broken_composite_action_steps_fail():
         expect(cec.check_file(str(broken), cec.Templates(str(root))),
                "-> actions/sbom-attest: required input sbom-path is not passed",
                "-> actions/sbom-attest: with.sbom-file is not an input of the action",
+               "-> actions/sbom-attest: use it as bauer-group/automation-templates/"
+               ".github/actions/sbom-attest@main - a ./ path resolves",
                "-> actions/vex-document: the action does not exist")
     finally:
         shutil.rmtree(tmp)
@@ -467,6 +489,8 @@ CASES = [
      case_broken_copies_of_a_real_example_and_template_fail),
     ("composite action steps are checked against the local action whatever the ref",
      case_composite_action_steps_are_checked_like_template_steps),
+    ("a composite action may not use ./.github/actions; a template may",
+     case_composite_actions_must_not_use_the_local_form),
     ("broken steps of a composite action, synthetic and a real copy, fail",
      case_broken_composite_action_steps_fail),
 ]

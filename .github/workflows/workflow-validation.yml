@@ -468,8 +468,9 @@ jobs:
       # repositories run, so all refer to bauer-group/automation-templates/
       # .github/actions/<path>. Each is resolved to the action here: a missing
       # action, an input it does not declare (GitHub only warns and drops it)
-      # and a required one not passed fail, and an example must use the @main
-      # form.
+      # and a required one not passed fail, an example must use the @main
+      # form, and a composite action must not use the ./ form, which
+      # resolves in the workspace of the repository running the action.
       - name: "🧪 example calls: self-test"
         shell: bash
         run: python tools/tests/test_check_example_calls.py

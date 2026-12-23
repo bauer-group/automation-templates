@@ -28,8 +28,12 @@ this checkout:
   * a with: key the action does not declare - GitHub only warns and drops it
   * a required input without a default that is not passed
   * a literal with: value of the wrong type, where the input declares one
-  * in examples only: a ref other than @main, or a ./.github/actions path,
+  * in examples: a ref other than @main, or a ./.github/actions path,
     which resolves in the consumer's repository
+  * in composite actions: a ./.github/actions path - it resolves against
+    the workspace of the workflow that runs the action, which for every
+    consumer is their own checkout, not this repository (templates are
+    not held to this rule)
 
 Exit code 1 when anything is reported.
 
@@ -193,6 +197,10 @@ def check_steps(doc, templates: Templates, example: bool) -> List[str]:
             if example and (local or ref != "main"):
                 found.append(f"{where}: use it as bauer-group/automation-templates/"
                              f".github/actions/{path}@main - the form a consumer copies")
+            elif local and owner == "composite":
+                found.append(f"{where}: use it as bauer-group/automation-templates/"
+                             f".github/actions/{path}@main - a ./ path resolves in the "
+                             "workspace of the repository that runs the action")
             action = templates.action(path)
             if not isinstance(action, dict):
                 found.append(f"{where}: the action does not exist")
