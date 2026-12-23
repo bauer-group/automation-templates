@@ -910,16 +910,25 @@ jobs:
     sign-image: true
 ```
 
-#### 🐍 Python Setup Action
+#### 🐍 Python Setup
+
+This repository has no Python setup action of its own: use `actions/setup-python`
+directly, or the [`python-build.yml`](#-python-project-setup) workflow for the full
+pipeline. For a Poetry project, Poetry has to be installed before `setup-python` can
+cache for it:
 
 ```yaml
-- name: Setup Python Environment  
+- name: Install Poetry
+  run: pipx install poetry
+
+- name: Setup Python Environment
   uses: actions/setup-python@v7
   with:
     python-version: '3.12'
-    package-manager: 'poetry'
-    cache-enabled: true
-    install-dependencies: true
+    cache: 'poetry'
+
+- name: Install Dependencies
+  run: poetry install --no-interaction
 ```
 
 #### 🛡️ Security Scanning Action
