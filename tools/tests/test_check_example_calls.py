@@ -93,6 +93,23 @@ jobs:
 """
 
 
+# A composite action whose second step uses another action of this repository.
+COMPOSITE = f"""
+name: release-notes
+inputs:
+  token: {{required: true}}
+runs:
+  using: composite
+  steps:
+    - run: 'true'
+      shell: bash
+    - uses: {ACTIONS}/notify@main
+      with:
+        token: ${{{{ inputs.token }}}}
+        message: done
+"""
+
+
 def findings(templates: dict, caller: str, actions: dict = None, example: bool = True) -> list:
     """check_file() on `caller`, with `templates` as .github/workflows/ and
     `actions` ({path: action.yml text}) as .github/actions/."""
@@ -374,6 +391,50 @@ def case_broken_copies_of_a_real_example_and_template_fail():
         shutil.rmtree(tmp)
 
 
+def case_composite_action_steps_are_checked_like_template_steps():
+    # Shipped actions run from other repositories too: any ref is checked
+    # against the local action, as for a template.
+    for uses in (f"{ACTIONS}/notify@main", f"{ACTIONS}/notify@v1", "./.github/actions/notify"):
+        composite = COMPOSITE.replace(f"{ACTIONS}/notify@main", uses)
+        assert findings({}, composite, {"notify": NOTIFY}) == [], uses
+    # A JavaScript or Docker action has no steps to check.
+    assert findings({}, "name: js\nruns: {using: node24, main: index.js}\n") == []
+    root = TOOLS.parent
+    real = root / ".github/actions/docker-build/action.yml"
+    assert cec.check_file(str(real), cec.Templates(str(root))) == [], "the real action must pass"
+
+
+def case_broken_composite_action_steps_fail():
+    broken = COMPOSITE.replace("        token: ${{ inputs.token }}\n", "")
+    broken = broken.replace("message: done", "msg: done")
+    assert findings({}, broken, {"notify": NOTIFY}) == [
+        "composite step 2 -> actions/notify: required input token is not passed",
+        "composite step 2 -> actions/notify: with.msg is not an input of the action"]
+    gone = COMPOSITE.replace("/notify@main", "/teams-notify@main")
+    assert findings({}, gone, {"notify": NOTIFY}) == [
+        "composite step 2 -> actions/teams-notify: the action does not exist"]
+
+    # A broken copy of a real composite action, against the real actions.
+    root = TOOLS.parent
+    doc = yaml.safe_load((root / ".github/actions/docker-build/action.yml").read_text(encoding="utf-8"))
+    steps = doc["runs"]["steps"]
+    attest = next(s for s in steps if "actions/sbom-attest@" in str(s.get("uses")))
+    del attest["with"]["sbom-path"]
+    attest["with"]["sbom-file"] = "sbom.json"
+    vex = next(s for s in steps if "actions/vex-generate@" in str(s.get("uses")))
+    vex["uses"] = vex["uses"].replace("vex-generate", "vex-document")
+    tmp = Path(tempfile.mkdtemp(prefix="example-calls-"))
+    try:
+        broken = tmp / "action.yml"
+        broken.write_text(yaml.safe_dump(doc, sort_keys=False), encoding="utf-8")
+        expect(cec.check_file(str(broken), cec.Templates(str(root))),
+               "-> actions/sbom-attest: required input sbom-path is not passed",
+               "-> actions/sbom-attest: with.sbom-file is not an input of the action",
+               "-> actions/vex-document: the action does not exist")
+    finally:
+        shutil.rmtree(tmp)
+
+
 CASES = [
     ("a call that fits the template is not reported", case_matching_call_is_quiet),
     ("a missing or non-reusable template is reported",
@@ -404,6 +465,10 @@ CASES = [
      case_templates_are_checked_against_the_local_action_whatever_the_ref),
     ("broken copies of a real example and template fail against the real actions",
      case_broken_copies_of_a_real_example_and_template_fail),
+    ("composite action steps are checked against the local action whatever the ref",
+     case_composite_action_steps_are_checked_like_template_steps),
+    ("broken steps of a composite action, synthetic and a real copy, fail",
+     case_broken_composite_action_steps_fail),
 ]
 
 

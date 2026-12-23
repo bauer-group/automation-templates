@@ -217,7 +217,9 @@ actionlint cannot follow a remote ref, so the Workflow Validation run checks eve
 such call against the template in this repository instead: the template exists and is
 reusable, `with:` and `secrets:` match its inputs and secrets, `needs.<job>.outputs`
 names a declared output, and the caller grants every permission the template's jobs
-request. Run it before pushing:
+request. Steps that use an action of this repository - in the examples, the templates
+and the composite actions - are checked against that action's inputs the same way.
+Run it before pushing:
 
 ```bash
 python tools/check_example_calls.py

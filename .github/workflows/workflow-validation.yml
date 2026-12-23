@@ -464,15 +464,16 @@ jobs:
       # template, undeclared or missing inputs and secrets, unknown outputs,
       # and scopes (nested calls included) the caller does not grant.
       # Steps using an action of this repository have the same blind spot in
-      # the examples and in the templates, which other repositories run, so
-      # both refer to bauer-group/automation-templates/.github/actions/<path>.
-      # Each is resolved to the action here: a missing action, an input it
-      # does not declare (GitHub only warns and drops it) and a required one
-      # not passed fail, and an example must use the @main form.
+      # the examples, the templates and the composite actions, which other
+      # repositories run, so all refer to bauer-group/automation-templates/
+      # .github/actions/<path>. Each is resolved to the action here: a missing
+      # action, an input it does not declare (GitHub only warns and drops it)
+      # and a required one not passed fail, and an example must use the @main
+      # form.
       - name: "🧪 example calls: self-test"
         shell: bash
         run: python tools/tests/test_check_example_calls.py
 
-      - name: "🔍 example calls: examples and templates match the templates and actions they call"
+      - name: "🔍 example calls: examples, templates and actions match what they call"
         shell: bash
         run: python tools/check_example_calls.py

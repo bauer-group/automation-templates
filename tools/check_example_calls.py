@@ -19,9 +19,10 @@ This resolves every such call to the template in this checkout and reports:
     turn - that the caller does not grant
 
 Steps that use an action of this repository have the same blind spot, in the
-examples and in the templates alike, since both are run from other
-repositories and so refer to bauer-group/automation-templates/.github/actions/
-<path>@<ref>. Each such step is resolved to the action in this checkout:
+examples, the templates and the composite actions alike, since all are run
+from other repositories and so refer to bauer-group/automation-templates/
+.github/actions/<path>@<ref>. Each such step is resolved to the action in
+this checkout:
 
   * the action is missing (no action.yml/action.yaml)
   * a with: key the action does not declare - GitHub only warns and drops it
@@ -34,8 +35,9 @@ Exit code 1 when anything is reported.
 
 Usage:  python tools/check_example_calls.py [FILE ...]
         (default: every .yml/.yaml under github/workflows/examples/, and the
-        action steps of .github/workflows/*.yml/*.yaml; a FILE under
-        .github/ is checked as a template)
+        action steps of .github/workflows/*.yml/*.yaml and of the composite
+        .github/actions/**/action.yml/.yaml; a FILE under .github/ is checked
+        as a template)
 """
 from __future__ import annotations
 
@@ -50,6 +52,7 @@ import yaml
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EXAMPLES = "github/workflows/examples"
 TEMPLATES = ".github/workflows"
+ACTIONS = ".github/actions"
 CALL = re.compile(r"^(?:\./|bauer-group/automation-templates/)\.github/workflows/"
                   r"([\w.-]+\.ya?ml)(?:@(\S+))?$")
 ACTION = re.compile(r"^(?:(\./)|bauer-group/automation-templates/)\.github/actions/"
@@ -176,14 +179,17 @@ def interface(where: str, kind: str, inputs: dict, given: dict) -> List[str]:
 def check_steps(doc, templates: Templates, example: bool) -> List[str]:
     """Steps that use an action of this repository, against that action."""
     found: List[str] = []
-    for jid, job in (doc.get("jobs") or {}).items():
-        steps = job.get("steps") if isinstance(job, dict) else None
+    runs = doc.get("runs")
+    lists = [("composite", runs.get("steps"))] if isinstance(runs, dict) else []
+    lists += [(f"job '{jid}'", job.get("steps") if isinstance(job, dict) else None)
+              for jid, job in (doc.get("jobs") or {}).items()]
+    for owner, steps in lists:
         for index, step in enumerate(steps if isinstance(steps, list) else [], 1):
             match = ACTION.match(str(step.get("uses") or "")) if isinstance(step, dict) else None
             if not match:
                 continue
             local, path, ref = match.groups()
-            where = f"job '{jid}' step {index} -> actions/{path}"
+            where = f"{owner} step {index} -> actions/{path}"
             if example and (local or ref != "main"):
                 found.append(f"{where}: use it as bauer-group/automation-templates/"
                              f".github/actions/{path}@main - the form a consumer copies")
@@ -209,10 +215,13 @@ def strings(node):
 
 
 def check_file(path: str, templates: Templates, example: bool = True) -> List[str]:
-    """Everything above for an example; its action steps only for a template."""
+    """Everything above for an example; its action steps only for a template
+    or a composite action."""
     doc = load(path)
-    if not isinstance(doc, dict) or not isinstance(doc.get("jobs"), dict):
+    if not isinstance(doc, dict):
         return []
+    if not isinstance(doc.get("jobs"), dict):  # an action: its steps, as for a template
+        return sorted(set(check_steps(doc, templates, False))) if "runs" in doc else []
     found = check_steps(doc, templates, example)
     if not example:
         return sorted(set(found))
@@ -268,7 +277,8 @@ def check_file(path: str, templates: Templates, example: bool = True) -> List[st
 
 
 def main(argv: List[str]) -> int:
-    files = argv or [path for pattern in (f"{EXAMPLES}/**/*.y*ml", f"{TEMPLATES}/*.y*ml")
+    files = argv or [path for pattern in (f"{EXAMPLES}/**/*.y*ml", f"{TEMPLATES}/*.y*ml",
+                                          f"{ACTIONS}/**/action.y*ml")
                      for path in sorted(glob.glob(os.path.join(ROOT, pattern), recursive=True))
                      if path.endswith((".yml", ".yaml"))]
     templates = Templates(ROOT)
