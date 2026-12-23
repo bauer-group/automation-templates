@@ -898,9 +898,13 @@ jobs:
 #### 🐳 Docker Build Action
 
 ```yaml
+# The job needs packages: write to push to ghcr.io (the default registry)
+# and id-token: write for keyless signing (sign-image without cosign-key).
 - name: Build Docker Image
   uses: {{REPO_FULL_NAME}}/.github/actions/docker-build@main
   with:
+    registry-username: ${{ github.actor }}
+    registry-password: ${{ secrets.GITHUB_TOKEN }}
     image-name: 'my-app'
     image-tags: ${{ github.sha }}
     platforms: 'linux/amd64,linux/arm64'

@@ -911,6 +911,9 @@ jobs:
   container:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write     # push to ghcr.io, the action's default registry
     steps:
       - uses: actions/checkout@v7
       # The action builds a Dockerfile from the checkout (dockerfile-path,
@@ -922,6 +925,8 @@ jobs:
       #   RUN make install
       - uses: bauer-group/automation-templates/.github/actions/docker-build@main
         with:
+          registry-username: ${{ github.actor }}
+          registry-password: ${{ secrets.GITHUB_TOKEN }}
           image-name: 'my-app'
           dockerfile-path: './Dockerfile'
 ```
