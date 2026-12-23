@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the shipped examples against the templates they call.
+"""Check the shipped examples and templates against what they call.
 
 The examples call templates the way a consumer copies them:
 bauer-group/automation-templates/.github/workflows/<file>.yml@main. actionlint
@@ -18,10 +18,24 @@ This resolves every such call to the template in this checkout and reports:
   * a scope the template's jobs request - including workflows they call in
     turn - that the caller does not grant
 
+Steps that use an action of this repository have the same blind spot, in the
+examples and in the templates alike, since both are run from other
+repositories and so refer to bauer-group/automation-templates/.github/actions/
+<path>@<ref>. Each such step is resolved to the action in this checkout:
+
+  * the action is missing (no action.yml/action.yaml)
+  * a with: key the action does not declare - GitHub only warns and drops it
+  * a required input without a default that is not passed
+  * a literal with: value of the wrong type, where the input declares one
+  * in examples only: a ref other than @main, or a ./.github/actions path,
+    which resolves in the consumer's repository
+
 Exit code 1 when anything is reported.
 
 Usage:  python tools/check_example_calls.py [FILE ...]
-        (default: every .yml/.yaml under github/workflows/examples/)
+        (default: every .yml/.yaml under github/workflows/examples/, and the
+        action steps of .github/workflows/*.yml/*.yaml; a FILE under
+        .github/ is checked as a template)
 """
 from __future__ import annotations
 
@@ -35,8 +49,11 @@ import yaml
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EXAMPLES = "github/workflows/examples"
+TEMPLATES = ".github/workflows"
 CALL = re.compile(r"^(?:\./|bauer-group/automation-templates/)\.github/workflows/"
                   r"([\w.-]+\.ya?ml)(?:@(\S+))?$")
+ACTION = re.compile(r"^(?:(\./)|bauer-group/automation-templates/)\.github/actions/"
+                    r"([\w.-]+(?:/[\w.-]+)*?)/?(?:@(\S+))?$")
 NEEDS_OUTPUT = re.compile(r"\bneeds\.([\w-]+)\.outputs\.([\w-]+)")
 LEVEL = {"none": 0, "read": 1, "write": 2}
 # What a caller without any permissions block gets when the repository default
@@ -74,10 +91,23 @@ def level(grant: Dict[str, str], scope: str) -> int:
 
 
 class Templates:
+    """The templates and actions of a checkout."""
+
     def __init__(self, root: str) -> None:
         self.dir = os.path.join(root, ".github", "workflows")
+        self.actions_dir = os.path.join(root, ".github", "actions")
         self._docs: Dict[str, object] = {}
         self._needs: Dict[str, Dict[str, str]] = {}
+        self._actions: Dict[str, object] = {}
+
+    def action(self, path: str):
+        """The action.yml/action.yaml of .github/actions/<path>, else None."""
+        if path not in self._actions:
+            files = (os.path.join(self.actions_dir, path, name)
+                     for name in ("action.yml", "action.yaml"))
+            found = next((f for f in files if os.path.isfile(f)), None)
+            self._actions[path] = load(found) if found else None
+        return self._actions[path]
 
     def doc(self, name: str):
         if name not in self._docs:
@@ -128,6 +158,45 @@ def type_error(spec: dict, value) -> Optional[str]:
     return None
 
 
+def interface(where: str, kind: str, inputs: dict, given: dict) -> List[str]:
+    """Undeclared, mistyped and missing required with: keys of one call."""
+    found = []
+    for key, value in given.items():
+        if key not in inputs:
+            found.append(f"{where}: with.{key} is not an input of the {kind}")
+        elif (wrong := type_error(inputs[key], value)):
+            found.append(f"{where}: with.{key}: {value!r} is not a {wrong}")
+    for key, spec in inputs.items():
+        spec = spec or {}
+        if spec.get("required") and "default" not in spec and key not in given:
+            found.append(f"{where}: required input {key} is not passed")
+    return found
+
+
+def check_steps(doc, templates: Templates, example: bool) -> List[str]:
+    """Steps that use an action of this repository, against that action."""
+    found: List[str] = []
+    for jid, job in (doc.get("jobs") or {}).items():
+        steps = job.get("steps") if isinstance(job, dict) else None
+        for index, step in enumerate(steps if isinstance(steps, list) else [], 1):
+            match = ACTION.match(str(step.get("uses") or "")) if isinstance(step, dict) else None
+            if not match:
+                continue
+            local, path, ref = match.groups()
+            where = f"job '{jid}' step {index} -> actions/{path}"
+            if example and (local or ref != "main"):
+                found.append(f"{where}: use it as bauer-group/automation-templates/"
+                             f".github/actions/{path}@main - the form a consumer copies")
+            action = templates.action(path)
+            if not isinstance(action, dict):
+                found.append(f"{where}: the action does not exist")
+                continue
+            given = step.get("with")
+            found += interface(where, "action", action.get("inputs") or {},
+                               given if isinstance(given, dict) else {})
+    return found
+
+
 def strings(node):
     if isinstance(node, str):
         yield node
@@ -139,11 +208,14 @@ def strings(node):
             yield from strings(value)
 
 
-def check_file(path: str, templates: Templates) -> List[str]:
+def check_file(path: str, templates: Templates, example: bool = True) -> List[str]:
+    """Everything above for an example; its action steps only for a template."""
     doc = load(path)
     if not isinstance(doc, dict) or not isinstance(doc.get("jobs"), dict):
         return []
-    found: List[str] = []
+    found = check_steps(doc, templates, example)
+    if not example:
+        return sorted(set(found))
     top = perms(doc.get("permissions"))
     outputs: Dict[str, set] = {}
     for jid, job in doc["jobs"].items():
@@ -165,17 +237,7 @@ def check_file(path: str, templates: Templates) -> List[str]:
         secrets = call.get("secrets") or {}
         outputs[jid] = set(call.get("outputs") or {})
 
-        given = job.get("with") or {}
-        for key, value in given.items():
-            wrong = type_error(inputs[key], value) if key in inputs else None
-            if key not in inputs:
-                found.append(f"{where}: with.{key} is not an input of the template")
-            elif wrong:
-                found.append(f"{where}: with.{key}: {value!r} is not a {wrong}")
-        for key, spec in inputs.items():
-            spec = spec or {}
-            if spec.get("required") and "default" not in spec and key not in given:
-                found.append(f"{where}: required input {key} is not passed")
+        found += interface(where, "template", inputs, job.get("with") or {})
 
         passed = job.get("secrets")
         if passed != "inherit":
@@ -206,15 +268,15 @@ def check_file(path: str, templates: Templates) -> List[str]:
 
 
 def main(argv: List[str]) -> int:
-    files = argv or sorted(
-        glob.glob(os.path.join(ROOT, EXAMPLES, "**", "*.yml"), recursive=True)
-        + glob.glob(os.path.join(ROOT, EXAMPLES, "**", "*.yaml"), recursive=True))
+    files = argv or [path for pattern in (f"{EXAMPLES}/**/*.y*ml", f"{TEMPLATES}/*.y*ml")
+                     for path in sorted(glob.glob(os.path.join(ROOT, pattern), recursive=True))
+                     if path.endswith((".yml", ".yaml"))]
     templates = Templates(ROOT)
     annotate = os.environ.get("GITHUB_ACTIONS") == "true"
     total = 0
     for path in files:
         shown = os.path.relpath(path, ROOT).replace(os.sep, "/")
-        for msg in check_file(path, templates):
+        for msg in check_file(path, templates, example=not shown.startswith(".github/")):
             total += 1
             print(f"::error file={shown}::{msg}" if annotate else f"{shown}: {msg}")
     print(f"{len(files)} file(s) checked, {total} finding(s)")

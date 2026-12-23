@@ -1,9 +1,10 @@
 """Tests for check_example_calls.
 
-Every rule is shown to fire on a call GitHub would refuse to start and to
-stay quiet on one it accepts. A checker that reports nothing proves nothing
-unless it is seen to fail - the last case breaks a copy of a real example
-against the real templates.
+Every rule is shown to fire on a call GitHub would refuse to start (or, for
+an action step, a with: key it would drop) and to stay quiet on one it
+accepts. A checker that reports nothing proves nothing unless it is seen to
+fail - the last cases break copies of a real example and a real template
+against the real templates and actions.
 
 Run:  python tools/tests/test_check_example_calls.py   (no pytest required)
       pytest tools/tests/                              (also works)
@@ -23,6 +24,7 @@ sys.path.insert(0, str(TOOLS))
 import check_example_calls as cec  # noqa: E402
 
 REMOTE = "bauer-group/automation-templates/.github/workflows"
+ACTIONS = "bauer-group/automation-templates/.github/actions"
 PLAIN = "runs-on: ubuntu-latest\n    steps: [{run: 'true'}]"
 
 # One template that exercises every part of the interface.
@@ -66,17 +68,46 @@ jobs:
 """
 
 
-def findings(templates: dict, caller: str) -> list:
-    """check_file() on `caller`, with `templates` as .github/workflows/."""
+# One composite action: a required input, one with a default, one optional.
+NOTIFY = """
+name: notify
+inputs:
+  token: {required: true}
+  channel: {required: true, default: general}
+  message: {required: false}
+runs: {using: composite, steps: [{run: 'true', shell: bash}]}
+"""
+
+STEP_CALLER = f"""
+on: push
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Notify
+        uses: {ACTIONS}/notify@main
+        with:
+          token: ${{{{ github.token }}}}
+          message: done
+"""
+
+
+def findings(templates: dict, caller: str, actions: dict = None, example: bool = True) -> list:
+    """check_file() on `caller`, with `templates` as .github/workflows/ and
+    `actions` ({path: action.yml text}) as .github/actions/."""
     root = Path(tempfile.mkdtemp(prefix="example-calls-"))
     try:
-        for name, text in templates.items():
-            path = root / ".github" / "workflows" / name
+        files = {Path(".github/workflows") / n: t for n, t in templates.items()}
+        files.update({Path(".github/actions") / n / "action.yml": t
+                      for n, t in (actions or {}).items()})
+        for rel, text in files.items():
+            path = root / rel
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text, encoding="utf-8")
-        example = root / "example.yml"
-        example.write_text(caller, encoding="utf-8")
-        return cec.check_file(str(example), cec.Templates(str(root)))
+        example_file = root / "example.yml"
+        example_file.write_text(caller, encoding="utf-8")
+        return cec.check_file(str(example_file), cec.Templates(str(root)), example)
     finally:
         shutil.rmtree(root)
 
@@ -235,6 +266,111 @@ def case_a_broken_copy_of_a_real_example_fails():
         shutil.rmtree(tmp)
 
 
+def case_matching_action_step_is_quiet():
+    assert findings({}, STEP_CALLER, {"notify": NOTIFY}) == []
+    # action.yaml is found as well; a trailing slash on the path is accepted.
+    root = Path(tempfile.mkdtemp(prefix="example-calls-"))
+    try:
+        (root / ".github/actions/notify").mkdir(parents=True)
+        (root / ".github/actions/notify/action.yaml").write_text(NOTIFY, encoding="utf-8")
+        example = root / "example.yml"
+        example.write_text(STEP_CALLER.replace("notify@main", "notify/@main"), encoding="utf-8")
+        assert cec.check_file(str(example), cec.Templates(str(root))) == []
+    finally:
+        shutil.rmtree(root)
+
+
+def case_missing_action_is_reported():
+    caller = STEP_CALLER.replace("/notify@main", "/teams-notify@main")
+    expect(findings({}, caller, {"notify": NOTIFY}),
+           "job 'notify' step 2 -> actions/teams-notify: the action does not exist")
+
+
+def case_action_inputs_must_be_declared_and_required_ones_passed():
+    caller = STEP_CALLER.replace("          message: done\n",
+                                 "          message: done\n          fail-on-issues: true\n")
+    caller = caller.replace("          token: ${{ github.token }}\n", "")
+    found = findings({}, caller, {"notify": NOTIFY})
+    expect(found, "actions/notify: with.fail-on-issues is not an input of the action",
+           "actions/notify: required input token is not passed")
+    # `channel` is required but has a default; `message` is optional.
+    assert not any("channel" in f or "message" in f for f in found), found
+    assert len(found) == 2, found
+
+    no_with = "\n".join(line for line in STEP_CALLER.splitlines()
+                        if not line.startswith(("        with:", "          ")))
+    expect(findings({}, no_with, {"notify": NOTIFY}), "required input token is not passed")
+
+
+def case_action_literals_must_match_a_declared_type():
+    typed = NOTIFY.replace("message: {required: false}",
+                           "message: {required: false}\n  retries: {required: false, type: number}")
+    caller = STEP_CALLER.replace("message: done", "message: done\n          retries: three")
+    expect(findings({}, caller, {"notify": typed}), "with.retries: 'three' is not a number")
+    # Without a declared type nothing is assumed.
+    untyped = typed.replace(", type: number}", "}")
+    assert findings({}, caller, {"notify": untyped}) == []
+
+
+def case_examples_use_the_remote_form_at_main():
+    for uses in (f"{ACTIONS}/notify@v1", f"{ACTIONS}/notify", "./.github/actions/notify"):
+        caller = STEP_CALLER.replace(f"{ACTIONS}/notify@main", uses)
+        found = findings({}, caller, {"notify": NOTIFY})
+        expect(found, ".github/actions/notify@main - the form a consumer copies")
+        assert len(found) == 1, (uses, found)
+
+
+def case_templates_are_checked_against_the_local_action_whatever_the_ref():
+    for uses in (f"{ACTIONS}/notify@v1", "./.github/actions/notify"):
+        caller = STEP_CALLER.replace(f"{ACTIONS}/notify@main", uses)
+        assert findings({}, caller, {"notify": NOTIFY}, example=False) == [], uses
+        broken = caller.replace("message: done", "msg: done")
+        assert findings({}, broken, {"notify": NOTIFY}, example=False) == [
+            "job 'notify' step 2 -> actions/notify: with.msg is not an input of the action"], uses
+    # A template's own workflow calls are not this check's business.
+    call = f"on: push\njobs:\n  x:\n    uses: {REMOTE}/gone.yml@v1\n"
+    assert findings({}, call, example=False) == []
+
+
+def case_broken_copies_of_a_real_example_and_template_fail():
+    root = TOOLS.parent
+    templates = cec.Templates(str(root))
+    example = root / "github/workflows/examples/esp32-build/industrial-release.yml"
+    template = root / ".github/workflows/zephyr-build.yml"
+    assert cec.check_file(str(example), templates) == [], "the real example must pass first"
+    assert cec.check_file(str(template), templates, False) == [], "the real template must pass first"
+
+    def step(doc, job, action):
+        return next(s for s in doc["jobs"][job]["steps"] if action in str(s.get("uses")))
+
+    tmp = Path(tempfile.mkdtemp(prefix="example-calls-"))
+    try:
+        doc = yaml.safe_load(example.read_text(encoding="utf-8"))
+        license_step = step(doc, "compliance", "license-compliance")
+        del license_step["with"]["token"]
+        license_step["with"]["check-headers"] = True
+        scan = step(doc, "compliance", "security-scan")
+        scan["uses"] = "./.github/actions/security-scan"
+        doc["jobs"]["compliance"]["steps"].append({"uses": f"{ACTIONS}/license-check@main"})
+        broken = tmp / "industrial-release.yml"
+        broken.write_text(yaml.safe_dump(doc, sort_keys=False), encoding="utf-8")
+        expect(cec.check_file(str(broken), templates),
+               "actions/license-compliance: required input token is not passed",
+               "actions/license-compliance: with.check-headers is not an input of the action",
+               "actions/security-scan: use it as bauer-group/automation-templates/"
+               ".github/actions/security-scan@main",
+               "actions/license-check: the action does not exist")
+
+        doc = yaml.safe_load(template.read_text(encoding="utf-8"))
+        del step(doc, "summary", "teams-notification")["with"]["event-type"]
+        broken = tmp / "zephyr-build.yml"
+        broken.write_text(yaml.safe_dump(doc, sort_keys=False), encoding="utf-8")
+        expect(cec.check_file(str(broken), templates, False),
+               "actions/teams-notification: required input event-type is not passed")
+    finally:
+        shutil.rmtree(tmp)
+
+
 CASES = [
     ("a call that fits the template is not reported", case_matching_call_is_quiet),
     ("a missing or non-reusable template is reported",
@@ -253,6 +389,18 @@ CASES = [
      case_nested_calls_count_unless_their_job_sets_a_grant),
     ("a broken copy of a real example fails against the real templates",
      case_a_broken_copy_of_a_real_example_fails),
+    ("an action step that fits the action is not reported", case_matching_action_step_is_quiet),
+    ("a step using a missing action is reported", case_missing_action_is_reported),
+    ("action inputs must be declared; required ones without a default passed",
+     case_action_inputs_must_be_declared_and_required_ones_passed),
+    ("an action literal is type-checked only where the input declares a type",
+     case_action_literals_must_match_a_declared_type),
+    ("examples use an action as .../actions/<path>@main",
+     case_examples_use_the_remote_form_at_main),
+    ("templates are checked against the local action whatever the ref",
+     case_templates_are_checked_against_the_local_action_whatever_the_ref),
+    ("broken copies of a real example and template fail against the real actions",
+     case_broken_copies_of_a_real_example_and_template_fail),
 ]
 
 
