@@ -1,5 +1,5 @@
 <!-- AUTO-GENERATED FILE. DO NOT EDIT. Edit docs/SECURITY.template.MD instead. -->
-<!-- Generated on 2026-12-23 04:49:20 UTC -->
+<!-- Generated on 2026-12-23 21:05:05 UTC -->
 
 # 🛡️ Security Policy
 
@@ -111,7 +111,7 @@ All GitHub Actions are pinned to specific SHA hashes:
 uses: actions/checkout@8ade135a41bc03ea155e62e844d188df1ea18608
 
 # ❌ Insecure - Using mutable tag
-uses: actions/checkout@v6
+# uses: actions/checkout@v6
 ```
 
 ##### Dependency Updates
@@ -312,7 +312,7 @@ We recognize security contributors through:
 
 This security policy is subject to BAUER GROUP's information security policies and applicable laws. By using this repository, you agree to follow these security guidelines and report any security issues responsibly.
 
-**Last Updated**: 2026-12-23 04:49:20 UTC  
+**Last Updated**: 2026-12-23 21:05:05 UTC  
 **Next Review**: December 2027  
 **Policy Version**: 1.0.0  
 **Repository Version**: 11.13.8
