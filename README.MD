@@ -1,5 +1,5 @@
 <!-- AUTO-GENERATED FILE. DO NOT EDIT. Edit docs/README.template.MD instead. -->
-<!-- Generated on 2026-12-23 19:13:08 UTC -->
+<!-- Generated on 2026-12-23 21:05:03 UTC -->
 
 # BAUER GROUP - Automation Templates
 
@@ -998,12 +998,16 @@ Every workflow accepts a `runs-on` parameter:
 jobs:
   build:
     uses: bauer-group/automation-templates/.github/workflows/dotnet-build.yml@main
+    # dotnet-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       project-path: 'src/MyApp.csproj'
       # GitHub-hosted (default)
       runs-on: 'ubuntu-latest'
       # OR Self-hosted with labels
-      runs-on: '["self-hosted", "linux", "docker"]'
+      # runs-on: '["self-hosted", "linux", "docker"]'
 ```
 
 ### Input Formats
@@ -1280,5 +1284,5 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ---
 
-*Generated on 2026-12-23 19:13:08 UTC from [docs/README.template.MD](docs/README.template.MD)*
+*Generated on 2026-12-23 21:05:03 UTC from [docs/README.template.MD](docs/README.template.MD)*
 
