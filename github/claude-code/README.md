@@ -257,7 +257,9 @@ jobs:
 # Enable dry-run mode for testing
 with:
   dry-run: true
+```
 
+```yaml
 # Use verbose logging
 with:
   config-file: 'default'  # Check workflow logs for details
