@@ -4,7 +4,7 @@
 
 ## 📚 Overview
 
-This directory contains all documentation templates, guides, and reference materials for the automation templates repository. Our documentation system supports template-based generation, multi-format output, and enterprise-grade content standards.
+This directory contains all documentation templates, guides, and reference materials for the automation templates repository. Our documentation system supports template-based generation and enterprise-grade content standards.
 
 ## 📄 Available Documentation
 
@@ -395,38 +395,6 @@ jobs:
 - **Consistency**: Maintain consistent style and tone
 
 ## 🛠️ Advanced Features
-
-### Multi-Format Output
-
-```bash
-# Generate multiple formats
-python scripts/generate_readme.py \
-  --template docs/README.template.MD \
-  --formats "markdown,html,pdf" \
-  --output-dir docs/generated/
-
-# Custom styling
-python scripts/generate_readme.py \
-  --template docs/README.template.MD \
-  --format html \
-  --style-sheet docs/styles/custom.css \
-  --output docs/generated/README.html
-```
-
-### Internationalization
-
-```bash
-# Generate localized documentation
-python scripts/generate_readme.py \
-  --template docs/README.template.MD \
-  --language en \
-  --output README.en.MD
-
-python scripts/generate_readme.py \
-  --template docs/README.template.MD \
-  --language de \
-  --output README.de.MD
-```
 
 ### Integration Capabilities
 
