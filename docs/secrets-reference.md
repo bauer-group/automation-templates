@@ -341,7 +341,9 @@ secrets:
   CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}                        # Coverage Upload
   DOCKER_REGISTRY_USERNAME: ${{ secrets.DOCKER_USERNAME }}            # Docker Push
   DOCKER_REGISTRY_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}            # Docker Push
+```
 
+```yaml
 # Ohne OIDC (publish-provenance: false):
 secrets:
   NPM_REGISTRY_PUBLISH_TOKEN: ${{ secrets.NPM_REGISTRY_PUBLISH_TOKEN }}  # NPM Publishing

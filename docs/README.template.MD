@@ -1000,7 +1000,7 @@ jobs:
       # GitHub-hosted (default)
       runs-on: 'ubuntu-latest'
       # OR Self-hosted with labels
-      runs-on: '["self-hosted", "linux", "docker"]'
+      # runs-on: '["self-hosted", "linux", "docker"]'
 ```
 
 ### Input Formats

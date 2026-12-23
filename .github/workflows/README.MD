@@ -215,7 +215,7 @@ Externe Repositories können diese Workflows als Vorlage verwenden:
 **Beispiel-Anpassung:**
 ```yaml
 # Von (intern):
-uses: ./.github/workflows/modules-security-scan.yml
+# uses: ./.github/workflows/modules-security-scan.yml
 
 # Zu (extern):
 uses: bauer-group/automation-templates/.github/workflows/modules-security-scan.yml@main

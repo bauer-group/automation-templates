@@ -475,9 +475,9 @@ trimming: true
 ready-to-run: true
 enable-compression: true
 
-# For development
-trimming: false
-ready-to-run: false
+# For development - instead of the two values above
+# trimming: false
+# ready-to-run: false
 ```
 
 ### 5. Test Filtering

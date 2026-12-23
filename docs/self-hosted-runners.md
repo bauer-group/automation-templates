@@ -84,11 +84,11 @@ For GitHub-hosted runners, use a simple string:
 
 ```yaml
 runs-on: 'ubuntu-latest'      # Linux
-runs-on: 'ubuntu-24.04'       # Specific Ubuntu version
-runs-on: 'windows-latest'     # Windows
-runs-on: 'windows-2022'       # Specific Windows version
-runs-on: 'macos-latest'       # macOS
-runs-on: 'macos-14'           # Specific macOS version
+# runs-on: 'ubuntu-24.04'     # Specific Ubuntu version
+# runs-on: 'windows-latest'   # Windows
+# runs-on: 'windows-2022'     # Specific Windows version
+# runs-on: 'macos-latest'     # macOS
+# runs-on: 'macos-14'         # Specific macOS version
 ```
 
 ### 2. JSON Array (Self-Hosted)
@@ -97,12 +97,12 @@ For self-hosted runners, use a JSON array with labels:
 
 ```yaml
 runs-on: '["self-hosted"]'                        # Any self-hosted runner
-runs-on: '["self-hosted", "linux"]'               # Linux self-hosted
-runs-on: '["self-hosted", "Windows"]'             # Windows self-hosted
-runs-on: '["self-hosted", "macOS"]'               # macOS self-hosted
-runs-on: '["self-hosted", "linux", "x64"]'        # Linux x64 self-hosted
-runs-on: '["self-hosted", "linux", "gpu"]'        # Linux with GPU
-runs-on: '["self-hosted", "linux", "docker"]'     # Linux with Docker
+# runs-on: '["self-hosted", "linux"]'             # Linux self-hosted
+# runs-on: '["self-hosted", "Windows"]'           # Windows self-hosted
+# runs-on: '["self-hosted", "macOS"]'             # macOS self-hosted
+# runs-on: '["self-hosted", "linux", "x64"]'      # Linux x64 self-hosted
+# runs-on: '["self-hosted", "linux", "gpu"]'      # Linux with GPU
+# runs-on: '["self-hosted", "linux", "docker"]'   # Linux with Docker
 ```
 
 ## Supported Workflows
@@ -266,7 +266,7 @@ xcode-select --install
 runs-on: '["self-hosted", "linux", "docker", "production"]'
 
 # Avoid: Generic labels only
-runs-on: '["self-hosted"]'
+# runs-on: '["self-hosted"]'
 ```
 
 ### 2. Match Runner to Workflow
@@ -429,7 +429,9 @@ jobs:
     uses: bauer-group/automation-templates/.github/workflows/dotnet-build.yml@main
     with:
       project-path: 'src/MyApp.csproj'
+```
 
+```yaml
 # After (Self-hosted)
 jobs:
   build:

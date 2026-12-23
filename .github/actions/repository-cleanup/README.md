@@ -302,13 +302,13 @@ The action performs comprehensive validation:
 batch-size: 10
 batch-delay: 5
 
-# For large repositories and faster processing
-batch-size: 50
-batch-delay: 2
+# For large repositories and faster processing - instead of the values above
+# batch-size: 50
+# batch-delay: 2
 
 # For maximum speed (use with caution)
-batch-size: 100
-batch-delay: 1
+# batch-size: 100
+# batch-delay: 1
 ```
 
 ### Rate Limit Management

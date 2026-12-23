@@ -49,9 +49,9 @@ The `runs-on` parameter supports both GitHub-hosted and self-hosted runners:
 # GitHub-hosted (string)
 runs-on: 'ubuntu-latest'
 
-# Self-hosted (JSON array)
-runs-on: '["self-hosted", "linux"]'
-runs-on: '["self-hosted", "linux", "docker"]'
+# Self-hosted (JSON array) - use one of these instead
+# runs-on: '["self-hosted", "linux"]'
+# runs-on: '["self-hosted", "linux", "docker"]'
 ```
 
 See [Self-Hosted Runner Documentation](../self-hosted-runners.md) for details.
@@ -482,7 +482,7 @@ card:
 webhook-url: ${{ secrets.TEAMS_WEBHOOK_URL }}
 
 # ❌ Bad: Hardcode webhook URLs
-webhook-url: "https://prod-00.environment.api.powerplatform.com/powerautomate/automations/direct/workflows/..."
+# webhook-url: "https://prod-00.environment.api.powerplatform.com/powerautomate/automations/direct/workflows/..."
 ```
 
 #### Multiple Environments
@@ -503,7 +503,7 @@ webhook-url: ${{
 title: '🚀 Production Deployment - v2.1.0'
 
 # ❌ Bad: Too generic
-title: 'Workflow completed'
+# title: 'Workflow completed'
 ```
 
 #### Summaries
@@ -515,7 +515,7 @@ summary: |
   📊 All health checks passed
 
 # ❌ Bad: Redundant with title
-summary: 'Deployment completed'
+# summary: 'Deployment completed'
 ```
 
 ### 3. Mention Strategy
@@ -530,7 +530,7 @@ mention-users: ${{
   }}
 
 # ❌ Bad: Always mention everyone
-mention-users: 'everyone,all-developers,managers,stakeholders'
+# mention-users: 'everyone,all-developers,managers,stakeholders'
 ```
 
 ### 4. Performance Optimization

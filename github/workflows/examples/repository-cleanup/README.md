@@ -78,12 +78,12 @@ with:
 Each example uses a predefined configuration profile:
 
 ```yaml
-# Available profiles
-config-profile: 'conservative'  # 🛡️ Safe for production
-config-profile: 'aggressive'    # 🔥 Comprehensive cleanup
-config-profile: 'development'   # 🔧 Dev environment focused
-config-profile: 'maintenance'   # 🔄 Regular housekeeping
-config-profile: 'emergency'     # 🚨 Critical situations
+# Available profiles - pick one
+config-profile: 'conservative'    # 🛡️ Safe for production
+# config-profile: 'aggressive'    # 🔥 Comprehensive cleanup
+# config-profile: 'development'   # 🔧 Dev environment focused
+# config-profile: 'maintenance'   # 🔄 Regular housekeeping
+# config-profile: 'emergency'     # 🚨 Critical situations
 ```
 
 ## 📊 Understanding Cleanup Operations
@@ -103,8 +103,8 @@ config-profile: 'emergency'     # 🚨 Critical situations
 
 ```yaml
 # Configure age thresholds
-max-age-days: 365    # Only cleanup items older than 1 year
-max-age-days: 0      # No age limit (cleanup everything)
+max-age-days: 365      # Only cleanup items older than 1 year
+# max-age-days: 0      # No age limit (cleanup everything)
 ```
 
 ## 🔧 Advanced Configuration

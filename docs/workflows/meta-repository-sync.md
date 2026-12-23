@@ -420,7 +420,7 @@ Plugins/
 with:
   submodule-depth: 0  # Full history
   # or
-  submodule-depth: 1  # Shallow clone (default, faster)
+  # submodule-depth: 1  # Shallow clone (default, faster)
 ```
 
 ## Integration Patterns

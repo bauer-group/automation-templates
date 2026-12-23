@@ -115,11 +115,11 @@ Choose appropriate boards for your project:
 # Emulation (fast, always available)
 boards: '["qemu_x86", "qemu_cortex_m3", "native_posix"]'
 
-# ARM Development Boards
-boards: '["nucleo_f429zi", "nucleo_f767zi", "frdm_k64f"]'
+# ARM Development Boards - instead of the emulation boards
+# boards: '["nucleo_f429zi", "nucleo_f767zi", "frdm_k64f"]'
 
 # IoT Platforms
-boards: '["esp32", "esp32s3", "nrf52840dk_nrf52840"]'
+# boards: '["esp32", "esp32s3", "nrf52840dk_nrf52840"]'
 ```
 
 ### Build Types
@@ -129,14 +129,14 @@ Select appropriate build configurations:
 # Development
 build-types: '["debug"]'
 
-# Testing
-build-types: '["debug", "release"]'
+# Testing - instead of the development value
+# build-types: '["debug", "release"]'
 
 # Production
-build-types: '["release"]'
+# build-types: '["release"]'
 
-# Optimization Analysis  
-build-types: '["debug", "release", "size_optimized"]'
+# Optimization Analysis
+# build-types: '["debug", "release", "size_optimized"]'
 ```
 
 ### Feature Flags
@@ -147,10 +147,10 @@ run-tests: true
 enable-coverage: false
 static-analysis: false
 
-# Quality assurance
-run-compliance: true
-static-analysis: true
-enable-coverage: true
+# Quality assurance - instead of the two basic values above
+# run-compliance: true
+# static-analysis: true
+# enable-coverage: true
 
 # Production ready
 upload-artifacts: true

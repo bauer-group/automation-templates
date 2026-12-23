@@ -180,9 +180,9 @@ The `runs-on` parameter supports both GitHub-hosted and self-hosted runners:
 # GitHub-hosted (string)
 runs-on: 'ubuntu-latest'
 
-# Self-hosted (JSON array)
-runs-on: '["self-hosted", "linux"]'
-runs-on: '["self-hosted", "linux", "docker"]'
+# Self-hosted (JSON array) - use one of these instead
+# runs-on: '["self-hosted", "linux"]'
+# runs-on: '["self-hosted", "linux", "docker"]'
 ```
 
 See [Self-Hosted Runner Documentation](../self-hosted-runners.md) for details.

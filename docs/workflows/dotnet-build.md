@@ -251,12 +251,12 @@ The `runs-on` parameter supports both GitHub-hosted and self-hosted runners:
 ```yaml
 # GitHub-hosted (string)
 runs-on: 'ubuntu-latest'
-runs-on: 'windows-latest'
+# runs-on: 'windows-latest'
 
-# Self-hosted (JSON array)
-runs-on: '["self-hosted", "linux"]'
-runs-on: '["self-hosted", "linux", "docker"]'
-runs-on: '["self-hosted", "Windows", "vs2022"]'
+# Self-hosted (JSON array) - use one of these instead
+# runs-on: '["self-hosted", "linux"]'
+# runs-on: '["self-hosted", "linux", "docker"]'
+# runs-on: '["self-hosted", "Windows", "vs2022"]'
 ```
 
 See [Self-Hosted Runner Documentation](../self-hosted-runners.md) for details.

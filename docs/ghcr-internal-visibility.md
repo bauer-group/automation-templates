@@ -26,7 +26,9 @@ Ein **partieller** `permissions:`-Block bricht den Pull. Ein **fehlender** Block
 permissions:
   contents: read
   # packages ist nicht genannt -> GitHub setzt es auf `none`
+```
 
+```yaml
 # ✅ funktioniert
 permissions:
   contents: read

@@ -112,8 +112,10 @@ jobs:
       run-security-scan: true
     secrets:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+```
 
-# Für Packages (PyPI Publishing mit Semantic Versioning)  
+```yaml
+# Für Packages (PyPI Publishing mit Semantic Versioning)
 jobs:
   python-release:
     uses: bauer-group/automation-templates/.github/workflows/python-semantic-release.yml@main
@@ -169,7 +171,9 @@ jobs:
       run-tests: true
       collect-coverage: true
       run-security-scan: true
+```
 
+```yaml
 # Für Packages (PyPI Publishing mit Semantic Versioning)
 jobs:
   python-release:
