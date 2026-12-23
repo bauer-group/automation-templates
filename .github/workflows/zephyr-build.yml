@@ -179,8 +179,8 @@ jobs:
       - name: 📝 License Compliance
         uses: bauer-group/automation-templates/.github/actions/license-compliance@main
         with:
-          check-headers: true
           allowed-licenses: 'Apache-2.0,MIT,BSD-3-Clause,BSD-2-Clause'
+          token: ${{ secrets.GITHUB_TOKEN }}
 
   # Matrix Build Strategy
   build:
