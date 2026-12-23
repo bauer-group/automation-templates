@@ -4,6 +4,14 @@ All notable changes to this project are documented here. This file is maintained
 automatically by [semantic-release](https://github.com/semantic-release/semantic-release)
 on every release to `main`.
 
+## [11.13.8](https://github.com/bauer-group/automation-templates/compare/v11.13.7...v11.13.8) (2026-12-23)
+
+### 🐛 Bug Fixes
+
+* **examples:** matched demo action steps to the actions' inputs ([994f583](https://github.com/bauer-group/automation-templates/commit/994f58319d3b52f0e269f82f78416aa97d6c59a9))
+* **zephyr-build:** matched the license check to the action's inputs ([d0d8a52](https://github.com/bauer-group/automation-templates/commit/d0d8a5219e65134b58ff3ab67ab72ec2b65d8384))
+* **zephyr-build:** passed the required event-type to the Teams step ([faa7554](https://github.com/bauer-group/automation-templates/commit/faa75540cd126f12dd64f0e66a73027fb79a5241))
+
 ## [11.13.7](https://github.com/bauer-group/automation-templates/compare/v11.13.6...v11.13.7) (2026-12-22)
 
 ### 🐛 Bug Fixes
