@@ -902,10 +902,10 @@ jobs:
   uses: {{REPO_FULL_NAME}}/.github/actions/docker-build@main
   with:
     image-name: 'my-app'
-    image-tag: ${{ github.sha }}
+    image-tags: ${{ github.sha }}
     platforms: 'linux/amd64,linux/arm64'
     security-scan: true
-    fail-on-severity: 'HIGH'
+    security-fail-on: 'HIGH'
     generate-sbom: true
     sign-image: true
 ```

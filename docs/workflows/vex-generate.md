@@ -38,7 +38,7 @@ jobs:
       - name: 📋 Generate VEX
         uses: bauer-group/automation-templates/.github/actions/vex-generate@main
         with:
-          vulnerability-report: vulnerability-report.json
+          vulnerability-report-path: vulnerability-report.json
 ```
 
 ### With Manual Triage Overrides
@@ -47,7 +47,7 @@ jobs:
       - name: 📋 Generate VEX
         uses: bauer-group/automation-templates/.github/actions/vex-generate@main
         with:
-          vulnerability-report: vulnerability-report.json
+          vulnerability-report-path: vulnerability-report.json
           vex-overrides: security/vex-overrides.json
           product-id: 'pkg:npm/@myorg/mypackage'
 ```

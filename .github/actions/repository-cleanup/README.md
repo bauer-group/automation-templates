@@ -406,6 +406,7 @@ If cleanup goes wrong:
 - name: 🔍 Test Cleanup
   uses: bauer-group/automation-templates/.github/actions/repository-cleanup@main
   with:
+    github-token: ${{ secrets.GITHUB_TOKEN }}
     dry-run: true  # Test configuration first
     # ... configuration
 ```

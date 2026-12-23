@@ -912,15 +912,18 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v7
+      # The action builds a Dockerfile from the checkout (dockerfile-path,
+      # default ./Dockerfile), for example:
+      #   FROM ubuntu:latest
+      #   RUN apt-get update && apt-get install -y make
+      #   COPY . /app
+      #   WORKDIR /app
+      #   RUN make install
       - uses: bauer-group/automation-templates/.github/actions/docker-build@main
         with:
           image-name: 'my-app'
-          dockerfile: |
-            FROM ubuntu:latest
-            RUN apt-get update && apt-get install -y make
-            COPY . /app
-            WORKDIR /app
-            RUN make install
+          dockerfile-path: './Dockerfile'
 ```
 
 ## 📈 Performance Benchmarking
