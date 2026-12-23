@@ -223,8 +223,8 @@ jobs:
       - name: 📋 License Compliance Check
         uses: bauer-group/automation-templates/.github/actions/license-compliance@main
         with:
-          fail-on-issues: true
-          generate-report: true
+          fail-on-forbidden: true
+          token: ${{ secrets.GITHUB_TOKEN }}
         continue-on-error: true
       
       - name: 🔍 Manual License Check

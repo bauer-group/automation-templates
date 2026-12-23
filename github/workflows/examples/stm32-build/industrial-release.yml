@@ -43,9 +43,9 @@ jobs:
       - name: License Compliance
         uses: bauer-group/automation-templates/.github/actions/license-compliance@main
         with:
-          check-headers: true
           allowed-licenses: 'Apache-2.0,MIT,BSD-3-Clause'
-          fail-on-violation: true
+          fail-on-forbidden: true
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Security Scan
         uses: bauer-group/automation-templates/.github/actions/security-scan@main

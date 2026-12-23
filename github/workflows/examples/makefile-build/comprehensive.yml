@@ -83,8 +83,8 @@ jobs:
       - name: 📋 License Compliance
         uses: bauer-group/automation-templates/.github/actions/license-compliance@main
         with:
-          fail-on-issues: false
-          generate-report: true
+          fail-on-forbidden: false
+          token: ${{ secrets.GITHUB_TOKEN }}
 
   # Multi-platform build matrix
   build-matrix:

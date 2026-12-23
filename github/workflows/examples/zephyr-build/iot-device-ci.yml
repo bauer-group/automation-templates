@@ -412,6 +412,7 @@ jobs:
         uses: bauer-group/automation-templates/.github/actions/teams-notification@main
         with:
           webhook-url: ${{ secrets.TEAMS_WEBHOOK_URL }}
+          event-type: ${{ needs.iot-build.result == 'success' && 'workflow_success' || 'workflow_failure' }}
           title: "IoT Device Build ${{ needs.iot-build.result == 'success' && '✅ Success' || '❌ Failed' }}"
           summary: "IoT device firmware build completed"
           details: |
