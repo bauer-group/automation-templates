@@ -254,7 +254,7 @@ mypy>=0.991
 
 ```ini
 # pytest.ini
-[tool:pytest]
+[pytest]
 testpaths = tests
 python_files = test_*.py
 python_classes = Test*
@@ -289,8 +289,8 @@ strict = true
 ```ini
 # .bandit
 [bandit]
-exclude_dirs = ["tests", "venv"]
-skips = ["B101", "B601"]
+exclude = tests,venv
+skips = B101,B601
 ```
 
 ## Troubleshooting
@@ -317,11 +317,11 @@ skips = ["B101", "B601"]
    ```
 
 4. **Docker Build Fehler**
-   ```bash
+   ```dockerfile
    # Multi-stage Build verwenden
-   FROM python:3.12-slim as builder
+   FROM python:3.12-slim AS builder
    # ... build steps
-   FROM python:3.12-slim as runtime
+   FROM python:3.12-slim AS runtime
    ```
 
 ### Performance Optimierung
@@ -345,9 +345,10 @@ skips = ["B101", "B601"]
    strategy:
      fail-fast: false
      matrix:
+       os: [ubuntu-latest, windows-latest]
        python-version: ["3.11", "3.12"]
        exclude:
-         - python-version: "3.9"
+         - python-version: "3.11"
            os: windows-latest
    ```
 
