@@ -369,6 +369,7 @@ jobs:
         uses: bauer-group/automation-templates/.github/actions/teams-notification@main
         with:
           webhook-url: ${{ secrets.TEAMS_WEBHOOK_URL }}
+          event-type: ${{ steps.summary.outputs.status == 'success' && 'workflow_success' || 'workflow_failure' }}
           title: "Zephyr Build ${{ steps.summary.outputs.status == 'success' && '✅ Success' || '❌ Failed' }}"
           summary: "Build completed for boards: ${{ inputs.boards }}"
           details: |
