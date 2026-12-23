@@ -317,6 +317,10 @@ All workflows in this repository support the `runs-on` parameter:
 jobs:
   build:
     uses: bauer-group/automation-templates/.github/workflows/dotnet-build.yml@main
+    # dotnet-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       project-path: 'src/MyApp.csproj'
       # Use self-hosted runner
@@ -331,6 +335,14 @@ Self-hosted runners **cannot access** GitHub's cache infrastructure. For Docker 
 jobs:
   build:
     uses: bauer-group/automation-templates/.github/workflows/docker-build.yml@main
+    # docker-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: write
+      packages: write
+      security-events: write
+      attestations: write
+      id-token: write
+      actions: read
     with:
       runs-on: '["self-hosted", "linux", "docker"]'
       cache-enabled: false  # Required for self-hosted runners!

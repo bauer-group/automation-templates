@@ -36,6 +36,10 @@ runs-on:
 jobs:
   build:
     uses: bauer-group/automation-templates/.github/workflows/dotnet-build.yml@main
+    # dotnet-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       project-path: 'src/MyApp.csproj'
       # runs-on defaults to 'ubuntu-latest'
@@ -47,6 +51,10 @@ jobs:
 jobs:
   build:
     uses: bauer-group/automation-templates/.github/workflows/dotnet-build.yml@main
+    # dotnet-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       project-path: 'src/MyApp.csproj'
       runs-on: '["self-hosted", "linux"]'
@@ -69,6 +77,14 @@ jobs:
 jobs:
   build:
     uses: bauer-group/automation-templates/.github/workflows/docker-build.yml@main
+    # docker-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: write
+      packages: write
+      security-events: write
+      attestations: write
+      id-token: write
+      actions: read
     with:
       ghcr-image-name: 'my-org/myapp'
       runs-on: '["self-hosted", "linux", "docker", "high-memory"]'
@@ -272,15 +288,26 @@ runs-on: '["self-hosted", "linux", "docker", "production"]'
 ### 2. Match Runner to Workflow
 
 ```yaml
-# .NET Desktop requires Windows
-- uses: bauer-group/automation-templates/.github/workflows/dotnet-desktop-build.yml@main
-  with:
-    runs-on: '["self-hosted", "Windows", "vs2022"]'
+jobs:
+  # .NET Desktop requires Windows
+  desktop:
+    uses: bauer-group/automation-templates/.github/workflows/dotnet-desktop-build.yml@main
+    with:
+      runs-on: '["self-hosted", "Windows", "vs2022"]'
 
-# Docker build requires Docker
-- uses: bauer-group/automation-templates/.github/workflows/docker-build.yml@main
-  with:
-    runs-on: '["self-hosted", "linux", "docker"]'
+  # Docker build requires Docker
+  docker:
+    uses: bauer-group/automation-templates/.github/workflows/docker-build.yml@main
+    # docker-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: write
+      packages: write
+      security-events: write
+      attestations: write
+      id-token: write
+      actions: read
+    with:
+      runs-on: '["self-hosted", "linux", "docker"]'
 ```
 
 ### 3. Fallback Strategy
@@ -291,6 +318,10 @@ For critical workflows, consider a fallback:
 jobs:
   build:
     uses: bauer-group/automation-templates/.github/workflows/dotnet-build.yml@main
+    # dotnet-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       # Use self-hosted if available, otherwise GitHub-hosted
       runs-on: ${{ vars.USE_SELF_HOSTED == 'true' && '["self-hosted", "linux"]' || 'ubuntu-latest' }}
@@ -305,6 +336,10 @@ Use repository or organization variables for consistent configuration:
 jobs:
   build:
     uses: bauer-group/automation-templates/.github/workflows/dotnet-build.yml@main
+    # dotnet-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       runs-on: ${{ vars.RUNNER_CONFIG || 'ubuntu-latest' }}
 ```
@@ -361,6 +396,14 @@ For Docker builds, disable caching explicitly:
 jobs:
   build:
     uses: bauer-group/automation-templates/.github/workflows/docker-build.yml@main
+    # docker-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: write
+      packages: write
+      security-events: write
+      attestations: write
+      id-token: write
+      actions: read
     with:
       runs-on: '["self-hosted", "linux", "docker"]'
       cache-enabled: false  # Required for self-hosted runners
@@ -427,6 +470,10 @@ For self-hosted runners, consider these alternatives:
 jobs:
   build:
     uses: bauer-group/automation-templates/.github/workflows/dotnet-build.yml@main
+    # dotnet-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       project-path: 'src/MyApp.csproj'
 ```
@@ -436,6 +483,10 @@ jobs:
 jobs:
   build:
     uses: bauer-group/automation-templates/.github/workflows/dotnet-build.yml@main
+    # dotnet-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       project-path: 'src/MyApp.csproj'
       runs-on: '["self-hosted", "linux", "dotnet"]'

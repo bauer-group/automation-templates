@@ -103,6 +103,15 @@ your-python-project/
 jobs:
   release:
     uses: bauer-group/automation-templates/.github/workflows/python-semantic-release.yml@main
+    # python-semantic-release.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+      id-token: write
+      checks: write
+      security-events: write
+      actions: read
     with:
       python-version: '3.12'
       security-engine: 'none'          # 'gitleaks' turns on the secret scan (opt-in)

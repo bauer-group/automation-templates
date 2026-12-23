@@ -86,6 +86,10 @@ See [GHCR internal visibility](../ghcr-internal-visibility.md) for the full ceil
 jobs:
   build:
     uses: bauer-group/automation-templates/.github/workflows/nodejs-build.yml@main
+    # nodejs-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       # Node.js Configuration
       node-version: '22.x'
@@ -358,6 +362,10 @@ test-command: 'bun test'
 jobs:
   publish:
     uses: bauer-group/automation-templates/.github/workflows/nodejs-build.yml@main
+    # nodejs-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       node-version: '22.x'
       build-command: 'npm run build'
@@ -375,6 +383,10 @@ jobs:
 jobs:
   build-react:
     uses: bauer-group/automation-templates/.github/workflows/nodejs-build.yml@main
+    # nodejs-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       node-version: '22.x'
       build-command: 'npm run build'
@@ -390,6 +402,10 @@ jobs:
 jobs:
   build-nextjs:
     uses: bauer-group/automation-templates/.github/workflows/nodejs-build.yml@main
+    # nodejs-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       node-version: '22.x'
       build-command: 'npm run build'
@@ -404,6 +420,10 @@ jobs:
 jobs:
   build-monorepo:
     uses: bauer-group/automation-templates/.github/workflows/nodejs-build.yml@main
+    # nodejs-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       package-manager: 'pnpm'
       is-monorepo: true
@@ -425,6 +445,10 @@ jobs:
         pm: [npm, yarn, pnpm]
     
     uses: bauer-group/automation-templates/.github/workflows/nodejs-build.yml@main
+    # nodejs-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       node-version: ${{ matrix.node }}
       package-manager: ${{ matrix.pm }}

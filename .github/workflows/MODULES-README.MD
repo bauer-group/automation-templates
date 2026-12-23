@@ -403,23 +403,43 @@ jobs:
 jobs:
   secrets:
     uses: bauer-group/automation-templates/.github/workflows/modules-security-scan.yml@main
+    # modules-security-scan.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
     with:
       scan-engine: 'gitleaks'   # opt-in: Repo ohne GitHub Secret Scanning / Push Protection
     secrets: inherit            # GITLEAKS_LICENSE
 
   vulnerabilities:
     uses: bauer-group/automation-templates/.github/workflows/modules-vulnerability-scan.yml@main
+    # modules-vulnerability-scan.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+      packages: read
     with:
       scan-engine: 'both'
       trivy-severity: 'CRITICAL,HIGH'
 
   compliance:
     uses: bauer-group/automation-templates/.github/workflows/modules-license-compliance.yml@main
+    # modules-license-compliance.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      actions: read
 
   release:
     needs: [secrets, vulnerabilities, compliance]
     if: needs.vulnerabilities.outputs.security-score >= 80
     uses: bauer-group/automation-templates/.github/workflows/modules-semantic-release.yml@main
+    # modules-semantic-release.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
 ```
 
 ### 3. PR-Validierung mit Gates
@@ -428,6 +448,12 @@ jobs:
   pr-check:
     if: github.event_name == 'pull_request'
     uses: bauer-group/automation-templates/.github/workflows/modules-pr-validation.yml@main
+    # modules-pr-validation.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
+      security-events: write
+      checks: write
     with:
       fail-on-security-issues: true
       fail-on-license-issues: false
@@ -478,10 +504,21 @@ jobs:
   security-scan:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     uses: bauer-group/automation-templates/.github/workflows/modules-security-scan.yml@main
+    # modules-security-scan.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
     
   pr-validation:
     if: github.event_name == 'pull_request'
     uses: bauer-group/automation-templates/.github/workflows/modules-pr-validation.yml@main
+    # modules-pr-validation.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
+      security-events: write
+      checks: write
 ```
 
 ### Error Handling
@@ -491,6 +528,11 @@ Module verwenden `continue-on-error` und Output-Parameter für flexibles Error-H
 jobs:
   security:
     uses: bauer-group/automation-templates/.github/workflows/modules-security-scan.yml@main
+    # modules-security-scan.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
     with:
       fail-on-findings: false  # Informative Scans
 

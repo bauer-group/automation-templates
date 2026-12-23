@@ -160,6 +160,11 @@ Diese Repository-Workflows demonstrieren die optimale Nutzung der modularen Komp
 jobs:
   security-scan:
     uses: ./.github/workflows/modules-security-scan.yml
+    # modules-security-scan.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
     with:
       # Gitleaks ist opt-in (Default 'none' = nur Trivy). Dieses Repository schaltet
       # es ein; für Repositories ohne GitHub Secret Scanning gedacht, siehe
@@ -170,6 +175,11 @@ jobs:
   semantic-release:
     needs: security-scan
     uses: ./.github/workflows/modules-semantic-release.yml
+    # modules-semantic-release.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
     with:
       dry-run: false
 ```

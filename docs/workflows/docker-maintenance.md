@@ -1051,6 +1051,11 @@ The release workflow has to provide the rest:
       needs.validate-scripts.result == 'success' &&
       needs.backup-roundtrip.result == 'success'
     uses: bauer-group/automation-templates/.github/workflows/modules-semantic-release.yml@main
+    # modules-semantic-release.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
     with:
       ref: ${{ github.sha }}   # release the commit this run tested
     secrets: inherit
@@ -1059,6 +1064,14 @@ The release workflow has to provide the rest:
     needs: release
     if: needs.release.outputs.release-created == 'true'
     uses: bauer-group/automation-templates/.github/workflows/docker-build.yml@main
+    # docker-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: write
+      packages: write
+      security-events: write
+      attestations: write
+      id-token: write
+      actions: read
     with:
       push: true
     secrets: inherit

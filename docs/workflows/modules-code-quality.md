@@ -49,6 +49,10 @@ opt-in flag — no extra job needed:
 jobs:
   build:
     uses: bauer-group/automation-templates/.github/workflows/nodejs-build.yml@main
+    # nodejs-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       enable-sonar: true   # default: false
     secrets: inherit       # provides SONARQUBE_TOKEN + SONARQUBE_HOST_URL

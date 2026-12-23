@@ -231,6 +231,11 @@ expired key fails with `403 The specified API key has expired`:
 jobs:
   publish:
     uses: bauer-group/automation-templates/.github/workflows/dotnet-publish-library.yml@main
+    # dotnet-publish-library.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: write
+      packages: write
+      security-events: write
     with:
       project-path: 'src/MyLibrary.csproj'
       push-to-nuget: true
@@ -454,6 +459,11 @@ registers the source in the runner's **user-level** config - never in the reposi
 jobs:
   publish:
     uses: bauer-group/automation-templates/.github/workflows/dotnet-publish-library.yml@main
+    # dotnet-publish-library.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: write
+      packages: write
+      security-events: write
     with:
       project-path: 'src/MyLib/MyLib.csproj'
       nuget-source-name: 'GITHUB'
@@ -528,6 +538,11 @@ When building a solution with multiple projects, all packages are built and publ
 jobs:
   publish:
     uses: bauer-group/automation-templates/.github/workflows/dotnet-publish-library.yml@main
+    # dotnet-publish-library.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: write
+      packages: write
+      security-events: write
     with:
       project-path: 'src/MyLibrary.sln'  # Solution with multiple projects
       push-to-github: true
@@ -586,6 +601,11 @@ Add the base64 content as `DOTNET_SIGNKEY_BASE64` secret in your repository.
 jobs:
   publish:
     uses: bauer-group/automation-templates/.github/workflows/dotnet-publish-library.yml@main
+    # dotnet-publish-library.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: write
+      packages: write
+      security-events: write
     with:
       project-path: 'src/MyLibrary.csproj'
       sign-assembly: true
@@ -694,6 +714,11 @@ For libraries that target Windows-specific TFMs (like `net8.0-windows` for WPF/W
 jobs:
   publish:
     uses: bauer-group/automation-templates/.github/workflows/dotnet-publish-library.yml@main
+    # dotnet-publish-library.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: write
+      packages: write
+      security-events: write
     with:
       project-path: 'src/MyDesktopLib/MyDesktopLib.csproj'
       dotnet-version: '8.0.x,9.0.x'
@@ -762,6 +787,11 @@ Use self-hosted runners with the `runs-on` parameter:
 jobs:
   publish:
     uses: bauer-group/automation-templates/.github/workflows/dotnet-publish-library.yml@main
+    # dotnet-publish-library.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: write
+      packages: write
+      security-events: write
     with:
       project-path: 'src/MyLibrary.csproj'
       runs-on: '["self-hosted", "linux", "docker"]'

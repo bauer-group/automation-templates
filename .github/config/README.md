@@ -179,6 +179,10 @@ Examples:
 jobs:
   labeler:
     uses: ./.github/workflows/modules-pr-labeler.yml
+    # modules-pr-labeler.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       config-path: '.github/config/pr-labeler/path-labels.yml'
       custom-rules: '.github/config/pr-labeler/triage-rules.yml'
@@ -189,6 +193,10 @@ jobs:
 jobs:
   labeler:
     uses: bauer-group/automation-templates/.github/workflows/modules-pr-labeler.yml@main
+    # modules-pr-labeler.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       config-path: '.github/config/pr-labeler/path-labels.yml'
       custom-rules: '.github/config/pr-labeler/triage-rules.yml'
@@ -304,6 +312,11 @@ frontend:
 jobs:
   release:
     uses: bauer-group/automation-templates/.github/workflows/modules-semantic-release.yml@main
+    # modules-semantic-release.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
     with:
       target-branch: 'main'
       extra-plugins: '@semantic-release/npm'

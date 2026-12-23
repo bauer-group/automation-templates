@@ -139,6 +139,14 @@ as organisation or repository secrets.
 jobs:
   docker-build:
     uses: bauer-group/automation-templates/.github/workflows/docker-build.yml@main
+    # docker-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: write
+      packages: write
+      security-events: write
+      attestations: write
+      id-token: write
+      actions: read
     with:
       publish-to: 'ghcr'
     secrets: inherit   # passes DOCKER_USERNAME / DOCKER_PASSWORD when they exist
@@ -221,6 +229,14 @@ build as a secret with that id. Callers no longer need a PAT for this:
 jobs:
   docker:
     uses: bauer-group/automation-templates/.github/workflows/docker-build.yml@main
+    # docker-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: write
+      packages: write
+      security-events: write
+      attestations: write
+      id-token: write
+      actions: read
     with:
       github-token-secret-id: npm_token
     secrets: inherit
@@ -833,6 +849,14 @@ jobs:
 jobs:
   docker-build:
     uses: bauer-group/automation-templates/.github/workflows/docker-build.yml@main
+    # docker-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: write
+      packages: write
+      security-events: write
+      attestations: write
+      id-token: write
+      actions: read
     with:
       publish-to: 'both'
       ghcr-image-name: 'my-org/my-app'

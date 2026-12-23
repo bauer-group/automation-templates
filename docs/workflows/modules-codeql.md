@@ -50,6 +50,12 @@ jobs:
 jobs:
   codeql:
     uses: bauer-group/automation-templates/.github/workflows/modules-codeql.yml@main
+    # modules-codeql.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+      packages: read
     with:
       languages: 'java-kotlin,csharp'
       build-mode: 'autobuild'

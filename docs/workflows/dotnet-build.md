@@ -85,6 +85,10 @@ See [GHCR internal visibility](../ghcr-internal-visibility.md) for the full ceil
 jobs:
   build:
     uses: bauer-group/automation-templates/.github/workflows/dotnet-build.yml@main
+    # dotnet-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       # .NET Configuration
       dotnet-version: '8.0.x'
@@ -336,6 +340,10 @@ registers the source in the runner's **user-level** config - never in the reposi
 jobs:
   build:
     uses: bauer-group/automation-templates/.github/workflows/dotnet-build.yml@main
+    # dotnet-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       project-path: 'src/MyApp.sln'
       nuget-source-name: 'GITHUB'
@@ -399,6 +407,10 @@ for restore at all - restore authenticates with HTTP Basic and needs a PAT carry
 jobs:
   build-api:
     uses: bauer-group/automation-templates/.github/workflows/dotnet-build.yml@main
+    # dotnet-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       project-path: 'src/WebApi.csproj'
       build-docker: true
@@ -416,6 +428,10 @@ jobs:
 jobs:
   build-library:
     uses: bauer-group/automation-templates/.github/workflows/dotnet-build.yml@main
+    # dotnet-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       project-path: 'src/MyLibrary.csproj'
       create-package: true
@@ -433,6 +449,10 @@ For projects with `SignAssembly=true` in `.csproj` or `Directory.Build.props`:
 jobs:
   build-signed:
     uses: bauer-group/automation-templates/.github/workflows/dotnet-build.yml@main
+    # dotnet-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       project-path: 'MyLibrary.sln'
       # Path must match AssemblyOriginatorKeyFile in your project
@@ -457,6 +477,10 @@ The workflow decodes `DOTNET_SIGNKEY_BASE64` and creates the SNK file at the spe
 jobs:
   build-blazor:
     uses: bauer-group/automation-templates/.github/workflows/dotnet-build.yml@main
+    # dotnet-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       project-path: 'src/BlazorApp.csproj'
       publish: true
@@ -471,6 +495,10 @@ jobs:
 jobs:
   build-microservice:
     uses: bauer-group/automation-templates/.github/workflows/dotnet-build.yml@main
+    # dotnet-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       project-path: 'src/Microservice.csproj'
       runtime: 'linux-musl-x64'
@@ -491,6 +519,10 @@ jobs:
         configuration: [Debug, Release]
     
     uses: bauer-group/automation-templates/.github/workflows/dotnet-build.yml@main
+    # dotnet-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       dotnet-version: ${{ matrix.dotnet }}
       configuration: ${{ matrix.configuration }}
@@ -661,6 +693,10 @@ If your repository uses this reusable workflow and you see test-related warnings
 jobs:
   build:
     uses: bauer-group/automation-templates/.github/workflows/dotnet-build.yml@main
+    # dotnet-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       project-path: 'src/MyLibrary.csproj'
       run-tests: false  # No test projects in this repo

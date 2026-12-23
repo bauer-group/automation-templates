@@ -232,6 +232,12 @@ jobs:
   general:
     if: contains(github.event.comment.body, '@claude') && !contains(github.event.comment.body, '@claude review')
     uses: bauer-group/automation-templates/.github/workflows/claude-code.yml@main
+    # claude-code.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+      id-token: write
     with:
       config-file: 'default'
     secrets:
@@ -240,6 +246,12 @@ jobs:
   review:
     if: contains(github.event.comment.body, '@claude review')
     uses: bauer-group/automation-templates/.github/workflows/claude-code.yml@main
+    # claude-code.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+      id-token: write
     with:
       config-file: 'code-review'
     secrets:

@@ -86,6 +86,10 @@ See [GHCR internal visibility](../ghcr-internal-visibility.md) for the full ceil
 jobs:
   laravel:
     uses: bauer-group/automation-templates/.github/workflows/php-build.yml@main
+    # php-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       php-version: '8.2'
       framework: 'laravel'
@@ -211,6 +215,10 @@ jobs:
         php: ['8.0', '8.1', '8.2', '8.3']
         dependencies: ['lowest', 'locked', 'highest']
     uses: bauer-group/automation-templates/.github/workflows/php-build.yml@main
+    # php-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       php-version: ${{ matrix.php }}
       dependency-versions: ${{ matrix.dependencies }}
@@ -224,6 +232,10 @@ jobs:
 jobs:
   docker:
     uses: bauer-group/automation-templates/.github/workflows/php-build.yml@main
+    # php-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       php-version: '8.2'
       build-docker: true
@@ -387,6 +399,10 @@ test-coverage-threshold: 80
 jobs:
   ci:
     uses: bauer-group/automation-templates/.github/workflows/php-build.yml@main
+    # php-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       run-tests: true
       run-phpcs: true
@@ -396,6 +412,10 @@ jobs:
     needs: ci
     if: github.ref == 'refs/heads/main'
     uses: bauer-group/automation-templates/.github/workflows/php-build.yml@main
+    # php-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       run-tests: false
       deploy-to: 'production'

@@ -113,6 +113,11 @@ Ship the CLI two ways from one pipeline — as a `dotnet tool install -g`-able N
 jobs:
   release:
     uses: bauer-group/automation-templates/.github/workflows/modules-semantic-release.yml@main
+    # modules-semantic-release.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
     with:
       target-branch: 'main'
     secrets: inherit
@@ -121,6 +126,11 @@ jobs:
     needs: release
     if: needs.release.outputs.release-created == 'true'
     uses: bauer-group/automation-templates/.github/workflows/dotnet-publish-library.yml@main
+    # dotnet-publish-library.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: write
+      packages: write
+      security-events: write
     with:
       project-path: 'src/MyApp.CLI/MyApp.CLI.csproj'
       release-version: ${{ needs.release.outputs.version }}
@@ -131,6 +141,9 @@ jobs:
     needs: release
     if: needs.release.outputs.release-created == 'true'
     uses: bauer-group/automation-templates/.github/workflows/dotnet-publish-binaries.yml@main
+    # dotnet-publish-binaries.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: write
     with:
       project-path: 'src/MyApp.CLI/MyApp.CLI.csproj'
       assembly-name: 'myapp'
@@ -150,6 +163,11 @@ When the project needs codegen at build time (e.g., a Kiota-generated API client
 jobs:
   release:
     uses: bauer-group/automation-templates/.github/workflows/modules-semantic-release.yml@main
+    # modules-semantic-release.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
     secrets: inherit
 
   prepare-sources:
@@ -181,6 +199,9 @@ jobs:
   publish-binaries:
     needs: [release, prepare-sources]
     uses: bauer-group/automation-templates/.github/workflows/dotnet-publish-binaries.yml@main
+    # dotnet-publish-binaries.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: write
     with:
       project-path: 'src/MyApp.CLI/MyApp.CLI.csproj'
       assembly-name: 'myapp'
@@ -200,6 +221,9 @@ Override the default to ship additional / fewer RIDs. Each platform entry is `{ 
 ```yaml
 publish-binaries:
   uses: bauer-group/automation-templates/.github/workflows/dotnet-publish-binaries.yml@main
+  # dotnet-publish-binaries.yml requests these; a called workflow can never hold more than its caller grants
+  permissions:
+    contents: write
   with:
     project-path: 'src/MyApp.CLI/MyApp.CLI.csproj'
     assembly-name: 'myapp'
@@ -378,6 +402,9 @@ registers the source in the runner's **user-level** config - never in the reposi
 jobs:
   publish:
     uses: bauer-group/automation-templates/.github/workflows/dotnet-publish-binaries.yml@main
+    # dotnet-publish-binaries.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: write
     with:
       project-path: 'src/MyApp.CLI/MyApp.CLI.csproj'
       assembly-name: 'myapp'

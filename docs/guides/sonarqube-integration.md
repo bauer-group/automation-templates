@@ -102,6 +102,10 @@ somewhere other than the repo root you have two supported options:
 jobs:
   build:
     uses: bauer-group/automation-templates/.github/workflows/python-build.yml@main
+    # python-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       enable-sonar: true
       # Option 1 — properties file lives in a subdirectory:
@@ -128,6 +132,10 @@ Cloud token) plus `sonar.organization`:
 jobs:
   build:
     uses: bauer-group/automation-templates/.github/workflows/python-build.yml@main
+    # python-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       enable-sonar: true
       sonar-edition: cloud
@@ -289,6 +297,10 @@ To make a failing Quality Gate fail the workflow:
 ```yaml
   code-quality:
     uses: bauer-group/automation-templates/.github/workflows/modules-code-quality.yml@main
+    # modules-code-quality.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       enable-sonar: true
       fail-on-quality-gate: true

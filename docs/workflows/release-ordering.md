@@ -10,11 +10,24 @@ The intuitive chain runs the release first and gates the build on its result:
 ```yaml
 release:
   uses: .../modules-semantic-release.yml@main       # tag + Release + CHANGELOG
+  # modules-semantic-release.yml requests these; a called workflow can never hold more than its caller grants
+  permissions:
+    contents: write
+    issues: write
+    pull-requests: write
 
 build:
   needs: release
   if: needs.release.outputs.release-created == 'true'
   uses: .../docker-build.yml@main                   # may fail
+  # docker-build.yml requests these; a called workflow can never hold more than its caller grants
+  permissions:
+    contents: write
+    packages: write
+    security-events: write
+    attestations: write
+    id-token: write
+    actions: read
 ```
 
 By the time the build runs, the git tag, the GitHub Release and the CHANGELOG entry
@@ -54,6 +67,11 @@ Three jobs: determine → build → publish.
 ```yaml
 determine:                                    # dry-run: writes nothing
   uses: .../modules-semantic-release.yml@main
+  # modules-semantic-release.yml requests these; a called workflow can never hold more than its caller grants
+  permissions:
+    contents: write
+    issues: write
+    pull-requests: write
   with:
     dry-run: true
     ref: ${{ github.sha }}
@@ -62,12 +80,25 @@ build:
   needs: determine
   if: needs.determine.outputs.will-release == 'true'
   uses: .../docker-build.yml@main
+  # docker-build.yml requests these; a called workflow can never hold more than its caller grants
+  permissions:
+    contents: write
+    packages: write
+    security-events: write
+    attestations: write
+    id-token: write
+    actions: read
   with:
     release-version: ${{ needs.determine.outputs.next-version }}
 
 publish:                                      # only now: tag, Release, CHANGELOG
   needs: [determine, build]
   uses: .../modules-semantic-release.yml@main
+  # modules-semantic-release.yml requests these; a called workflow can never hold more than its caller grants
+  permissions:
+    contents: write
+    issues: write
+    pull-requests: write
   with:
     ref: ${{ github.sha }}
 ```

@@ -60,6 +60,11 @@ jobs:
 jobs:
   trufflehog:
     uses: bauer-group/automation-templates/.github/workflows/modules-trufflehog-scan.yml@main
+    # modules-trufflehog-scan.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
     with:
       include-unverified: true
       fail-on-findings: false   # report-only while triaging

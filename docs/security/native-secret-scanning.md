@@ -54,6 +54,11 @@ setting, or not available on the plan): enable Gitleaks.
 jobs:
   security:
     uses: bauer-group/automation-templates/.github/workflows/modules-security-scan.yml@main
+    # modules-security-scan.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
     with:
       scan-engine: 'gitleaks'
     secrets: inherit   # GITLEAKS_LICENSE

@@ -27,6 +27,10 @@ Für Python-Anwendungen ohne PyPI Publishing.
 jobs:
   python-ci:
     uses: bauer-group/automation-templates/.github/workflows/python-build.yml@main
+    # python-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       python-version: '3.12'
       run-tests: true
@@ -56,6 +60,15 @@ Für Python-Packages mit automatischem Semantic Versioning und PyPI Publishing.
 jobs:
   python-release:
     uses: bauer-group/automation-templates/.github/workflows/python-semantic-release.yml@main
+    # python-semantic-release.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+      id-token: write
+      checks: write
+      security-events: write
+      actions: read
     with:
       python-version: '3.12'
       run-tests: true

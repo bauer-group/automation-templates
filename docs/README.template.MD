@@ -995,6 +995,10 @@ Every workflow accepts a `runs-on` parameter:
 jobs:
   build:
     uses: {{REPO_FULL_NAME}}/.github/workflows/dotnet-build.yml@main
+    # dotnet-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       project-path: 'src/MyApp.csproj'
       # GitHub-hosted (default)

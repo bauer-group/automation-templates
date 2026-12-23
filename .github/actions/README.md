@@ -68,6 +68,11 @@ This directory contains modular, reusable GitHub Actions designed for enterprise
 jobs:
   security:
     uses: bauer-group/automation-templates/.github/workflows/modules-security-scan.yml@main
+    # modules-security-scan.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
     with:
       scan-engine: gitleaks   # opt-in, Default 'none' - nur für Repos ohne GitHub Secret Scanning
     secrets: inherit
@@ -83,6 +88,11 @@ jobs:
 jobs:
   release:
     uses: bauer-group/automation-templates/.github/workflows/modules-semantic-release.yml@main
+    # modules-semantic-release.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
     with:
       target-branch: 'main'
     secrets: inherit
@@ -93,6 +103,11 @@ jobs:
 jobs:
   release:
     uses: bauer-group/automation-templates/.github/workflows/modules-semantic-release.yml@main
+    # modules-semantic-release.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
     with:
       target-branch: 'main'
       extra-plugins: '@semantic-release/npm'
@@ -105,6 +120,10 @@ jobs:
 jobs:
   python-ci:
     uses: bauer-group/automation-templates/.github/workflows/python-build.yml@main
+    # python-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       python-version: '3.12'
       run-tests: true
@@ -119,6 +138,15 @@ jobs:
 jobs:
   python-release:
     uses: bauer-group/automation-templates/.github/workflows/python-semantic-release.yml@main
+    # python-semantic-release.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+      id-token: write
+      checks: write
+      security-events: write
+      actions: read
     with:
       python-version: '3.12'
       skip-pypi: false
@@ -166,6 +194,10 @@ jobs:
 jobs:
   python-ci:
     uses: bauer-group/automation-templates/.github/workflows/python-build.yml@main
+    # python-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       python-version: '3.12'
       run-tests: true
@@ -178,6 +210,15 @@ jobs:
 jobs:
   python-release:
     uses: bauer-group/automation-templates/.github/workflows/python-semantic-release.yml@main
+    # python-semantic-release.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+      id-token: write
+      checks: write
+      security-events: write
+      actions: read
     with:
       python-version: '3.12'
       skip-pypi: false
