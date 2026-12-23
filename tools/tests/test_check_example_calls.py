@@ -362,11 +362,14 @@ def case_broken_copies_of_a_real_example_and_template_fail():
                "actions/license-check: the action does not exist")
 
         doc = yaml.safe_load(template.read_text(encoding="utf-8"))
-        del step(doc, "summary", "teams-notification")["with"]["event-type"]
+        license_step = step(doc, "security", "license-compliance")
+        del license_step["with"]["token"]
+        license_step["with"]["check-headers"] = True
         broken = tmp / "zephyr-build.yml"
         broken.write_text(yaml.safe_dump(doc, sort_keys=False), encoding="utf-8")
         expect(cec.check_file(str(broken), templates, False),
-               "actions/teams-notification: required input event-type is not passed")
+               "actions/license-compliance: required input token is not passed",
+               "actions/license-compliance: with.check-headers is not an input of the action")
     finally:
         shutil.rmtree(tmp)
 
