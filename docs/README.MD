@@ -254,7 +254,6 @@ jobs:
           project-name: 'My Project'
           company-name: 'My Company'
           force-update: true
-  --outputs "README.MD,docs/generated/README.html,docs/generated/README.pdf"
 ```
 
 ## 📊 Documentation Standards

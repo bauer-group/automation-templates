@@ -253,7 +253,7 @@ mentions:
   with:
     webhook-url: ${{ contains(github.event.issue.labels.*.name, 'critical') && secrets.TEAMS_WEBHOOK_URGENT || secrets.TEAMS_WEBHOOK_URL }}
     event-type: 'issue_opened'
-    title: '${{ contains(github.event.issue.labels.*.name, 'critical') && '🚨 CRITICAL ISSUE' || '🐛 New Issue' }}: ${{ github.event.issue.title }}'
+    title: "${{ contains(github.event.issue.labels.*.name, 'critical') && '🚨 CRITICAL ISSUE' || '🐛 New Issue' }}: ${{ github.event.issue.title }}"
     summary: 'Issue #${{ github.event.issue.number }} opened by ${{ github.event.issue.user.login }}'
     details: ${{ github.event.issue.body }}
     custom-facts: |
@@ -312,19 +312,19 @@ mentions:
       github.ref == 'refs/heads/main' && secrets.TEAMS_WEBHOOK_PROD ||
       github.ref == 'refs/heads/develop' && secrets.TEAMS_WEBHOOK_DEV ||
       secrets.TEAMS_WEBHOOK_URL 
-    }}
+      }}
     event-type: 'push'
     title: '🚀 Code Pushed to ${{ github.ref_name }}'
     theme-color: ${{ 
       github.ref == 'refs/heads/main' && '28a745' ||
       github.ref == 'refs/heads/develop' && '17a2b8' ||
       '6f42c1' 
-    }}
+      }}
     mention-users: ${{ 
       github.ref == 'refs/heads/main' && 'stakeholders,maintainers' ||
       github.ref == 'refs/heads/develop' && 'developers' ||
       '' 
-    }}
+      }}
 ```
 
 ## 🎨 Adaptive Card Structure

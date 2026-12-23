@@ -492,7 +492,7 @@ webhook-url: ${{
   github.ref == 'refs/heads/main' && secrets.TEAMS_WEBHOOK_PROD ||
   github.ref == 'refs/heads/develop' && secrets.TEAMS_WEBHOOK_DEV ||
   secrets.TEAMS_WEBHOOK_DEFAULT 
-}}
+  }}
 ```
 
 ### 2. Content Optimization
@@ -527,7 +527,7 @@ mention-users: ${{
   contains(github.event.issue.labels.*.name, 'critical') && 'security-team,on-call' ||
   contains(github.event.issue.labels.*.name, 'bug') && 'qa-team' ||
   ''
-}}
+  }}
 
 # ❌ Bad: Always mention everyone
 mention-users: 'everyone,all-developers,managers,stakeholders'

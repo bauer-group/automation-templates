@@ -345,8 +345,11 @@ build-artifacts/
 ### Custom Artifact Collection
 
 ```yaml
-with:
-  generate-reports: true
+- name: 🔨 Build with Makefile
+  id: build
+  uses: bauer-group/automation-templates/.github/actions/makefile-build@main
+  with:
+    generate-reports: true
 
 # Access artifacts in subsequent steps
 - name: 📤 Upload Custom Artifacts

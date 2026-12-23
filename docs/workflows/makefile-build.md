@@ -682,15 +682,22 @@ artifacts:
 Enable comprehensive reporting:
 
 ```yaml
-with:
-  generate-reports: true
-  upload-artifacts: true
+jobs:
+  build:
+    uses: bauer-group/automation-templates/.github/workflows/makefile-build.yml@main
+    with:
+      generate-reports: true
+      upload-artifacts: true
 
-# Access artifacts in subsequent steps
-- name: Download Artifacts
-  uses: actions/download-artifact@v8
-  with:
-    name: makefile-build-artifacts-${{ github.run_number }}
+  # Access artifacts in subsequent jobs
+  reports:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Artifacts
+        uses: actions/download-artifact@v8
+        with:
+          name: makefile-build-artifacts-${{ github.run_number }}
 ```
 
 ## 🛡️ Security Integration

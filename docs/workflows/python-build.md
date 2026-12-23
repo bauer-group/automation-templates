@@ -236,7 +236,7 @@ env:
 
 ### 1. Dependency Management
 
-```yaml
+```text
 # requirements.txt - Produktions-Dependencies
 requests>=2.28.0
 fastapi>=0.68.0
@@ -252,7 +252,7 @@ mypy>=0.991
 
 ### 2. Testing
 
-```yaml
+```ini
 # pytest.ini
 [tool:pytest]
 testpaths = tests
@@ -269,7 +269,7 @@ addopts =
 
 ### 3. Code Quality
 
-```yaml
+```toml
 # pyproject.toml
 [tool.black]
 line-length = 88
@@ -286,7 +286,7 @@ strict = true
 
 ### 4. Security
 
-```yaml
+```ini
 # .bandit
 [bandit]
 exclude_dirs = ["tests", "venv"]
@@ -360,7 +360,9 @@ skips = ["B101", "B601"]
 language: python
 python: "3.12"
 script: pytest
+```
 
+```yaml
 # Nachher (GitHub Actions)
 - uses: actions/setup-python@v7
   with:
@@ -377,7 +379,9 @@ test:
   script:
     - pip install -r requirements.txt
     - pytest
+```
 
+```yaml
 # Nachher (GitHub Actions)
 - uses: actions/setup-python@v7
   with:
