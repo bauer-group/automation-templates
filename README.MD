@@ -1,5 +1,5 @@
 <!-- AUTO-GENERATED FILE. DO NOT EDIT. Edit docs/README.template.MD instead. -->
-<!-- Generated on 2026-12-23 04:48:49 UTC -->
+<!-- Generated on 2026-12-23 19:13:08 UTC -->
 
 # BAUER GROUP - Automation Templates
 
@@ -901,9 +901,13 @@ jobs:
 #### 🐳 Docker Build Action
 
 ```yaml
+# The job needs packages: write to push to ghcr.io (the default registry)
+# and id-token: write for keyless signing (sign-image without cosign-key).
 - name: Build Docker Image
   uses: bauer-group/automation-templates/.github/actions/docker-build@main
   with:
+    registry-username: ${{ github.actor }}
+    registry-password: ${{ secrets.GITHUB_TOKEN }}
     image-name: 'my-app'
     image-tags: ${{ github.sha }}
     platforms: 'linux/amd64,linux/arm64'
@@ -913,16 +917,25 @@ jobs:
     sign-image: true
 ```
 
-#### 🐍 Python Setup Action
+#### 🐍 Python Setup
+
+This repository has no Python setup action of its own: use `actions/setup-python`
+directly, or the [`python-build.yml`](#-python-project-setup) workflow for the full
+pipeline. For a Poetry project, Poetry has to be installed before `setup-python` can
+cache for it:
 
 ```yaml
-- name: Setup Python Environment  
+- name: Install Poetry
+  run: pipx install poetry
+
+- name: Setup Python Environment
   uses: actions/setup-python@v7
   with:
     python-version: '3.12'
-    package-manager: 'poetry'
-    cache-enabled: true
-    install-dependencies: true
+    cache: 'poetry'
+
+- name: Install Dependencies
+  run: poetry install --no-interaction
 ```
 
 #### 🛡️ Security Scanning Action
@@ -1267,5 +1280,5 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ---
 
-*Generated on 2026-12-23 04:48:49 UTC from [docs/README.template.MD](docs/README.template.MD)*
+*Generated on 2026-12-23 19:13:08 UTC from [docs/README.template.MD](docs/README.template.MD)*
 
