@@ -1134,9 +1134,9 @@ The release workflow has to provide the rest:
 
 **Who notices a red job.** GitHub mails a failed run to the user who triggered
 it - here `dependabot[bot]`, so nobody gets mail. The failure shows as a red
-*Docker Maintenance* check on the merged PR and in the Actions tab; route
-failed runs to a channel (e.g. a Teams notification on `workflow_run`
-completed) to have it reach a person.
+*Docker Maintenance* check on the merged PR and in the Actions tab. To have
+it reach a person, add a workflow on `workflow_run` completed that acts on a
+failed run, e.g. by opening an issue.
 
 #### Check the first dispatched release
 

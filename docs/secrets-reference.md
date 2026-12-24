@@ -16,7 +16,6 @@ Für die meisten Projekte werden folgende **Organization Secrets** benötigt:
 | `NUGET_USER` | Optional | nuget.org-Profilname des Users, der die Trusted-Publishing-Policy angelegt hat (nicht die Organisation, nicht die E-Mail) - für `.github/actions/nuget-trusted-publish` |
 | `DOTNET_NUGET_RESTORE_CREDENTIALS` | Optional | PAT (`read:packages`) für Restore aus privaten NuGet-Feeds |
 | `PYPI_API_TOKEN` | Optional | PyPI Publishing Token |
-| `TEAMS_WEBHOOK_URL` | Optional | Microsoft Teams Notifications |
 | `PAT_READWRITE_ORGANISATION` | Optional | PAT für Fork-Sync, Auto-Wartung und Base-Image-Monitor (triggert Folge-Workflows, schreibt Digest-Variablen) |
 
 ## Secrets nach Kategorie
@@ -176,6 +175,10 @@ Nur nötig, wenn Dependabot **interne oder private** Base-Images aktualisieren s
 
 ### Notifications
 
+Nur die Teams-Quellen dieses Repositories (Action `teams-notification`, Workflow
+`teams-notifications.yml` und ihre Beispiele) lesen diese Secrets. Teams-Benachrichtigungen
+wurden am 2026-07-21 org-weit entfernt - für andere Repositories nicht einrichten.
+
 | Secret | Workflows | Beschreibung | Einrichtung |
 |--------|-----------|--------------|-------------|
 | `TEAMS_WEBHOOK_URL` | teams-notification | Microsoft Teams Incoming Webhook | Teams Channel → Connectors → Incoming Webhook |
@@ -267,7 +270,6 @@ GitHub Organization → Settings → Secrets and variables → Actions → New o
 - `NUGET_API_KEY`
 - `DOTNET_NUGET_RESTORE_CREDENTIALS`
 - `PYPI_API_TOKEN`
-- `TEAMS_WEBHOOK_URL`
 - `PAT_READONLY_ORGANISATION`
 
 ### Repository Secrets
