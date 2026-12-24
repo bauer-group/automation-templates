@@ -86,10 +86,11 @@ scoped tags (e.g. `console-v1.0.0` instead of `v1.0.0`).
 ```json
 {
   "tagFormat": "console-v${version}",
-  "branches": ["feature/admin-console-v2"],
-  "plugins": [...]
+  "branches": ["feature/admin-console-v2"]
 }
 ```
+
+The action supplies the standard plugins; list `plugins` only to add or configure some.
 
 > **Important: Initial Tag Required**
 >

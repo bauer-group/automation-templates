@@ -22,16 +22,18 @@ Without credentials Renovate queries `ghcr.io` anonymously, is denied, and repor
 The config must carry an **encrypted** token. Encrypt a PAT with `read:packages` at [app.renovatebot.com/encrypt](https://app.renovatebot.com/encrypt), then replace the placeholder:
 
 ```json
-"hostRules": [
-  {
-    "matchHost": "ghcr.io",
-    "hostType": "docker",
-    "username": "x-access-token",
-    "encrypted": {
-      "password": "wcFMA/xDdHCJBTolAQ...."
+{
+  "hostRules": [
+    {
+      "matchHost": "ghcr.io",
+      "hostType": "docker",
+      "username": "x-access-token",
+      "encrypted": {
+        "password": "wcFMA/xDdHCJBTolAQ...."
+      }
     }
-  }
-]
+  ]
+}
 ```
 
 > The shipped file contains `REPLACE_WITH_ENCRYPTED_TOKEN`. Renovate will fail to authenticate until you replace it — deliberately, so a half-finished setup is visible rather than silently reverting to anonymous access.
@@ -41,14 +43,16 @@ The config must carry an **encrypted** token. Encrypt a PAT with `read:packages`
 Drop the `encrypted` block and supply the token through the environment instead:
 
 ```json
-"hostRules": [
-  {
-    "matchHost": "ghcr.io",
-    "hostType": "docker",
-    "username": "x-access-token",
-    "password": "{{ env.GHCR_READ_TOKEN }}"
-  }
-]
+{
+  "hostRules": [
+    {
+      "matchHost": "ghcr.io",
+      "hostType": "docker",
+      "username": "x-access-token",
+      "password": "{{ env.GHCR_READ_TOKEN }}"
+    }
+  ]
+}
 ```
 
 Then set `GHCR_READ_TOKEN` in the runner environment and allow it via `RENOVATE_ALLOWED_ENV`.

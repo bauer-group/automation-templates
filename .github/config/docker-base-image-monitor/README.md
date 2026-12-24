@@ -309,7 +309,10 @@ Die Standard-Konfiguration in `.github/config/release/semantic-release.json` ent
 
 ### JSON-Konfiguration
 
-```json
+Annotierte Struktur: Die Kommentare erklären die Felder. Die Datei selbst ist reines JSON ohne
+Kommentare, denn der Monitor liest sie mit `jq` - ein vollständiges Beispiel ist [example.json](example.json).
+
+```jsonc
 {
   "$schema": "https://raw.githubusercontent.com/bauer-group/automation-templates/main/.github/config/docker-base-image-monitor/docker-base-images.schema.json",
   "images": [

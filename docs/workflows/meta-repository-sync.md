@@ -546,10 +546,11 @@ permissions:
 
 ```json
 {
-  "topic": "shopware5-plugins",  // Good: specific
-  "topic": "plugins",            // Avoid: too generic
+  "topic": "shopware5-plugins"
 }
 ```
+
+A specific topic like `shopware5-plugins` - not a generic one such as `plugins`.
 
 ### 2. Organize by Purpose
 
@@ -568,10 +569,11 @@ Group related projects together:
 
 ```json
 {
-  "folder": "Plugins",           // Good: clear
-  "folder": "p",                 // Avoid: unclear
+  "folder": "Plugins"
 }
 ```
+
+A clear name like `Plugins` - not an abbreviation such as `p`.
 
 ### 4. Keep README Template Updated
 

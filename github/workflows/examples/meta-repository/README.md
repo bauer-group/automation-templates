@@ -132,13 +132,13 @@ Submodule:  Plugins/PaymentGateway/
 - Need organized portfolio view
 - Want automated daily and weekly syncs
 
-**Example topics.json:**
+**Example topics.json** (abridged from [multi-tech.json](../../../../.github/config/meta-repository/multi-tech.json)):
 ```json
 {
   "groups": [
-    {"topic": "dotnet", "folder": "DotNet", ...},
-    {"topic": "python", "folder": "Python", ...},
-    {"topic": "nodejs", "folder": "NodeJS", ...}
+    {"topic": "dotnet", "folder": "DotNet", "name": ".NET Projects"},
+    {"topic": "python", "folder": "Python", "name": "Python Projects"},
+    {"topic": "nodejs", "folder": "NodeJS", "name": "Node.js Projects"}
   ]
 }
 ```
@@ -277,8 +277,9 @@ with:
   config-file: '.github/config/meta-repository/topics.json'
 ```
 
+Config (`.github/config/meta-repository/topics.json`):
+
 ```json
-// Config
 {
   "groups": [
     {
@@ -299,9 +300,9 @@ Organize by multiple categories.
 ```json
 {
   "groups": [
-    {"topic": "frontend", "folder": "Frontend", "remove_prefix": "^fe[-_]", ...},
-    {"topic": "backend", "folder": "Backend", "remove_prefix": "^be[-_]", ...},
-    {"topic": "shared", "folder": "Shared", "remove_prefix": "", ...}
+    {"topic": "frontend", "folder": "Frontend", "name": "Frontend", "remove_prefix": "^fe[-_]"},
+    {"topic": "backend", "folder": "Backend", "name": "Backend", "remove_prefix": "^be[-_]"},
+    {"topic": "shared", "folder": "Shared", "name": "Shared", "remove_prefix": ""}
   ]
 }
 ```

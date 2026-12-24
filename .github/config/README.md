@@ -261,10 +261,9 @@ frontend:
 
 ### Semantic Release Configuration
 
-**Standard-Konfiguration:**
+**Standard-Konfiguration** (`.github/config/release/semantic-release.json`):
 
 ```json
-// .github/config/release/semantic-release.json
 {
   "branches": ["main"],
   "plugins": [
@@ -282,10 +281,9 @@ frontend:
 }
 ```
 
-**Mit @semantic-release/npm (package.json Version aktualisieren ohne npm publish):**
+**Mit @semantic-release/npm (package.json Version aktualisieren ohne npm publish)** (`.github/config/release/semantic-release.json`):
 
 ```json
-// .github/config/release/semantic-release.json
 {
   "branches": ["main"],
   "plugins": [
