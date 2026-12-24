@@ -157,6 +157,11 @@ on:
         description: 'URL to GitHub release (if created)'
         value: ${{ jobs.release.outputs.release-url }}
 
+    secrets:
+      GITLEAKS_LICENSE:
+        description: "Gitleaks license key (free from gitleaks.io); needed only when security-scan-engine is 'gitleaks' in a repository owned by an organization"
+        required: false
+
 jobs:
   # Prepare build matrix
   prepare:

@@ -140,6 +140,11 @@ on:
         description: 'URL to build artifacts'
         value: ${{ jobs.build.outputs.artifacts-url }}
 
+    secrets:
+      GITLEAKS_LICENSE:
+        description: "Gitleaks license key (free from gitleaks.io); needed only when security-scan-engine is 'gitleaks' in a repository owned by an organization"
+        required: false
+
 jobs:
   # Security and Compliance Checks
   security:
