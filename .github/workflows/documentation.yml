@@ -57,7 +57,11 @@ jobs:
   # Generate README using the readme-generate action directly
   generate-documentation:
     name: Generate Documentation
-    runs-on: ${{ (github.event_name == 'workflow_call' && startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on)) || (github.event_name == 'workflow_call' && inputs.runs-on) || 'ubuntu-latest' }}
+    # Runner-flex pattern. Inside a called workflow github.event_name is the
+    # caller's event, never 'workflow_call', so it cannot tell a call apart;
+    # inputs.runs-on is empty on push, pull_request and workflow_dispatch,
+    # which then fall back to ubuntu-latest.
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on || 'ubuntu-latest' }}
     outputs:
       should_run: ${{ steps.should-run.outputs.should_run }}
       readme_updated: ${{ steps.generate.outputs.readme_updated || 'false' }}
@@ -170,7 +174,7 @@ jobs:
           documentation-url: 'https://github.com/bauer-group/automation-templates/wiki'
           support-url: 'https://github.com/bauer-group/automation-templates/issues'
           force-update: ${{ inputs.force-update || startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_call' }}
-          custom-version: ${{ inputs.custom-version || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || (github.event_name == 'workflow_call' && inputs.tag-name) || '' }}
+          custom-version: ${{ inputs.custom-version || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || inputs.tag-name || '' }}
 
       - name: 📄 Commit and Push Changes
         if: steps.should-run.outputs.should_run == 'true' && steps.generate.outputs.changes_detected == 'true' && github.event_name != 'pull_request'
@@ -268,7 +272,7 @@ jobs:
     name: Validate Documentation
     needs: generate-documentation
     if: needs.generate-documentation.outputs.should_run == 'true'
-    runs-on: ${{ (github.event_name == 'workflow_call' && startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on)) || (github.event_name == 'workflow_call' && inputs.runs-on) || 'ubuntu-latest' }}
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on || 'ubuntu-latest' }}
     
     steps:
       - name: 🚀 Checkout Repository
