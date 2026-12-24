@@ -4,6 +4,19 @@ All notable changes to this project are documented here. This file is maintained
 automatically by [semantic-release](https://github.com/semantic-release/semantic-release)
 on every release to `main`.
 
+## [11.13.10](https://github.com/bauer-group/automation-templates/compare/v11.13.9...v11.13.10) (2026-12-24)
+
+### 🐛 Bug Fixes
+
+* **documentation:** honoured the runs-on and tag-name inputs when called ([33cd1fd](https://github.com/bauer-group/automation-templates/commit/33cd1fd05e2a7ac0a6db7fc8a0764239ba3fd32e))
+* **examples:** removed the remaining Teams notification callers ([9c5e8bb](https://github.com/bauer-group/automation-templates/commit/9c5e8bb2881eaadb550a9684124a9b84dba8e675))
+* **tools:** stopped the deploy tool from rolling out Teams ([cdcdcff](https://github.com/bauer-group/automation-templates/commit/cdcdcff1d0abab7397b9018e0c9402973511cbae))
+* **workflows:** declared the GITLEAKS_LICENSE secret the templates read ([583556e](https://github.com/bauer-group/automation-templates/commit/583556e8654dc2d8d8067aca72e23ed51162abe1))
+
+### 🔧 Maintenance
+
+* **config:** removed the unread docker-build reference configs ([e6cf284](https://github.com/bauer-group/automation-templates/commit/e6cf284e25c1ed13acf0fc3266e432895d466d27))
+
 ## [11.13.9](https://github.com/bauer-group/automation-templates/compare/v11.13.8...v11.13.9) (2026-12-24)
 
 ### 🐛 Bug Fixes
