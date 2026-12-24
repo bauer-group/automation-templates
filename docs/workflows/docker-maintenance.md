@@ -1043,6 +1043,20 @@ The release workflow has to provide the rest:
   publishes, the run concludes `failure`, and this job turns red:
 
   ```yaml
+  # The gates, abridged - the complete pipeline linked below shows their inputs.
+  validate-compose:
+    uses: bauer-group/automation-templates/.github/workflows/modules-validate-compose.yml@main
+
+  validate-scripts:
+    uses: bauer-group/automation-templates/.github/workflows/modules-validate-shellscript.yml@main
+
+  backup-roundtrip:
+    needs: [validate-compose, validate-scripts]
+    uses: bauer-group/automation-templates/.github/workflows/modules-backup-roundtrip-test.yml@main
+    with:
+      backup-service: 'app-backup'
+    secrets: inherit
+
   release:
     needs: [validate-compose, validate-scripts, backup-roundtrip]
     if: |

@@ -219,7 +219,17 @@ The `extra-msbuild-properties` value above tells the project's in-csproj Kiota M
 Override the default to ship additional / fewer RIDs. Each platform entry is `{ "rid", "os", "archive" }`:
 
 ```yaml
+release:
+  uses: bauer-group/automation-templates/.github/workflows/modules-semantic-release.yml@main
+  # modules-semantic-release.yml requests these; a called workflow can never hold more than its caller grants
+  permissions:
+    contents: write
+    issues: write
+    pull-requests: write
+
 publish-binaries:
+  needs: release
+  if: needs.release.outputs.release-created == 'true'
   uses: bauer-group/automation-templates/.github/workflows/dotnet-publish-binaries.yml@main
   # dotnet-publish-binaries.yml requests these; a called workflow can never hold more than its caller grants
   permissions:
@@ -399,6 +409,13 @@ registers the source in the runner's **user-level** config - never in the reposi
 **3. Name the source:**
 
 ```yaml
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to embed and tag to upload to'
+        required: true
+
 jobs:
   publish:
     uses: bauer-group/automation-templates/.github/workflows/dotnet-publish-binaries.yml@main

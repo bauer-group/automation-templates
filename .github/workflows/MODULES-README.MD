@@ -589,6 +589,12 @@ jobs:
   release:
     needs: security
     if: needs.security.outputs.security-score >= 80  # Conditional based on results
+    uses: bauer-group/automation-templates/.github/workflows/modules-semantic-release.yml@main
+    # modules-semantic-release.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
 ```
 
 ## 📚 Best Practices
