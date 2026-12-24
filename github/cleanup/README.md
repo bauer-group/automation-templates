@@ -316,10 +316,10 @@ python github_cleanup.py --emergency-recovery --repository owner/repo
 
 ## 📚 Documentation
 
-- [Cleanup Policies Guide](./docs/cleanup-policies.md)
-- [Safety and Recovery](./docs/safety-recovery.md)
-- [API Reference](./docs/api-reference.md)
-- [Best Practices](./docs/best-practices.md)
+- [Cleanup Policies Guide](#-configuration)
+- [Safety and Recovery](#%EF%B8%8F-safety-features)
+- API Reference
+- Best Practices
 
 ## 📞 Support
 

@@ -10,7 +10,7 @@ Thank you for your interest in contributing to the BAUER GROUP Automation Templa
 - [Getting Started](#-getting-started)
 - [Development Workflow](#-development-workflow)
 - [Contributing Guidelines](#-contributing-guidelines)
-- [Architecture Standards](#-architecture-standards)
+- [Architecture Standards](#%EF%B8%8F-architecture-standards)
 - [Testing Requirements](#-testing-requirements)
 - [Documentation Standards](#-documentation-standards)
 - [Review Process](#-review-process)

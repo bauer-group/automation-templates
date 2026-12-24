@@ -348,4 +348,4 @@ To contribute new examples:
 
 ---
 
-For more information about the Zephyr build system, see the [complete documentation](../../docs/workflows/zephyr-build.md).
+For more information about the Zephyr build system, see the [complete documentation](../../../../docs/workflows/zephyr-build.md).

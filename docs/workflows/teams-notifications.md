@@ -5,10 +5,10 @@ Comprehensive Microsoft Teams notification system providing rich, interactive Ad
 ## 📋 Table of Contents
 
 - [Overview](#-overview)
-- [Features](#-features)
+- [Features](#features)
 - [Getting Started](#-getting-started)
-- [Architecture](#-architecture)
-- [Configuration](#-configuration)
+- [Architecture](#%EF%B8%8F-architecture)
+- [Configuration](#%EF%B8%8F-configuration)
 - [Event Types](#-event-types)
 - [Adaptive Cards](#-adaptive-cards)
 - [Best Practices](#-best-practices)
@@ -820,7 +820,7 @@ content:
 
 ### Documentation
 - [Action Reference](../../.github/actions/teams-notification/README.md) - Detailed action documentation
-- [Configuration Guide](../../.github/config/teams-notification/README.md) - Configuration reference
+- [Configuration Guide](../../.github/config/teams-notification/) - Configuration presets
 - [Examples Collection](../../github/workflows/examples/teams-notification/) - Usage examples
 
 ### Microsoft Documentation

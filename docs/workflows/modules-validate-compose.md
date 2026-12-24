@@ -356,7 +356,7 @@ Private registry images may fail verification. This is expected:
 ## Related Modules
 
 - [modules-validate-shellscript.yml](./modules-validate-shellscript.md) - Validate shell scripts with ShellCheck
-- [modules-semantic-release.yml](./modules-semantic-release.md) - Create semantic releases
+- [modules-semantic-release.yml](../../.github/workflows/modules-semantic-release.yml) - Create semantic releases
 - [docker-build.yml](./docker-build.md) - Build and push Docker images
 
 ## Support

@@ -566,6 +566,6 @@ with:
 ## See Also
 
 - [Example Workflows](.)
-- [Configuration Guide](../../../.github/config/meta-repository/)
-- [Workflow Source](../../../.github/workflows/meta-repository-sync.yml)
-- [Main Documentation](../../../docs/README.template.MD)
+- [Configuration Guide](../../../../.github/config/meta-repository/)
+- [Workflow Source](../../../../.github/workflows/meta-repository-sync.yml)
+- [Main Documentation](../../../../docs/README.template.MD)

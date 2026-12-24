@@ -357,8 +357,8 @@ Ensure local ShellCheck version matches CI. The module uses the latest available
 ## Related Modules
 
 - [modules-validate-compose.yml](./modules-validate-compose.md) - Validate Docker Compose files
-- [modules-semantic-release.yml](./modules-semantic-release.md) - Create semantic releases
-- [modules-pr-validation.yml](./modules-pr-validation.md) - Validate pull requests
+- [modules-semantic-release.yml](../../.github/workflows/modules-semantic-release.yml) - Create semantic releases
+- [modules-pr-validation.yml](../../.github/workflows/modules-pr-validation.yml) - Validate pull requests
 
 ## References
 

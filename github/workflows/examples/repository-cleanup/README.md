@@ -190,9 +190,9 @@ generate-report: true
 
 ### Getting Help:
 
-- Review the [Repository Cleanup Action Documentation](../../actions/repository-cleanup/README.md)
-- Check the [Module Workflow Documentation](../../workflows/modules-repository-cleanup.yml)
-- Browse the [Configuration Profiles](../../config/repository-cleanup/)
+- Review the [Repository Cleanup Action Documentation](../../../../.github/actions/repository-cleanup/README.md)
+- Check the [Module Workflow Documentation](../../../../.github/workflows/modules-repository-cleanup.yml)
+- Browse the [Configuration Profiles](../../../../.github/config/repository-cleanup/)
 - Open an issue in the automation templates repository
 
 ## 🔄 Version History

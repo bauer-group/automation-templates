@@ -7,7 +7,7 @@ Send sophisticated Adaptive Card notifications to Microsoft Teams channels for a
 - [Features](#-features)
 - [Quick Start](#-quick-start)
 - [Usage](#-usage)
-- [Configuration](#-configuration)
+- [Configuration](#%EF%B8%8F-configuration)
 - [Examples](#-examples)
 - [Adaptive Card Structure](#-adaptive-card-structure)
 - [Troubleshooting](#-troubleshooting)
@@ -577,7 +577,7 @@ jobs:
 ## 📚 Related Documentation
 
 - [Teams Notification Workflow](../../workflows/teams-notifications.yml) - Complete notification system
-- [Configuration Reference](../../config/teams-notification/README.md) - Detailed configuration guide  
+- [Configuration Reference](../../config/teams-notification/) - Configuration presets  
 - [Examples Collection](../../../github/workflows/examples/teams-notification/) - Usage examples
 - [Microsoft Teams Webhook Documentation](https://docs.microsoft.com/en-us/microsoftteams/platform/webhooks-and-connectors/how-to/add-incoming-webhook)
 - [Adaptive Cards Documentation](https://docs.microsoft.com/en-us/adaptive-cards/)

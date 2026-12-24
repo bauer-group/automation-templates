@@ -5,7 +5,7 @@
 ## 📋 Inhaltsverzeichnis
 
 - [Problemstellung](#-problemstellung)
-- [Funktionsweise](#-funktionsweise)
+- [Funktionsweise](#%EF%B8%8F-funktionsweise)
 - [Schnellstart](#-schnellstart)
 - [Vollständige Einrichtung](#-vollständige-einrichtung)
 - [Konfigurationsoptionen](#-konfigurationsoptionen)

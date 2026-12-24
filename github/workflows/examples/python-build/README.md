@@ -30,7 +30,7 @@ Sammlung von GitHub Actions Workflows für Python-Projekte aller Art.
 
 ## ⚙️ Konfigurationen
 
-Alle Konfigurationsdateien befinden sich in [`.github/config/python-build/`](../../.github/config/python-build/):
+Alle Konfigurationsdateien befinden sich in [`.github/config/python-build/`](../../../../.github/config/python-build/):
 
 - **`default.yml`** - Standard-Konfiguration für einfache Projekte
 - **`web-app.yml`** - Web-Anwendungen (Flask, Django, FastAPI)
@@ -291,4 +291,4 @@ Beiträge sind willkommen! Bitte:
 
 ## 📄 Lizenz
 
-MIT License - siehe [LICENSE](../../../LICENSE) für Details.
+MIT License - siehe [LICENSE](../../../../LICENSE) für Details.

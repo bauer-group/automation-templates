@@ -593,8 +593,8 @@ Allow individual projects to trigger immediate sync.
 ## Related Workflows
 
 - [Shopware 5 Build](shopware5-build.md) - Build and release Shopware plugins
-- [Repository Cleanup](repository-cleanup.md) - Maintain repository health
-- [Documentation](documentation.md) - Auto-generate documentation
+- [Repository Cleanup](../../.github/workflows/modules-repository-cleanup.yml) - Maintain repository health
+- [Documentation](../../.github/workflows/documentation.yml) - Auto-generate documentation
 
 ## Support
 
@@ -605,6 +605,6 @@ For issues or questions:
 
 ## See Also
 
-- [Configuration Examples](.github/config/meta-repository/)
-- [README Template](.github/config/meta-repository/README.template.md)
-- [Example Configurations](.github/config/meta-repository/*.json)
+- [Configuration Examples](../../.github/config/meta-repository/)
+- [README Template](../../.github/config/meta-repository/README.template.md)
+- Example Configurations: the `*.json` files in that folder

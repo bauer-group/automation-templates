@@ -187,10 +187,10 @@ your-repo/
 ## Beispiele
 
 ### Vollständiges Beispiel:
-Siehe [examples/python-semantic-release-example.yml](../../examples/python-semantic-release-example.yml)
+Siehe [github/workflows/examples/python-build/python-semantic-release.yml](../../github/workflows/examples/python-build/python-semantic-release.yml)
 
 ### pyproject.toml Template:
-Siehe [examples/pyproject.toml](../../examples/pyproject.toml)
+Siehe [github/workflows/examples/python-build/pyproject.toml](../../github/workflows/examples/python-build/pyproject.toml)
 
 ## Migration von alten Workflows
 
@@ -267,5 +267,5 @@ See [Self-Hosted Runner Documentation](../self-hosted-runners.md) for details.
 
 Für Fragen und Probleme:
 - [GitHub Issues](https://github.com/bauer-group/automation-templates/issues)
-- [Examples Directory](../../examples/)
+- [Examples Directory](../../github/workflows/examples/)
 - [Workflow Documentation](python-build.md)

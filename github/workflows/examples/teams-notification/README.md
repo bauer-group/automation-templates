@@ -4,12 +4,12 @@ This directory contains comprehensive examples for implementing Microsoft Teams 
 
 ## 📋 Table of Contents
 
-- [Quick Start](#quick-start)
-- [Basic Examples](#basic-examples)
-- [Advanced Examples](#advanced-examples)
-- [Event-Specific Examples](#event-specific-examples)
-- [Configuration Examples](#configuration-examples)
-- [Troubleshooting](#troubleshooting)
+- [Quick Start](#-quick-start)
+- [Basic Examples](#-basic-examples)
+- [Advanced Examples](#-advanced-examples)
+- [Event-Specific Examples](#-event-specific-examples)
+- [Configuration Examples](#%EF%B8%8F-configuration-examples)
+- [Troubleshooting](#-troubleshooting)
 
 ## 🚀 Quick Start
 
@@ -353,4 +353,4 @@ Use the custom configuration:
 
 ---
 
-For more examples and detailed configuration options, see the [Teams Notification Documentation](../../../actions/teams-notification/README.md).
+For more examples and detailed configuration options, see the [Teams Notification Documentation](../../../../.github/actions/teams-notification/README.md).

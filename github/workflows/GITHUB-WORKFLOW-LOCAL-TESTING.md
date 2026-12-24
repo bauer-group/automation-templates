@@ -4,14 +4,14 @@ This guide explains how to run and debug GitHub Actions workflows locally using 
 
 ## 📋 Table of Contents
 
-- [Overview](#overview)
-- [Installation](#installation)
-- [Configuration](#configuration)
-- [Running Workflows](#running-workflows)
-- [VS Code Integration](#vs-code-integration)
-- [Debugging](#debugging)
-- [Common Issues](#common-issues)
-- [Best Practices](#best-practices)
+- [Overview](#-overview)
+- [Installation](#-installation)
+- [Configuration](#%EF%B8%8F-configuration)
+- [Running Workflows](#-running-workflows)
+- [VS Code Integration](#-vs-code-integration)
+- [Debugging](#-debugging)
+- [Common Issues](#%EF%B8%8F-common-issues)
+- [Best Practices](#-best-practices)
 
 ## 🎯 Overview
 

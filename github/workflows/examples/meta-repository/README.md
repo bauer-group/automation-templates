@@ -556,14 +556,14 @@ Use notifications or check workflow runs regularly.
 
 ## Related Documentation
 
-- [Meta Repository Sync Documentation](../../../docs/workflows/meta-repository-sync.md)
-- [Configuration Reference](../../../.github/config/meta-repository/)
-- [Workflow Reference](../../../.github/workflows/meta-repository-sync.yml)
+- [Meta Repository Sync Documentation](../../../../docs/workflows/meta-repository-sync.md)
+- [Configuration Reference](../../../../.github/config/meta-repository/)
+- [Workflow Reference](../../../../.github/workflows/meta-repository-sync.yml)
 
 ## Support
 
 For questions or issues:
 1. Review this README
-2. Check [documentation](../../../docs/workflows/meta-repository-sync.md)
-3. Review [workflow source](../../../.github/workflows/meta-repository-sync.yml)
+2. Check [documentation](../../../../docs/workflows/meta-repository-sync.md)
+3. Review [workflow source](../../../../.github/workflows/meta-repository-sync.yml)
 4. Open issue in automation-templates repo

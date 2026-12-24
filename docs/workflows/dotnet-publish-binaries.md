@@ -758,7 +758,7 @@ Ready-to-copy caller workflows live under [`github/workflows/examples/dotnet-pub
 - [`dotnet-publish-library.yml`](./dotnet-publish-library.md): Pack and push NuGet packages (libraries and tools)
 - [`dotnet-build.yml`](./dotnet-build.md): Build and test workflow without publishing
 - [`dotnet-desktop-build.yml`](./dotnet-desktop-build.md): Desktop application builds (WPF, WinForms, MAUI, MSIX)
-- [`modules-semantic-release.yml`](./modules-semantic-release.md): Semantic versioning and release tag creation
+- [`modules-semantic-release.yml`](../../.github/workflows/modules-semantic-release.yml): Semantic versioning and release tag creation
 
 ## Support
 

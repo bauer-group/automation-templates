@@ -457,10 +457,10 @@ Check the generated artifacts for detailed logs:
 
 ## 📚 Related Actions
 
-- [🛡️ Security Scan](../security-scan/README.md) - Multi-engine security scanning
-- [📋 License Compliance](../license-compliance/README.md) - License compliance checking
-- [🐳 Docker Build](../docker-build/README.md) - Docker containerization
-- [📄 README Generate](../readme-generate/README.md) - Documentation automation
+- [🛡️ Security Scan](../security-scan/action.yml) - Multi-engine security scanning
+- [📋 License Compliance](../license-compliance/action.yml) - License compliance checking
+- [🐳 Docker Build](../docker-build/action.yml) - Docker containerization
+- [📄 README Generate](../readme-generate/action.yml) - Documentation automation
 
 ## 🤝 Contributing
 

@@ -232,8 +232,8 @@ with:
 
 ## 📚 Additional Resources
 
-- [Makefile Build Action Documentation](../../../actions/makefile-build/README.md)
-- [Configuration Reference](../../../config/makefile-build/README.md)
+- [Makefile Build Action Documentation](../../../../.github/actions/makefile-build/README.MD)
+- [Configuration Reference](../../../../.github/config/makefile-build/)
 - [GNU Autotools Manual](https://www.gnu.org/software/automake/manual/)
 - [CMake Documentation](https://cmake.org/documentation/)
 - [Make Manual](https://www.gnu.org/software/make/manual/)

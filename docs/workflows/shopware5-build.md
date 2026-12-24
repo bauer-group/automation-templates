@@ -689,8 +689,8 @@ jobs:
 
 - [PHP Build System](php-build.md)
 - [Node.js Build System](nodejs-build.md)
-- [Security Scanning](../actions/security-scan/README.md)
-- [Secrets Naming Convention](../SECRETS-NAMING-CONVENTION.md)
+- [Security Scanning](modules-security-scan.md)
+- [Secrets Naming Convention](../../github/workflows/SECRETS-NAMING-CONVENTION.MD)
 
 ## References
 

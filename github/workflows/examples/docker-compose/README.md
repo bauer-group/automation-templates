@@ -25,4 +25,4 @@ Copy one of the examples to your repository's `.github/workflows/` directory and
 
 - [modules-validate-compose.yml](../../../../docs/workflows/modules-validate-compose.md)
 - [modules-validate-shellscript.yml](../../../../docs/workflows/modules-validate-shellscript.md)
-- [modules-semantic-release.yml](../../../../docs/workflows/modules-semantic-release.md)
+- [modules-semantic-release.yml](../../../../.github/workflows/modules-semantic-release.yml)
