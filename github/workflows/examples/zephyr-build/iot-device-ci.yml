@@ -372,7 +372,7 @@ jobs:
           path: release-artifacts/release-package
           retention-days: 90
 
-  # Notification and summary
+  # Summary
   summary:
     name: 📋 Build Summary
     needs: [quick-validation, iot-build, connectivity-test, hardware-test, performance-test, security-analysis, prepare-release]
@@ -406,23 +406,3 @@ jobs:
           echo "- **Trigger**: ${{ github.event_name }}" >> "$GITHUB_STEP_SUMMARY"
           echo "- **Branch**: $GIT_REF_NAME" >> "$GITHUB_STEP_SUMMARY"
           echo "- **Commit**: ${{ github.sha }}" >> "$GITHUB_STEP_SUMMARY"
-      
-      - name: 🔔 Teams Notification
-        if: always() && (github.ref == 'refs/heads/main' || failure())
-        uses: bauer-group/automation-templates/.github/actions/teams-notification@main
-        with:
-          webhook-url: ${{ secrets.TEAMS_WEBHOOK_URL }}
-          event-type: ${{ needs.iot-build.result == 'success' && 'workflow_success' || 'workflow_failure' }}
-          title: "IoT Device Build ${{ needs.iot-build.result == 'success' && '✅ Success' || '❌ Failed' }}"
-          summary: "IoT device firmware build completed"
-          details: |
-            **Repository**: ${{ github.repository }}
-            **Branch**: ${{ github.ref_name }}
-            **Commit**: ${{ github.sha }}
-            **Trigger**: ${{ github.event_name }}
-            
-            **Results**:
-            - Build: ${{ needs.iot-build.result }}
-            - Tests: ${{ needs.connectivity-test.result }}
-            - Security: ${{ needs.security-analysis.result }}
-            - Hardware: ${{ needs.hardware-test.result }}

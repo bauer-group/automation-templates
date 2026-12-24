@@ -49,7 +49,6 @@ Complete CI/CD pipeline for IoT device development:
 - **Performance Testing**: Memory analysis and stress testing
 - **Security Analysis**: Comprehensive security validation
 - **Release Preparation**: Automated release packaging
-- **Notifications**: Teams integration for build status
 
 Features:
 - Conditional execution based on triggers
