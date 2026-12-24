@@ -350,8 +350,11 @@ on:
 
 jobs:
   notify:
+    runs-on: ubuntu-latest
     steps:
       - run: gh api repos/org/meta-repo/dispatches -f event_type=trigger-from-repository
+        env:
+          GH_TOKEN: ${{ secrets.META_REPO_TOKEN }}  # PAT with access to the meta repository
 ```
 
 ## Workflow Parameters

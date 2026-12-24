@@ -9,14 +9,24 @@ Example workflows for building and publishing .NET applications as self-containe
 Minimal workflow. Builds 3 binaries (default RIDs: `linux-x64`, `linux-arm64`, `win-x64`) and uploads them to a Release tagged `v<version>`. Triggered via `workflow_dispatch` with a `version` input.
 
 ```yaml
-uses: bauer-group/automation-templates/.github/workflows/dotnet-publish-binaries.yml@main
-# dotnet-publish-binaries.yml requests these; a called workflow can never hold more than its caller grants
-permissions:
-  contents: write
-with:
-  project-path: 'src/MyApp.CLI/MyApp.CLI.csproj'
-  assembly-name: 'myapp'
-  version: ${{ inputs.version }}
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to embed and tag to upload to (e.g., 1.2.3)'
+        required: true
+        type: string
+
+jobs:
+  publish-binaries:
+    uses: bauer-group/automation-templates/.github/workflows/dotnet-publish-binaries.yml@main
+    # dotnet-publish-binaries.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: write
+    with:
+      project-path: 'src/MyApp.CLI/MyApp.CLI.csproj'
+      assembly-name: 'myapp'
+      version: ${{ inputs.version }}
 ```
 
 ### [release-workflow.yml](release-workflow.yml)
@@ -101,13 +111,25 @@ All examples produce:
 Access publish information in subsequent jobs:
 
 ```yaml
-post-publish:
-  needs: publish-binaries
-  steps:
-    - run: |
-        echo "Version: ${{ needs.publish-binaries.outputs.version }}"
-        echo "Tag: ${{ needs.publish-binaries.outputs.release-tag }}"
-        echo "RIDs attempted: ${{ needs.publish-binaries.outputs.published-platforms }}"
+jobs:
+  publish-binaries:
+    uses: bauer-group/automation-templates/.github/workflows/dotnet-publish-binaries.yml@main
+    # dotnet-publish-binaries.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: write
+    with:
+      project-path: 'src/MyApp.CLI/MyApp.CLI.csproj'
+      assembly-name: 'myapp'
+      version: '1.2.3'
+
+  post-publish:
+    needs: publish-binaries
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "Version: ${{ needs.publish-binaries.outputs.version }}"
+          echo "Tag: ${{ needs.publish-binaries.outputs.release-tag }}"
+          echo "RIDs attempted: ${{ needs.publish-binaries.outputs.published-platforms }}"
 ```
 
 ## Hash Verification for Consumers

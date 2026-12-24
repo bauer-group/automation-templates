@@ -626,6 +626,10 @@ uses: bauer-group/automation-templates/.github/workflows/dotnet-publish-binaries
 # dotnet-publish-binaries.yml requests these; a called workflow can never hold more than its caller grants
 permissions:
   contents: write
+with:
+  project-path: 'src/MyApp.CLI/MyApp.CLI.csproj'
+  assembly-name: 'myapp'
+  version: '1.2.3'
 ```
 
 The tag must contain the workflow: `dotnet-publish-binaries.yml` exists from v6.3.0 on.

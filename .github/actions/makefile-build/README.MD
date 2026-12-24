@@ -296,6 +296,7 @@ Generated reports include:
 ### Cross-Platform Build
 
 ```yaml
+runs-on: ${{ matrix.os }}
 strategy:
   matrix:
     os: [ubuntu-latest, macos-latest]

@@ -349,16 +349,28 @@ with:
 **Zweck:** Erstellung und Upload von Release-Artefakten
 
 ```yaml
-uses: bauer-group/automation-templates/.github/workflows/modules-artifact-generation.yml@main
-# modules-artifact-generation.yml requests these; a called workflow can never hold more than its caller grants
-permissions:
-  contents: write
-  packages: write
-  actions: read
-with:
-  artifact-types: 'all'
-  tag-name: ${{ needs.release.outputs.tag-name }}
-  version: ${{ needs.release.outputs.version }}
+jobs:
+  release:
+    uses: bauer-group/automation-templates/.github/workflows/modules-semantic-release.yml@main
+    # modules-semantic-release.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+
+  artifacts:
+    needs: release
+    if: needs.release.outputs.release-created == 'true'
+    uses: bauer-group/automation-templates/.github/workflows/modules-artifact-generation.yml@main
+    # modules-artifact-generation.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: write
+      packages: write
+      actions: read
+    with:
+      artifact-types: 'all'
+      tag-name: ${{ needs.release.outputs.tag-name }}
+      version: ${{ needs.release.outputs.version }}
 ```
 
 **Ausgaben:**
