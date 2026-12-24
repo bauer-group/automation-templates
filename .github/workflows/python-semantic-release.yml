@@ -33,7 +33,7 @@ on:
         
       # Build Configuration
       build-local-wheel:
-        description: 'Build and test local wheel package'
+        description: 'Deprecated: has no effect; will be removed in the next major version.'
         type: boolean
         default: true
         
