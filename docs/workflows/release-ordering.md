@@ -9,7 +9,7 @@ The intuitive chain runs the release first and gates the build on its result:
 
 ```yaml
 release:
-  uses: .../modules-semantic-release.yml@main       # tag + Release + CHANGELOG
+  uses: bauer-group/automation-templates/.github/workflows/modules-semantic-release.yml@main  # tag + Release + CHANGELOG
   # modules-semantic-release.yml requests these; a called workflow can never hold more than its caller grants
   permissions:
     contents: write
@@ -19,7 +19,7 @@ release:
 build:
   needs: release
   if: needs.release.outputs.release-created == 'true'
-  uses: .../docker-build.yml@main                   # may fail
+  uses: bauer-group/automation-templates/.github/workflows/docker-build.yml@main  # may fail
   # docker-build.yml requests these; a called workflow can never hold more than its caller grants
   permissions:
     contents: write
@@ -66,7 +66,7 @@ Three jobs: determine → build → publish.
 
 ```yaml
 determine:                                    # dry-run: writes nothing
-  uses: .../modules-semantic-release.yml@main
+  uses: bauer-group/automation-templates/.github/workflows/modules-semantic-release.yml@main
   # modules-semantic-release.yml requests these; a called workflow can never hold more than its caller grants
   permissions:
     contents: write
@@ -79,7 +79,7 @@ determine:                                    # dry-run: writes nothing
 build:
   needs: determine
   if: needs.determine.outputs.will-release == 'true'
-  uses: .../docker-build.yml@main
+  uses: bauer-group/automation-templates/.github/workflows/docker-build.yml@main
   # docker-build.yml requests these; a called workflow can never hold more than its caller grants
   permissions:
     contents: write
@@ -93,7 +93,7 @@ build:
 
 publish:                                      # only now: tag, Release, CHANGELOG
   needs: [determine, build]
-  uses: .../modules-semantic-release.yml@main
+  uses: bauer-group/automation-templates/.github/workflows/modules-semantic-release.yml@main
   # modules-semantic-release.yml requests these; a called workflow can never hold more than its caller grants
   permissions:
     contents: write
