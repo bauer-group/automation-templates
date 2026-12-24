@@ -83,7 +83,7 @@ your-python-project/
 | `security-engine` | Secret scan engine: `none` (Gitleaks off, Trivy still scans the dependencies) or `gitleaks` (opt-in, for repositories without GitHub secret scanning and push protection); `both` still works and runs gitleaks | `'none'` |
 | `run-tests` | Run the tests before a release | `true` |
 | `run-security-scan` | Run the security scans | `true` |
-| `build-local-wheel` | Accepted, but currently without effect: the wheel is built by the `build_command` of `[tool.semantic_release]` | `true` |
+| `build-local-wheel` | Deprecated, without effect - do not pass it; removed in the next major version. The wheel is built by the `build_command` of `[tool.semantic_release]` and install-tested in the release step either way | `true` |
 | `skip-pypi` | Skip PyPI publishing (GitHub release only) | `false` |
 | `update-documentation` | Update the README after a release | `true` |
 | `update-security-policy` | Update the security policy after a release | `true` |

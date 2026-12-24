@@ -56,9 +56,6 @@ jobs:
       # GITLEAKS_LICENSE, for Dependabot runs as a Dependabot secret).
       security-engine: 'none'
       
-      # Build Configuration
-      build-local-wheel: true
-      
       # Release Configuration
       skip-pypi: ${{ inputs.skip-pypi || false }}
       

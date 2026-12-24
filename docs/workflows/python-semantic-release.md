@@ -72,7 +72,6 @@ jobs:
     with:
       python-version: '3.12'
       run-tests: true
-      build-local-wheel: true
       skip-pypi: false
       update-documentation: true
       update-security-policy: true
