@@ -1,5 +1,5 @@
 <!-- AUTO-GENERATED FILE. DO NOT EDIT. Edit docs/README.template.MD instead. -->
-<!-- Generated on 2026-12-23 21:05:03 UTC -->
+<!-- Generated on 2026-12-24 15:05:46 UTC -->
 
 # BAUER GROUP - Automation Templates
 
@@ -9,7 +9,7 @@ Enterprise-grade GitHub Actions automation repository providing comprehensive CI
 
 **Repository Information:**
 
-- **Version:** 11.13.8 (2026-12-23)
+- **Version:** 11.13.8 (2026-12-24)
 - **Repository:** [bauer-group/automation-templates](https://github.com/bauer-group/automation-templates)
 - **Branch:** main
 - **Architecture:** Modular, Reusable, Enterprise-Ready
@@ -269,7 +269,6 @@ Complete Docker automation with multi-platform builds, security scanning, and en
 |-----------|---------|-------|
 | **🔧 docker-build action** | Multi-platform Docker builds | Composite action with security scanning |
 | **🚀 docker-build workflow** | Complete Docker CI/CD | `uses: bauer-group/automation-templates/.github/workflows/docker-build.yml@main` |
-| **📋 Configuration Templates** | Pre-configured setups | `default`, `web-application`, `microservice`, `enterprise` |
 | **🐳 Docker maintenance (Dependabot)** | Merge Dependabot PRs of any ecosystem (base images, npm, pip, Composer, Cargo, NuGet, ...) only after the named PR CI passed on the current base; opt-in (`release-workflow`): dispatch the release after the merge and wait for it | `uses: bauer-group/automation-templates/.github/workflows/docker-maintenance-dependabot.yml@main` |
 | **🔍 Base image monitor** | Release a rebuild when a floating tag (`stable`, `latest`) moves; stored once the release succeeded | `uses: bauer-group/automation-templates/.github/workflows/modules-docker-base-image-monitor.yml@main` |
 
@@ -770,9 +769,6 @@ export default {
 4. **Customize configuration:**
 
    ```bash
-   # Edit Docker configuration
-   vim .github/config/docker-build/web-application.yml
-   
    # Edit Python configuration  
    vim pyproject.toml  # Configure semantic release
    
@@ -1196,7 +1192,6 @@ gh auth status --show-token
 
 ### 📋 Configuration References
 
-- [🐳 **Docker Configurations**](.github/config/docker-build/) - Docker build configuration templates
 - [🔍 **Docker Base Image Monitor Configuration**](.github/config/docker-base-image-monitor/README.md) - Config schema, example and setup guide
 - [🐳 **Dependabot Configuration**](.github/config/docker-maintenance-dependabot/dependabot.yml) - `dependabot.yml` template for base image updates
 - [⚡ **Zephyr Configurations**](.github/config/zephyr-build/) - Zephyr RTOS build configuration templates
@@ -1284,5 +1279,5 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ---
 
-*Generated on 2026-12-23 21:05:03 UTC from [docs/README.template.MD](docs/README.template.MD)*
+*Generated on 2026-12-24 15:05:46 UTC from [docs/README.template.MD](docs/README.template.MD)*
 
