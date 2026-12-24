@@ -10,6 +10,11 @@ Simple workflow for publishing a single .NET library.
 
 ```yaml
 uses: bauer-group/automation-templates/.github/workflows/dotnet-publish-library.yml@main
+# dotnet-publish-library.yml requests these; a called workflow can never hold more than its caller grants
+permissions:
+  contents: write
+  packages: write
+  security-events: write
 with:
   project-path: 'src/MyLibrary.csproj'
   push-to-github: true

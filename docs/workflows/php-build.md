@@ -521,6 +521,10 @@ Before:
 After:
 ```yaml
 uses: bauer-group/automation-templates/.github/workflows/php-build.yml@main
+# php-build.yml requests these; a called workflow can never hold more than its caller grants
+permissions:
+  contents: read
+  pull-requests: write
 with:
   php-version: '8.2'
   run-tests: true
@@ -542,6 +546,10 @@ script:
 With workflow:
 ```yaml
 uses: bauer-group/automation-templates/.github/workflows/php-build.yml@main
+# php-build.yml requests these; a called workflow can never hold more than its caller grants
+permissions:
+  contents: read
+  pull-requests: write
 with:
   enable-matrix: true
   php-version: '8.1,8.2'

@@ -15,6 +15,11 @@ Dokumentation (Inputs, Secrets, Outputs, Troubleshooting): [docs/workflows/modul
 
 ```yaml
 uses: bauer-group/automation-templates/.github/workflows/modules-security-scan.yml@main
+# modules-security-scan.yml requests these; a called workflow can never hold more than its caller grants
+permissions:
+  contents: read
+  security-events: write
+  actions: read
 with:
   scan-engine: 'none'       # Default: Gitleaks aus; 'gitleaks' schaltet es ein (siehe unten)
   scan-type: 'all'
@@ -67,6 +72,12 @@ Kombiniert drei offizielle GitHub Actions für maximale Abdeckung:
 
 ```yaml
 uses: bauer-group/automation-templates/.github/workflows/modules-vulnerability-scan.yml@main
+# modules-vulnerability-scan.yml requests these; a called workflow can never hold more than its caller grants
+permissions:
+  contents: read
+  security-events: write
+  actions: read
+  packages: read
 with:
   scan-engine: 'both'           # osv-scanner, trivy, both
   trivy-severity: 'CRITICAL,HIGH'
@@ -91,6 +102,11 @@ Ergänzt Gitleaks um **Verifizierung**: TruffleHog prüft per Provider-API, ob e
 
 ```yaml
 uses: bauer-group/automation-templates/.github/workflows/modules-trufflehog-scan.yml@main
+# modules-trufflehog-scan.yml requests these; a called workflow can never hold more than its caller grants
+permissions:
+  contents: read
+  security-events: write
+  actions: read
 with:
   scan-mode: 'filesystem'        # oder 'git-history'
   only-verified: true
@@ -109,6 +125,12 @@ with:
 
 ```yaml
 uses: bauer-group/automation-templates/.github/workflows/modules-codeql.yml@main
+# modules-codeql.yml requests these; a called workflow can never hold more than its caller grants
+permissions:
+  contents: read
+  security-events: write
+  actions: read
+  packages: read
 with:
   languages: 'javascript-typescript,python'
   queries: 'security-extended'
@@ -147,6 +169,10 @@ jobs:
 
 ```yaml
 uses: bauer-group/automation-templates/.github/workflows/modules-license-compliance.yml@main
+# modules-license-compliance.yml requests these; a called workflow can never hold more than its caller grants
+permissions:
+  contents: read
+  actions: read
 with:
   fail-on-forbidden: true
   scan-dependencies: true
@@ -166,6 +192,10 @@ secrets:
 
 ```yaml
 uses: bauer-group/automation-templates/.github/workflows/modules-code-quality.yml@main
+# modules-code-quality.yml requests these; a called workflow can never hold more than its caller grants
+permissions:
+  contents: read
+  pull-requests: write
 with:
   enable-sonar: true
   # fail-on-quality-gate: true   # optional: Quality Gate erzwingen
@@ -300,6 +330,11 @@ maintenance:
 
 ```yaml
 uses: bauer-group/automation-templates/.github/workflows/modules-semantic-release.yml@main
+# modules-semantic-release.yml requests these; a called workflow can never hold more than its caller grants
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
 with:
   target-branch: 'main'
   dry-run: false
@@ -315,6 +350,11 @@ with:
 
 ```yaml
 uses: bauer-group/automation-templates/.github/workflows/modules-artifact-generation.yml@main
+# modules-artifact-generation.yml requests these; a called workflow can never hold more than its caller grants
+permissions:
+  contents: write
+  packages: write
+  actions: read
 with:
   artifact-types: 'all'
   tag-name: ${{ needs.release.outputs.tag-name }}
@@ -332,6 +372,12 @@ with:
 
 ```yaml
 uses: bauer-group/automation-templates/.github/workflows/modules-pr-validation.yml@main
+# modules-pr-validation.yml requests these; a called workflow can never hold more than its caller grants
+permissions:
+  contents: read
+  pull-requests: write
+  security-events: write
+  checks: write
 with:
   enable-security-scan: true
   security-scan-engine: 'none'   # Default; 'gitleaks' für Repos ohne GitHub Secret Scanning
@@ -350,6 +396,10 @@ secrets: inherit
 
 ```yaml
 uses: bauer-group/automation-templates/.github/workflows/modules-pr-labeler.yml@main
+# modules-pr-labeler.yml requests these; a called workflow can never hold more than its caller grants
+permissions:
+  contents: read
+  pull-requests: write
 with:
   config-path: '.github/config/pr-labeler/path-labels.yml'
   size-labels: true

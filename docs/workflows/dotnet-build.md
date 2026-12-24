@@ -671,6 +671,10 @@ test-args: '--parallel --max-parallel-threads 4'
 
      ```yaml
      uses: bauer-group/automation-templates/.github/workflows/dotnet-build.yml@main
+     # dotnet-build.yml requests these; a called workflow can never hold more than its caller grants
+     permissions:
+       contents: read
+       pull-requests: write
      with:
        run-tests: false
      ```

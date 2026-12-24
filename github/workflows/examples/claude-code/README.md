@@ -72,6 +72,12 @@ The workflow supports configuration files in `.github/config/claude-code/`:
 
 ```yaml
 uses: bauer-group/automation-templates/.github/workflows/claude-code.yml@main
+# claude-code.yml requests these; a called workflow can never hold more than its caller grants
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+  id-token: write
 with:
   config-file: 'code-review'    # Uses .github/config/claude-code/code-review.yml
 ```
@@ -89,6 +95,12 @@ Override settings directly in the workflow:
 
 ```yaml
 uses: bauer-group/automation-templates/.github/workflows/claude-code.yml@main
+# claude-code.yml requests these; a called workflow can never hold more than its caller grants
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+  id-token: write
 with:
   model: 'opus'
   trigger-phrase: '@claude'

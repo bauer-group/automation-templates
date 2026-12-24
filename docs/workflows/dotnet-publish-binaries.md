@@ -606,6 +606,9 @@ When consuming this workflow from a release pipeline, pin to a semver tag rather
 
 ```yaml
 uses: bauer-group/automation-templates/.github/workflows/dotnet-publish-binaries.yml@v11.13.4
+# dotnet-publish-binaries.yml requests these; a called workflow can never hold more than its caller grants
+permissions:
+  contents: write
 ```
 
 The tag must contain the workflow: `dotnet-publish-binaries.yml` exists from v6.3.0 on.

@@ -10,6 +10,9 @@ Minimal workflow. Builds 3 binaries (default RIDs: `linux-x64`, `linux-arm64`, `
 
 ```yaml
 uses: bauer-group/automation-templates/.github/workflows/dotnet-publish-binaries.yml@main
+# dotnet-publish-binaries.yml requests these; a called workflow can never hold more than its caller grants
+permissions:
+  contents: write
 with:
   project-path: 'src/MyApp.CLI/MyApp.CLI.csproj'
   assembly-name: 'myapp'

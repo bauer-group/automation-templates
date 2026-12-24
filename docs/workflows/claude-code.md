@@ -148,6 +148,12 @@ Pre-configured profiles in `.github/config/claude-code/`:
 
 ```yaml
 uses: bauer-group/automation-templates/.github/workflows/claude-code.yml@main
+# claude-code.yml requests these; a called workflow can never hold more than its caller grants
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+  id-token: write
 with:
   config-file: 'code-review'
 secrets:
