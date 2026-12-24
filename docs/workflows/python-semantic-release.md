@@ -196,18 +196,41 @@ Siehe [examples/pyproject.toml](../../examples/pyproject.toml)
 
 ### Von python-automatic-release.yml:
 ```diff
-- uses: bauer-group/automation-templates/.github/workflows/python-automatic-release.yml@main
-+ uses: bauer-group/automation-templates/.github/workflows/python-semantic-release.yml@main
+ jobs:
+   release:
+-    uses: bauer-group/automation-templates/.github/workflows/python-automatic-release.yml@main
++    uses: bauer-group/automation-templates/.github/workflows/python-semantic-release.yml@main
++    # python-semantic-release.yml requests these; a called workflow can never hold more than its caller grants
++    permissions:
++      contents: write
++      issues: write
++      pull-requests: write
++      id-token: write
++      checks: write
++      security-events: write
++      actions: read
+     secrets: inherit
 ```
 
 ### Von python-publish.yml:
 ```diff
-- uses: bauer-group/automation-templates/.github/workflows/python-publish.yml@main
-+ uses: bauer-group/automation-templates/.github/workflows/python-semantic-release.yml@main
-  with:
--   registry: 'pypi'
-+   skip-pypi: false
-    secrets: inherit
+ jobs:
+   release:
+-    uses: bauer-group/automation-templates/.github/workflows/python-publish.yml@main
++    uses: bauer-group/automation-templates/.github/workflows/python-semantic-release.yml@main
++    # python-semantic-release.yml requests these; a called workflow can never hold more than its caller grants
++    permissions:
++      contents: write
++      issues: write
++      pull-requests: write
++      id-token: write
++      checks: write
++      security-events: write
++      actions: read
+     with:
+-      publish-to: 'pypi'
++      skip-pypi: false
+     secrets: inherit
 ```
 
 ## Vorteile des neuen Systems
