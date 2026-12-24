@@ -53,11 +53,13 @@ Zentrale Konfigurationsdatei für Deployment-Profile und Einstellungen.
 ### Spezifische Workflows
 ```bash
 # Auswahl bestimmter Workflows
-./deploy-automations.sh --workflows "documentation,teams-notifications" owner/my-repo
+./deploy-automations.sh --workflows "documentation,security-management" owner/my-repo
 
 # Mit Projekt-Typ für spezifische Konfigurationen
 ./deploy-automations.sh --profile basic --project-type nodejs owner/my-repo
 ```
+
+Teams-Benachrichtigungen wurden am 2026-07-21 org-weit entfernt. Das Tool rollt sie nicht mehr aus und bricht mit einem Fehler ab, wenn `teams-notification` oder `teams-notifications` ausgewählt wird.
 
 ### Dry Run (Vorschau)
 ```bash
@@ -72,10 +74,8 @@ Zentrale Konfigurationsdatei für Deployment-Profile und Einstellungen.
 - CI/CD Pipeline
 - Security Management
 - Documentation
-- Teams Notifications
 
-**Benötigte Secrets:**
-- `TEAMS_WEBHOOK_URL`
+**Benötigte Secrets:** Keine
 
 ### `complete` - Alle Automationen
 **Enthält:**
@@ -84,16 +84,13 @@ Zentrale Konfigurationsdatei für Deployment-Profile und Einstellungen.
 - Release Management
 
 **Benötigte Secrets:**
-- `TEAMS_WEBHOOK_URL`
 - `DOCKER_PASSWORD`
 
 ### `security-focused` - Nur Sicherheit
 **Enthält:**
 - Security Management
-- Teams Notifications
 
-**Benötigte Secrets:**
-- `TEAMS_WEBHOOK_URL`
+**Benötigte Secrets:** Keine
 
 ### `docs-only` - Nur Dokumentation
 **Enthält:**
@@ -107,11 +104,6 @@ Zentrale Konfigurationsdatei für Deployment-Profile und Einstellungen.
 ```
 .github/config/
 ├── security-policy/config.yml          # Security Management
-├── teams-notification/                 # Teams Notifications
-│   ├── default.yml
-│   ├── success.yml
-│   ├── failure.yml
-│   └── ...
 ├── docker-build/                      # Docker Workflows (Referenzwerte, docker-build.yml liest sie nicht)
 ├── nodejs-build/default.yml           # Node.js Projekte
 ├── dotnet-build/default.yml           # .NET Projekte
@@ -151,9 +143,9 @@ Das Tool liest dafür das aufgerufene Template selbst:
 Für Actions erzeugt das Tool keine Dateien. `AUTOMATION-SETUP.md` listet für jede Action den Step, der sie direkt aufruft, mit ihren Pflicht-Inputs als Platzhalter:
 
 ```yaml
-- uses: bauer-group/automation-templates/.github/actions/teams-notification@main
+- uses: bauer-group/automation-templates/.github/actions/semantic-release@main
   with:
-    event-type: ''  # TODO: required - Type of event (workflow_failure, ...)
+    token: ''  # TODO: required - GitHub token for authentication
 ```
 
 Ein Wrapper müsste jeden Input durchreichen und schickt damit immer einen Wert mit, seine eingefrorene Kopie des Defaults. Ändert die zentrale Action später ihren Default, käme das nie an.
@@ -164,9 +156,6 @@ Ein Wrapper müsste jeden Input durchreichen und schickt damit immer einen Wert 
 repository:
   name: ${{ github.repository }}
   description: "Your repository description"
-  
-teams:
-  notification_level: "errors-only"
   
 security:
   policy_version: "1.0.0"
@@ -183,17 +172,7 @@ Die folgenden Secrets müssen im Ziel-Repository konfiguriert werden:
 
 | Secret | Beschreibung | Benötigt für |
 |--------|-------------|--------------|
-| `TEAMS_WEBHOOK_URL` | Microsoft Teams Webhook URL | Teams-Benachrichtigungen |
 | `DOCKER_PASSWORD` | Docker Hub Passwort/Token | Docker-Workflows |
-
-### Repository Variables
-Optionale Konfiguration über Repository-Variablen:
-
-| Variable | Beschreibung | Standard |
-|----------|-------------|----------|
-| `TEAMS_NOTIFICATION_LEVEL` | Benachrichtigungslevel (all/errors-only) | errors-only |
-| `TEAMS_MENTION_ON_FAILURE` | Benutzer bei Fehlern erwähnen | |
-| `TEAMS_MENTION_ON_PR_REVIEW` | Benutzer bei PR-Reviews erwähnen | |
 
 ## 🎯 Automatische Konfiguration
 
@@ -216,7 +195,6 @@ Docker-Konfigurationen kommen über den Workflow `docker-build`, nicht über ein
 | Workflow / Projekt-Typ | Benötigte Configs | Automatisch kopiert |
 |----------|------------------|-------------------|
 | `security-management` | `security-policy/config.yml` | ✅ Ja |
-| `teams-notifications` | `teams-notification/*.yml` | ✅ Ja |
 | `docker-build` | keine - `docker-build/*.yml` sind Referenzwerte, der Workflow wird über seine Inputs konfiguriert | ✅ Ja |
 | `--project-type nodejs` | `nodejs-build/default.yml` | ✅ Ja |
 | `--project-type dotnet` | `dotnet-build/default.yml` | ✅ Ja |
@@ -269,9 +247,9 @@ profiles:
     description: "Mein angepasstes Profil"
     workflows:
       - "documentation"
-      - "teams-notifications"
+      - "security-management"
     actions:
-      - "teams-notification"
+      - "security-generate"
 ```
 
 ### Repository-spezifische Anpassungen
@@ -279,9 +257,6 @@ Nach dem Deployment kann die Konfiguration angepasst werden:
 
 ```yaml
 # .github/config/automation-templates/config.yml
-teams:
-  notification_level: "all"  # Alle Benachrichtigungen
-  
 security:
   policy_version: "2.0.0"    # Eigene Policy-Version
   review_cycle: 6            # Review alle 6 Monate

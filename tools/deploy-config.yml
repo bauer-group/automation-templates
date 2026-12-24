@@ -15,14 +15,11 @@ profiles:
       - "security-management"
       - "documentation"
     actions:
-      - "teams-notification"
       - "security-generate"
       - "readme-generate"
       - "semantic-release"
-    secrets_required:
-      - "TEAMS_WEBHOOK_URL"
-    variables_recommended:
-      - "TEAMS_NOTIFICATION_LEVEL"
+    secrets_required: []
+    variables_recommended: []
 
   # Complete profile - All available automations
   complete:
@@ -37,32 +34,24 @@ profiles:
       - "nodejs-build"
       - "makefile-build"
     actions:
-      - "teams-notification"
       - "security-generate"
       - "readme-generate"
       - "semantic-release"
       - "docker-build"
     secrets_required:
-      - "TEAMS_WEBHOOK_URL"
       - "DOCKER_PASSWORD"
       - "PYPI_API_TOKEN"
-    variables_recommended:
-      - "TEAMS_NOTIFICATION_LEVEL"
-      - "TEAMS_MENTION_ON_FAILURE"
-      - "TEAMS_MENTION_ON_PR_REVIEW"
+    variables_recommended: []
 
   # Security-focused profile - Security and compliance only
   security-focused:
-    description: "Security management and notification workflows"
+    description: "Security policy management workflows"
     workflows:
       - "security-management"
     actions:
       - "security-generate"
-      - "teams-notification"
-    secrets_required:
-      - "TEAMS_WEBHOOK_URL"
-    variables_recommended:
-      - "TEAMS_NOTIFICATION_LEVEL"
+    secrets_required: []
+    variables_recommended: []
 
   # Python profile - Python-specific workflows
   python:
@@ -93,7 +82,6 @@ profiles:
       - "pr-labeler"
       - "issue-automation"
     actions:
-      - "teams-notification"
       - "security-generate"
       - "readme-generate"
       - "semantic-release"
@@ -101,13 +89,9 @@ profiles:
       - "labeler-triage"
       - "repository-cleanup"
     secrets_required:
-      - "TEAMS_WEBHOOK_URL"
       - "DOCKER_PASSWORD"
       - "PYPI_API_TOKEN"
-    variables_recommended:
-      - "TEAMS_NOTIFICATION_LEVEL"
-      - "TEAMS_MENTION_ON_FAILURE"
-      - "TEAMS_MENTION_ON_PR_REVIEW"
+    variables_recommended: []
 
   # Documentation only profile
   docs-only:
@@ -254,16 +238,6 @@ workflows:
 
 # Available Actions
 actions:
-  teams-notification:
-    name: "Teams Notification"
-    description: "Send formatted notifications to Microsoft Teams"
-    path: ".github/actions/teams-notification"
-    inputs:
-      - "webhook-url"
-      - "event-type"
-      - "title"
-      - "summary"
-
   security-generate:
     name: "Security Policy Generator"
     description: "Generate SECURITY.MD from template with version information"
@@ -405,12 +379,6 @@ deployment:
 
 # Required Secrets Documentation
 secrets:
-  TEAMS_WEBHOOK_URL:
-    description: "Microsoft Teams webhook URL for notifications"
-    required_for:
-      - "teams-notification"
-    setup_url: "https://docs.microsoft.com/en-us/microsoftteams/platform/webhooks-and-connectors/how-to/add-incoming-webhook"
-
   DOCKER_PASSWORD:
     description: "Docker Hub password or access token"
     required_for:
@@ -431,21 +399,6 @@ secrets:
 
 # Repository Variables Documentation
 variables:
-  TEAMS_NOTIFICATION_LEVEL:
-    description: "Notification level for Teams (all/errors-only)"
-    default: "errors-only"
-    values: ["all", "errors-only"]
-
-  TEAMS_MENTION_ON_FAILURE:
-    description: "Users to mention on workflow failures (comma-separated)"
-    default: ""
-    example: "@user1,@user2"
-
-  TEAMS_MENTION_ON_PR_REVIEW:
-    description: "Users to mention when PR is ready for review"
-    default: ""
-    example: "@reviewer1,@reviewer2"
-
   PYTHON_VERSION:
     description: "Python version to use for Python workflows"
     default: "3.12"

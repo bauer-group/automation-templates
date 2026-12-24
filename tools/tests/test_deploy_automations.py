@@ -328,6 +328,42 @@ runs:
         shutil.rmtree(root)
 
 
+def case_teams_is_not_rolled_out():
+    # Teams notifications were removed org-wide on 2026-07-21. The tool used
+    # to list the action, its webhook secret and variables in four profiles,
+    # copy its configs and write a teams: block into every generated config.
+    dep = real_deployer()
+    cfg = dep.config.config
+    named = set()
+    for profile in dep.config.list_profiles():
+        p = dep.config.get_profile(profile)
+        for key in ("workflows", "actions", "secrets_required", "variables_recommended"):
+            named |= {f"profile {profile} {key}: {v}" for v in p.get(key) or []}
+    for key in ("workflows", "actions", "secrets", "variables"):
+        named |= {f"{key}: {v}" for v in cfg.get(key) or {}}
+    teams = sorted(n for n in named if "teams" in n.lower())
+    assert not teams, f"deploy-config.yml still rolls out Teams: {teams}"
+
+    for selection in ({"workflows": "documentation,teams-notifications"},
+                      {"actions": "teams-notification"}):
+        _raises(lambda: dep.get_deployment_items(**selection), "removed org-wide")
+
+    root = repo_with({".github/config/teams-notification/default.yml": "x: 1\n"})
+    try:
+        out = Path(tempfile.mkdtemp(prefix="deploy-out-"))
+        try:
+            d = deployer(root)
+            d.copy_workflow_configs(out, ["teams-notifications"])
+            assert not (out / ".github/config/teams-notification").exists()
+            generated = (Path(d.create_config_template(out)).read_text(encoding="utf-8")
+                         + Path(d.create_setup_docs(out, ["documentation"], [])).read_text(encoding="utf-8"))
+            assert "teams" not in generated.lower(), generated
+        finally:
+            shutil.rmtree(out)
+    finally:
+        shutil.rmtree(root)
+
+
 CASES = [
     ("every registry workflow resolves to a reusable template and gets a caller",
      case_every_registry_workflow_generates_a_caller),
@@ -352,6 +388,8 @@ CASES = [
      case_read_all_and_write_all_are_rejected),
     ("actions are referenced directly, with only required inputs",
      case_actions_are_referenced_directly),
+    ("Teams is neither listed, copied, configured nor accepted",
+     case_teams_is_not_rolled_out),
 ]
 
 

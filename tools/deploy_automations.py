@@ -35,6 +35,12 @@ DEPRECATION_NOTICE = (
     "dispatch only."
 )
 
+# Teams notifications were removed org-wide on 2026-07-21. The template's own
+# Teams sources stay, but this tool must not roll them out to other repositories.
+RETIRED = re.compile(r"teams-notification", re.I)
+RETIRED_MESSAGE = ("Teams notifications were removed org-wide on 2026-07-21; "
+                   "the deploy tool no longer rolls them out")
+
 # GitHub token scope levels, ordered by what they grant.
 PERMISSION_LEVEL = {"none": 0, "read": 1, "write": 2}
 # A job's `uses:` that calls another workflow of this repository.
@@ -165,7 +171,11 @@ class AutomationDeployer:
         
         if not workflow_list and not action_list:
             raise ValueError("Either provide a profile or specify workflows/actions")
-        
+
+        retired = [name for name in workflow_list + action_list if RETIRED.search(name)]
+        if retired:
+            raise ValueError(f"{', '.join(retired)}: {RETIRED_MESSAGE}")
+
         return workflow_list, action_list
     
     def _workflow_doc(self, file: str):
@@ -341,10 +351,6 @@ jobs:
         if any("security" in w for w in workflows):
             self._copy_directory_configs(config_base, "security-policy")
         
-        # Teams notification configs
-        if any("teams" in w for w in workflows):
-            self._copy_directory_configs(config_base, "teams-notification")
-        
         # Docker configs
         if any("docker" in w for w in workflows):
             self._copy_directory_configs(config_base, "docker-build")
@@ -421,11 +427,6 @@ repository:
   name: ${{{{ github.repository }}}}
   description: "Your repository description"
   
-# Teams Notifications
-teams:
-  notification_level: "errors-only"  # or "all"
-  webhook_url_secret: "TEAMS_WEBHOOK_URL"
-  
 # Security Policy
 security:
   policy_version: "1.0.0"
@@ -489,17 +490,7 @@ Add these secrets to your repository:
 
 | Secret | Description | Required For |
 |--------|-------------|--------------|
-| `TEAMS_WEBHOOK_URL` | Microsoft Teams webhook URL | Teams notifications |
 | `DOCKER_PASSWORD` | Docker Hub password/token | Docker workflows |
-
-### Repository Variables
-Configure these repository variables:
-
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `TEAMS_NOTIFICATION_LEVEL` | Notification level (all/errors-only) | errors-only |
-| `TEAMS_MENTION_ON_FAILURE` | Users to mention on failures | |
-| `TEAMS_MENTION_ON_PR_REVIEW` | Users to mention for PR reviews | |
 
 ### Configuration File
 Customize the automation behavior by editing:
