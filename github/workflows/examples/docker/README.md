@@ -118,15 +118,6 @@ and disabling the scanner does not help, because the expensive step is the local
 build that runs either way. See `large-image-build.yml` for the two settings that
 fix it.
 
-## Configuration Files
-
-Each example uses one of the predefined configuration files:
-
-- `default.yml` - Basic configuration for standard applications
-- `web-application.yml` - Optimized for web applications
-- `microservice.yml` - Microservice-specific configuration
-- `enterprise.yml` - Maximum security and compliance
-
 ## Getting Started
 
 1. **Choose the appropriate example** based on your use case
@@ -202,5 +193,4 @@ For questions or issues with these examples:
 
 1. Check the main workflow file: `.github/workflows/docker-build.yml`
 2. Review the action documentation: `.github/actions/docker-build/action.yml`
-3. Examine the configuration files in `.github/config/docker-build/`
-4. Create an issue in the automation-templates repository
+3. Create an issue in the automation-templates repository

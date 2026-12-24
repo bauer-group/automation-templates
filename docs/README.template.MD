@@ -266,7 +266,6 @@ Complete Docker automation with multi-platform builds, security scanning, and en
 |-----------|---------|-------|
 | **🔧 docker-build action** | Multi-platform Docker builds | Composite action with security scanning |
 | **🚀 docker-build workflow** | Complete Docker CI/CD | `uses: {{REPO_FULL_NAME}}/.github/workflows/docker-build.yml@main` |
-| **📋 Configuration Templates** | Pre-configured setups | `default`, `web-application`, `microservice`, `enterprise` |
 | **🐳 Docker maintenance (Dependabot)** | Merge Dependabot PRs of any ecosystem (base images, npm, pip, Composer, Cargo, NuGet, ...) only after the named PR CI passed on the current base; opt-in (`release-workflow`): dispatch the release after the merge and wait for it | `uses: {{REPO_FULL_NAME}}/.github/workflows/docker-maintenance-dependabot.yml@main` |
 | **🔍 Base image monitor** | Release a rebuild when a floating tag (`stable`, `latest`) moves; stored once the release succeeded | `uses: {{REPO_FULL_NAME}}/.github/workflows/modules-docker-base-image-monitor.yml@main` |
 
@@ -767,9 +766,6 @@ export default {
 4. **Customize configuration:**
 
    ```bash
-   # Edit Docker configuration
-   vim .github/config/docker-build/web-application.yml
-   
    # Edit Python configuration  
    vim pyproject.toml  # Configure semantic release
    
@@ -1193,7 +1189,6 @@ gh auth status --show-token
 
 ### 📋 Configuration References
 
-- [🐳 **Docker Configurations**](.github/config/docker-build/) - Docker build configuration templates
 - [🔍 **Docker Base Image Monitor Configuration**](.github/config/docker-base-image-monitor/README.md) - Config schema, example and setup guide
 - [🐳 **Dependabot Configuration**](.github/config/docker-maintenance-dependabot/dependabot.yml) - `dependabot.yml` template for base image updates
 - [⚡ **Zephyr Configurations**](.github/config/zephyr-build/) - Zephyr RTOS build configuration templates

@@ -112,7 +112,7 @@ Zentrale Konfigurationsdatei für Deployment-Profile und Einstellungen.
 │   ├── success.yml
 │   ├── failure.yml
 │   └── ...
-├── docker-build/default.yml           # Docker Workflows
+├── docker-build/                      # Docker Workflows (Referenzwerte, docker-build.yml liest sie nicht)
 ├── nodejs-build/default.yml           # Node.js Projekte
 ├── dotnet-build/default.yml           # .NET Projekte
 └── python-build/default.yml           # Python Projekte
@@ -217,7 +217,7 @@ Docker-Konfigurationen kommen über den Workflow `docker-build`, nicht über ein
 |----------|------------------|-------------------|
 | `security-management` | `security-policy/config.yml` | ✅ Ja |
 | `teams-notifications` | `teams-notification/*.yml` | ✅ Ja |
-| `docker-build` | `docker-build/default.yml` | ✅ Ja |
+| `docker-build` | keine - `docker-build/*.yml` sind Referenzwerte, der Workflow wird über seine Inputs konfiguriert | ✅ Ja |
 | `--project-type nodejs` | `nodejs-build/default.yml` | ✅ Ja |
 | `--project-type dotnet` | `dotnet-build/default.yml` | ✅ Ja |
 | `--project-type python` | `python-build/default.yml` | ✅ Ja |
