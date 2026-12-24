@@ -4,6 +4,13 @@ All notable changes to this project are documented here. This file is maintained
 automatically by [semantic-release](https://github.com/semantic-release/semantic-release)
 on every release to `main`.
 
+## [11.13.9](https://github.com/bauer-group/automation-templates/compare/v11.13.8...v11.13.9) (2026-12-24)
+
+### 🐛 Bug Fixes
+
+* **python-semantic-release:** marked build-local-wheel as deprecated ([248a36e](https://github.com/bauer-group/automation-templates/commit/248a36eabcc8cf85f73bfd9e92feff18ed79516f))
+* **zephyr-build:** removed the Teams notification step ([40a356c](https://github.com/bauer-group/automation-templates/commit/40a356c7a7cc9816486105324187e17f21e3aef8))
+
 ## [11.13.8](https://github.com/bauer-group/automation-templates/compare/v11.13.7...v11.13.8) (2026-12-23)
 
 ### 🐛 Bug Fixes
