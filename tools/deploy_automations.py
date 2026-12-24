@@ -351,10 +351,6 @@ jobs:
         if any("security" in w for w in workflows):
             self._copy_directory_configs(config_base, "security-policy")
         
-        # Docker configs
-        if any("docker" in w for w in workflows):
-            self._copy_directory_configs(config_base, "docker-build")
-        
         # Language-specific configs
         if project_type:
             self._copy_project_type_configs(config_base, project_type)

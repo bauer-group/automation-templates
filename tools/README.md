@@ -104,7 +104,6 @@ Teams-Benachrichtigungen wurden am 2026-07-21 org-weit entfernt. Das Tool rollt 
 ```
 .github/config/
 ├── security-policy/config.yml          # Security Management
-├── docker-build/                      # Docker Workflows (Referenzwerte, docker-build.yml liest sie nicht)
 ├── nodejs-build/default.yml           # Node.js Projekte
 ├── dotnet-build/default.yml           # .NET Projekte
 └── python-build/default.yml           # Python Projekte
@@ -188,14 +187,13 @@ Die folgenden Secrets müssen im Ziel-Repository konfiguriert werden:
 - `python` - Python/Django/Flask Projekte
 - `php` - PHP-Projekte
 
-Docker-Konfigurationen kommen über den Workflow `docker-build`, nicht über einen Projekt-Typ.
+Der Workflow `docker-build` braucht keine kopierten Konfigurationen, er wird über seine Inputs konfiguriert.
 
 ### Was wird automatisch konfiguriert
 
 | Workflow / Projekt-Typ | Benötigte Configs | Automatisch kopiert |
 |----------|------------------|-------------------|
 | `security-management` | `security-policy/config.yml` | ✅ Ja |
-| `docker-build` | keine - `docker-build/*.yml` sind Referenzwerte, der Workflow wird über seine Inputs konfiguriert | ✅ Ja |
 | `--project-type nodejs` | `nodejs-build/default.yml` | ✅ Ja |
 | `--project-type dotnet` | `dotnet-build/default.yml` | ✅ Ja |
 | `--project-type python` | `python-build/default.yml` | ✅ Ja |

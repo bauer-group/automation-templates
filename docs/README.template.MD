@@ -125,7 +125,6 @@ jobs:
 │   ├── config/                # 📋 Configuration Templates
 │   │   ├── claude-code/          # Claude Code Assistant configurations
 │   │   ├── docker-base-image-monitor/ # Base image monitor config schema + example
-│   │   ├── docker-build/         # Docker build configurations
 │   │   ├── docker-maintenance-dependabot/ # dependabot.yml template for base image updates
 │   │   ├── dotnet-build/         # .NET build configurations
 │   │   ├── dotnet-desktop-build/ # .NET desktop build configurations

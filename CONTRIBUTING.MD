@@ -167,8 +167,6 @@ Use the `/.github/config/` structure:
 │   ├── default.yml
 │   ├── package.yml
 │   └── microservice.yml
-├── docker-build/
-│   └── default.yml
 └── security/
     └── scan-rules.yml
 ```

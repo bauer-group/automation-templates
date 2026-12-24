@@ -364,6 +364,19 @@ def case_teams_is_not_rolled_out():
         shutil.rmtree(root)
 
 
+def case_docker_build_configs_are_not_copied():
+    # .github/config/docker-build held reference values that nothing read;
+    # the directory was deleted, so a "docker" workflow copies nothing.
+    root = repo_with({".github/config/docker-build/default.yml": "x: 1\n"})
+    out = Path(tempfile.mkdtemp(prefix="deploy-out-"))
+    try:
+        deployer(root).copy_workflow_configs(out, ["docker-build"])
+        assert not (out / ".github/config/docker-build").exists()
+    finally:
+        shutil.rmtree(root)
+        shutil.rmtree(out)
+
+
 CASES = [
     ("every registry workflow resolves to a reusable template and gets a caller",
      case_every_registry_workflow_generates_a_caller),
@@ -390,6 +403,8 @@ CASES = [
      case_actions_are_referenced_directly),
     ("Teams is neither listed, copied, configured nor accepted",
      case_teams_is_not_rolled_out),
+    ("no docker-build configs are copied for docker workflows",
+     case_docker_build_configs_are_not_copied),
 ]
 
 
