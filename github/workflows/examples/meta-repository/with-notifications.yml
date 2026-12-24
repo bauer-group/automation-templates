@@ -1,16 +1,13 @@
-# Meta Repository Sync with Notifications
+# Meta Repository Sync with Failure Notification
 #
-# This advanced configuration includes:
-# - Microsoft Teams notifications
-# - Error handling and retry logic
-# - Detailed reporting
-# - Integration with other workflows
+# Syncs like simple-sync.yml and opens an issue when the sync fails, so a
+# broken scheduled run reaches a person: GitHub notifies the repository's
+# watchers about the new issue. No chat webhook or extra secret is needed.
 #
 # Requirements:
-# - TEAMS_WEBHOOK_URL secret configured
-# - teams-notification action available
+# - issues enabled in the repository (the failure job holds issues: write)
 
-name: 🔄 Sync with Notifications
+name: 🔄 Sync with Failure Notification
 
 on:
   workflow_dispatch:
@@ -33,58 +30,6 @@ jobs:
       generate-json: true
       generate-txt: true
       auto-commit: true
-
-  notify-success:
-    name: Notify Success
-    needs: sync
-    if: success()
-    runs-on: ubuntu-latest
-    steps:
-      - name: 📥 Checkout
-        uses: actions/checkout@v7
-
-      - name: 🔔 Send Success Notification
-        uses: bauer-group/automation-templates/.github/actions/teams-notification@main
-        with:
-          webhook-url: ${{ secrets.TEAMS_WEBHOOK_URL }}
-          event-type: "workflow_success"
-          title: "✅ Meta Repository Sync Successful"
-          summary: "The meta repository has been successfully synchronized."
-          details: |
-            **Summary:** ${{ needs.sync.outputs.sync-summary }}
-            **Repositories:** ${{ needs.sync.outputs.repositories-synced }}
-          custom-facts: |
-            [
-              {"title": "Repository", "value": "${{ github.repository }}"},
-              {"title": "Triggered By", "value": "${{ github.event_name }}"},
-              {"title": "Repositories Synced", "value": "${{ needs.sync.outputs.repositories-synced }}"}
-            ]
-          config-file: 'success'
-
-  notify-failure:
-    name: Notify Failure
-    needs: sync
-    if: failure()
-    runs-on: ubuntu-latest
-    steps:
-      - name: 📥 Checkout
-        uses: actions/checkout@v7
-
-      - name: 🔔 Send Failure Notification
-        uses: bauer-group/automation-templates/.github/actions/teams-notification@main
-        with:
-          webhook-url: ${{ secrets.TEAMS_WEBHOOK_URL }}
-          event-type: "workflow_failure"
-          title: "❌ Meta Repository Sync Failed"
-          summary: "The meta repository synchronization has failed."
-          details: |
-            Please check the workflow logs for details.
-          custom-facts: |
-            [
-              {"title": "Repository", "value": "${{ github.repository }}"},
-              {"title": "Workflow Run", "value": "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"}
-            ]
-          config-file: 'failure'
 
   create-issue-on-failure:
     name: Create Issue on Failure

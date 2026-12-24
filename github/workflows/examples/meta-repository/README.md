@@ -20,7 +20,7 @@ A **meta repository** is a Git repository that bundles other repositories as sub
 | [simple-sync.yml](simple-sync.yml) | Basic single-topic sync | ⭐ Beginner |
 | [shopware5-plugins.yml](shopware5-plugins.yml) | Shopware 5 plugin collection | ⭐⭐ Intermediate |
 | [multi-topic-portfolio.yml](multi-topic-portfolio.yml) | Multi-category organization | ⭐⭐⭐ Advanced |
-| [with-notifications.yml](with-notifications.yml) | With Teams notifications | ⭐⭐⭐ Advanced |
+| [with-notifications.yml](with-notifications.yml) | Opens an issue when the sync fails | ⭐⭐ Intermediate |
 | [trigger-from-plugin.yml](trigger-from-plugin.yml) | Push-based sync trigger | ⭐⭐ Intermediate |
 
 ### 2. Setup Steps
@@ -145,21 +145,18 @@ Submodule:  Plugins/PaymentGateway/
 
 ### 🔔 with-notifications.yml
 
-**Perfect for:** Teams using Microsoft Teams
+**Perfect for:** Scheduled syncs that nobody watches
 
 **Features:**
-- Success/failure notifications to Teams
-- Automatic issue creation on failure
-- Detailed error reporting
-- Integration with teams-notifications workflow
+- Same sync as `simple-sync.yml`
+- Opens an issue when the sync fails; GitHub notifies the repository's watchers
+- No webhook or extra secret needed
 
 **Requirements:**
-- `TEAMS_WEBHOOK_URL` secret configured
-- teams-notifications workflow available
+- Issues enabled in the repository (the failure job holds `issues: write`)
 
 **Use when:**
-- Team collaboration via Teams
-- Need visibility into sync status
+- A failed scheduled run should reach a person
 - Want automatic issue tracking
 
 ### 📡 trigger-from-plugin.yml
@@ -419,7 +416,6 @@ BootstrapIntegration
 | `GITHUB_TOKEN` | Auto-available | Repository access and commits (automatically provided) |
 | `PAT_READONLY_ORGANISATION` | **For private repos** | Personal Access Token with `repo` scope for accessing private repositories (recommended name) |
 | `META_REPO_TOKEN` | For triggers | Cross-repo dispatch (PAT with repo scope) |
-| `TEAMS_WEBHOOK_URL` | For notifications | Microsoft Teams integration |
 
 ### ⚠️ Important: Private Repository Access
 
