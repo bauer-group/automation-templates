@@ -218,6 +218,5 @@ performance:
 
 # Notification Settings
 notifications:
-  teams_enabled: true
   slack_enabled: false
   email_enabled: true

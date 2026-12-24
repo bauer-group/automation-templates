@@ -157,6 +157,5 @@ hardware:
 
 # Notification Settings
 notifications:
-  teams_enabled: false
   slack_enabled: false
   email_enabled: false
