@@ -345,7 +345,7 @@ steps:
   # your own flash and test steps for the connected board follow here
 ```
 
-The reusable workflow `zephyr-build.yml` has a `hardware-test` job of its own; what it does is described in [Hardware Testing](../../../docs/workflows/zephyr-build.md#hardware-testing).
+The reusable workflow `zephyr-build.yml` has an opt-in `hardware-test` job of its own (`enable-hardware-test`, default `false`); what it does is described in [Hardware Testing](../../../docs/workflows/zephyr-build.md#hardware-testing).
 
 ## Security Considerations
 

@@ -74,7 +74,18 @@ on:
         required: false
         type: boolean
         default: false
-      
+
+      enable-hardware-test:
+        description: >-
+          Run the hardware-test job (default false). It starts after a successful
+          build when a board name contains nucleo, esp32 or nrf, and needs a
+          self-hosted runner with the labels self-hosted and zephyr-hardware. It does
+          not flash or test yet: it downloads each board's ubuntu-latest / debug
+          artifact and prints the flashing tool for the board family.
+        required: false
+        type: boolean
+        default: false
+
       cache-enabled:
         description: 'Enable caching of Zephyr SDK and build artifacts'
         required: false
@@ -275,18 +286,24 @@ jobs:
           name: zephyr-coverage
           fail_ci_if_error: false
 
-  # Hardware-in-the-Loop Testing (if supported boards)
+  # Hardware-in-the-Loop Testing - opt-in with enable-hardware-test (default false)
   hardware-test:
     name: 🔌 Hardware Testing
     runs-on: [self-hosted, zephyr-hardware]
     needs: [build]
+    # All of it must hold. The parentheses keep the board match inside the AND
+    # (|| binds looser than &&), so a failed build never starts the job.
     if: |
-      always() && 
-      needs.build.result == 'success' && 
-      contains(inputs.boards, 'nucleo') || 
-      contains(inputs.boards, 'esp32') || 
-      contains(inputs.boards, 'nrf')
-    
+      always() &&
+      inputs.enable-hardware-test &&
+      needs.build.result == 'success' &&
+      (contains(inputs.boards, 'nucleo') ||
+       contains(inputs.boards, 'esp32') ||
+       contains(inputs.boards, 'nrf'))
+    # Covers the artifact download and the flash and test step. The time the job
+    # waits for a zephyr-hardware runner does not count towards it.
+    timeout-minutes: 30
+
     strategy:
       matrix:
         board: ${{ fromJSON(inputs.boards) }}
@@ -348,7 +365,7 @@ jobs:
           echo "| Security & Compliance | ${{ needs.security.result }} |" >> "$GITHUB_STEP_SUMMARY"
           echo "| Secret Scan (Gitleaks) | ${{ (inputs.security-scan-engine == 'none' || inputs.security-scan-engine == '') && 'disabled (opt-in)' || (inputs.run-compliance && 'enabled' || 'skipped (run-compliance off)') }} |" >> "$GITHUB_STEP_SUMMARY"
           echo "| Build & Test | ${{ needs.build.result }} |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| Hardware Testing | ${{ needs.hardware-test.result }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Hardware Testing | ${{ inputs.enable-hardware-test && needs.hardware-test.result || 'disabled (opt-in)' }} |" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           
           echo "## Configuration ⚙️" >> "$GITHUB_STEP_SUMMARY"

@@ -189,9 +189,9 @@ jobs:
 
 ### 3. Hardware Testing
 
-`zephyr-build.yml` has no input that turns hardware testing on or off, and a job that calls a reusable workflow cannot set `runs-on`. The template's `hardware-test` job decides from the board names:
+The `hardware-test` job of `zephyr-build.yml` is opt-in: it runs only with `enable-hardware-test: true` (default `false`). A job that calls a reusable workflow cannot set `runs-on`, so the runner of that job is fixed:
 
-- **When it starts:** the `boards` input contains `nucleo`, `esp32` or `nrf` (a case-insensitive substring match, so `nrf52840dk_nrf52840` counts, `frdm_k64f` or `my_custom_board` never does). For `nucleo` the build must also have succeeded; because of operator precedence in the job's `if:`, `esp32` and `nrf` start it whatever the build result.
+- **When it starts:** `enable-hardware-test` is `true`, the build succeeded, and the `boards` input contains `nucleo`, `esp32` or `nrf` (a case-insensitive substring match, so `nrf52840dk_nrf52840` counts, `frdm_k64f` or `my_custom_board` never does). All three must hold.
 - **Where it runs:** on a self-hosted runner with the labels `self-hosted` and `zephyr-hardware`. The labels are fixed in the template; its `runs-on` input does not change them. Without such a runner the job waits in the queue, and GitHub fails it after 24 hours.
 - **What it runs:** one job per board in `boards`, matching or not. Each downloads the artifact `zephyr-build-ubuntu-latest-<board>-debug`, so `runner-os` must contain `ubuntu-latest`, `build-types` must contain `debug` and `upload-artifacts` must stay `true` (all three are the defaults).
 - **What it does not do yet:** flash or test anything. It prints the flashing tool for the board family (`st-flash`, `esptool.py`, `nrfjprog`); the commands themselves are commented out in the template.
@@ -201,8 +201,9 @@ jobs:
   build:
     uses: bauer-group/automation-templates/.github/workflows/zephyr-build.yml@main
     with:
-      # 'nucleo' in the board name starts the hardware-test job on a
-      # [self-hosted, zephyr-hardware] runner once the build succeeded
+      # opt-in: with 'nucleo' in the board name this starts the hardware-test
+      # job on a [self-hosted, zephyr-hardware] runner once the build succeeded
+      enable-hardware-test: true
       boards: '["nucleo_f429zi"]'
       # hardware-test downloads each board's ubuntu-latest / debug artifact
       runner-os: '["ubuntu-latest"]'
@@ -236,6 +237,7 @@ jobs:
     uses: bauer-group/automation-templates/.github/workflows/zephyr-build.yml@main
     with:
       boards: '["nucleo_f429zi"]'
+      enable-hardware-test: true
 ```
 
 ### Environment-Specific Builds

@@ -193,8 +193,9 @@ security:
 # Hardware Testing
 # Not read: neither zephyr-build.yml nor the zephyr-build action reads this
 # section, so enabled, runners and boards change nothing. The workflow's
-# hardware-test job runs on [self-hosted, zephyr-hardware] when a board
-# name contains nucleo, esp32 or nrf - see docs/workflows/zephyr-build.md.
+# hardware-test job is opt-in (input enable-hardware-test, default false):
+# it runs on [self-hosted, zephyr-hardware] after a successful build when a
+# board name contains nucleo, esp32 or nrf - see docs/workflows/zephyr-build.md.
 hardware:
   enabled: true
   runners: ["esp32-devkit", "esp32s3-devkit"]

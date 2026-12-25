@@ -373,6 +373,14 @@ jobs:
         shell: bash
         run: bash .github/workflows/tests/pull-request-target-trigger.test.sh
 
+      # zephyr-build's hardware-test job started for esp32 and nrf boards even after
+      # a failed build (|| binds looser than &&) and for any matching board unasked,
+      # then queued up to 24 hours for a zephyr-hardware runner. Evaluates the job's
+      # real if: per case and pins the opt-in input (default false) and the timeout.
+      - name: "🧪 zephyr-build: hardware-test is opt-in and needs a successful build"
+        shell: bash
+        run: bash .github/workflows/tests/zephyr-build-hardware-test.test.sh
+
   # The integration the unit test cannot reach: a real pull_request event, a token
   # that cannot list the pull request's commits, and the real download, checksum
   # check and commit range. In a private repository that is what
