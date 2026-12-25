@@ -1,5 +1,5 @@
 <!-- AUTO-GENERATED FILE. DO NOT EDIT. Edit docs/README.template.MD instead. -->
-<!-- Generated on 2026-12-25 05:58:47 UTC -->
+<!-- Generated on 2026-12-25 06:00:11 UTC -->
 
 # BAUER GROUP - Automation Templates
 
@@ -9,7 +9,7 @@ Enterprise-grade GitHub Actions automation repository providing comprehensive CI
 
 **Repository Information:**
 
-- **Version:** 11.13.10 (2026-12-25)
+- **Version:** 11.14.0 (2026-12-25)
 - **Repository:** [bauer-group/automation-templates](https://github.com/bauer-group/automation-templates)
 - **Branch:** main
 - **Architecture:** Modular, Reusable, Enterprise-Ready
@@ -1278,5 +1278,5 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ---
 
-*Generated on 2026-12-25 05:58:47 UTC from [docs/README.template.MD](docs/README.template.MD)*
+*Generated on 2026-12-25 06:00:11 UTC from [docs/README.template.MD](docs/README.template.MD)*
 
