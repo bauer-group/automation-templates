@@ -254,7 +254,7 @@ With `static-analysis` (default `false`, Linux runners only) each build job runs
 
 #### Hardware Tests
 
-The template runs no hardware tests. Its opt-in `hardware-test` job downloads the build artifact and prints the flashing tool for the board family; it neither flashes a board nor tests on it (see [Hardware Testing](#hardware-testing)). GPIO, communication, power or other on-target tests need a job of your own on a runner with the boards attached.
+The template runs no hardware tests. Its opt-in `hardware-test` job downloads the build artifact and prints which board family it would flash; it neither flashes a board nor tests on it (see [Hardware Testing](#hardware-testing)). GPIO, communication, power or other on-target tests need a job of your own on a runner with the boards attached.
 
 ## Coverage Analysis
 
@@ -279,7 +279,7 @@ The template's `hardware-test` job is opt-in: it runs only with `enable-hardware
 - **When it starts:** `enable-hardware-test` is `true`, the build succeeded, and the `boards` input contains `nucleo`, `esp32` or `nrf` (a case-insensitive substring match, so `nrf52840dk_nrf52840` counts, `frdm_k64f` or `my_custom_board` never does). All three must hold.
 - **Where it runs:** on a self-hosted runner with the labels `self-hosted` and `zephyr-hardware`, fixed in the template; the `runs-on` input does not change them. Without such a runner the job waits in the queue, and GitHub fails it after 24 hours. Its `timeout-minutes: 30` counts from the start of the job, not the wait.
 - **What it runs:** one job per board in `boards`, matching or not. Each downloads the artifact `zephyr-build-ubuntu-latest-<board>-debug`, so `runner-os` must contain `ubuntu-latest`, `build-types` must contain `debug` and `upload-artifacts` must stay `true` (all three are the defaults).
-- **What it does not do yet:** flash or test anything. It prints the flashing tool for the board family (`st-flash`, `esptool.py`, `nrfjprog`); the commands themselves are commented out in the template.
+- **What it does not do yet:** flash or test anything. It prints a message for the board family (for example "Flashing ESP32 board..."); the flash commands (`st-flash`, `esptool.py`, `nrfjprog`) are commented out in the template.
 
 Earlier versions started the job from the board names alone, and for `esp32` and `nrf` even after a failed build. A caller that wants the job now sets `enable-hardware-test: true`.
 

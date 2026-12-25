@@ -81,7 +81,7 @@ on:
           build when a board name contains nucleo, esp32 or nrf, and needs a
           self-hosted runner with the labels self-hosted and zephyr-hardware. It does
           not flash or test yet: it downloads each board's ubuntu-latest / debug
-          artifact and prints the flashing tool for the board family.
+          artifact and only prints which board family it would flash.
         required: false
         type: boolean
         default: false

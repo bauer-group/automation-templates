@@ -195,7 +195,7 @@ The `hardware-test` job of `zephyr-build.yml` is opt-in: it runs only with `enab
 - **When it starts:** `enable-hardware-test` is `true`, the build succeeded, and the `boards` input contains `nucleo`, `esp32` or `nrf` (a case-insensitive substring match, so `nrf52840dk_nrf52840` counts, `frdm_k64f` or `my_custom_board` never does). All three must hold.
 - **Where it runs:** on a self-hosted runner with the labels `self-hosted` and `zephyr-hardware`. The labels are fixed in the template; its `runs-on` input does not change them. Without such a runner the job waits in the queue, and GitHub fails it after 24 hours.
 - **What it runs:** one job per board in `boards`, matching or not. Each downloads the artifact `zephyr-build-ubuntu-latest-<board>-debug`, so `runner-os` must contain `ubuntu-latest`, `build-types` must contain `debug` and `upload-artifacts` must stay `true` (all three are the defaults).
-- **What it does not do yet:** flash or test anything. It prints the flashing tool for the board family (`st-flash`, `esptool.py`, `nrfjprog`); the commands themselves are commented out in the template.
+- **What it does not do yet:** flash or test anything. It prints a message for the board family (for example "Flashing ESP32 board..."); the flash commands (`st-flash`, `esptool.py`, `nrfjprog`) are commented out in the template.
 
 ```yaml
 jobs:
