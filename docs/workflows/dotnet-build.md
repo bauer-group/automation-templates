@@ -250,17 +250,26 @@ The `snk-file-path` must match the `AssemblyOriginatorKeyFile` setting in your `
 
 #### Self-Hosted Runner Support
 
-The `runs-on` parameter supports both GitHub-hosted and self-hosted runners:
+The `runs-on` input supports both GitHub-hosted and self-hosted runners. Pass it
+under `with:` of the job that calls the workflow:
 
 ```yaml
-# GitHub-hosted (string)
-runs-on: 'ubuntu-latest'
-# runs-on: 'windows-latest'
+jobs:
+  build:
+    uses: bauer-group/automation-templates/.github/workflows/dotnet-build.yml@main
+    # dotnet-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
+    with:
+      # GitHub-hosted (string)
+      runs-on: 'ubuntu-latest'
+      # runs-on: 'windows-latest'
 
-# Self-hosted (JSON array) - use one of these instead
-# runs-on: '["self-hosted", "linux"]'
-# runs-on: '["self-hosted", "linux", "docker"]'
-# runs-on: '["self-hosted", "Windows", "vs2022"]'
+      # Self-hosted (JSON array) - use one of these instead
+      # runs-on: '["self-hosted", "linux"]'
+      # runs-on: '["self-hosted", "linux", "docker"]'
+      # runs-on: '["self-hosted", "Windows", "vs2022"]'
 ```
 
 See [Self-Hosted Runner Documentation](../self-hosted-runners.md) for details.

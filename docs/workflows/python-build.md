@@ -402,15 +402,24 @@ test:
 
 ### Self-Hosted Runner Support
 
-The `runs-on` parameter supports both GitHub-hosted and self-hosted runners:
+The `runs-on` input supports both GitHub-hosted and self-hosted runners. Pass it
+under `with:` of the job that calls the workflow:
 
 ```yaml
-# GitHub-hosted (string)
-runs-on: 'ubuntu-latest'
+jobs:
+  build:
+    uses: bauer-group/automation-templates/.github/workflows/python-build.yml@main
+    # python-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
+    with:
+      # GitHub-hosted (string)
+      runs-on: 'ubuntu-latest'
 
-# Self-hosted (JSON array) - use one of these instead
-# runs-on: '["self-hosted", "linux"]'
-# runs-on: '["self-hosted", "linux", "docker"]'
+      # Self-hosted (JSON array) - use one of these instead
+      # runs-on: '["self-hosted", "linux"]'
+      # runs-on: '["self-hosted", "linux", "docker"]'
 ```
 
 See [Self-Hosted Runner Documentation](../self-hosted-runners.md) for details.

@@ -181,15 +181,20 @@ Core composite action for building Zephyr applications:
 
 #### Self-Hosted Runner Support
 
-The `runs-on` parameter supports both GitHub-hosted and self-hosted runners:
+The `runs-on` input supports both GitHub-hosted and self-hosted runners. Pass it
+under `with:` of the job that calls the workflow:
 
 ```yaml
-# GitHub-hosted (string)
-runs-on: 'ubuntu-latest'
+jobs:
+  zephyr:
+    uses: bauer-group/automation-templates/.github/workflows/zephyr-build.yml@main
+    with:
+      # GitHub-hosted (string)
+      runs-on: 'ubuntu-latest'
 
-# Self-hosted (JSON array) - use one of these instead
-# runs-on: '["self-hosted", "linux"]'
-# runs-on: '["self-hosted", "linux", "docker"]'
+      # Self-hosted (JSON array) - use one of these instead
+      # runs-on: '["self-hosted", "linux"]'
+      # runs-on: '["self-hosted", "linux", "docker"]'
 ```
 
 `runs-on` sets the runner of the Security & Compliance and summary jobs. The build matrix runs on `runner-os` (a JSON array, default `["ubuntu-latest"]`), and `hardware-test` (only with `enable-hardware-test: true`) on `[self-hosted, zephyr-hardware]` (see [Hardware Testing](#hardware-testing)).

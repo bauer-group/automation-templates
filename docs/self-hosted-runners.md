@@ -18,15 +18,20 @@ All reusable workflows in this repository support self-hosted GitHub Actions run
 
 ### The `runs-on` Input Parameter
 
-Every reusable workflow accepts a `runs-on` input parameter that determines which runner executes the workflow:
+Every reusable workflow accepts a `runs-on` input parameter that determines which runner executes the workflow. Each template declares it like this (its default is listed under [Supported Workflows](#supported-workflows)):
 
 ```yaml
-runs-on:
-  description: 'Runner to use. Use string for GitHub-hosted (e.g., "ubuntu-latest") or JSON array for self-hosted (e.g., ["self-hosted", "linux"])'
-  required: false
-  type: string
-  default: 'ubuntu-latest'
+on:
+  workflow_call:
+    inputs:
+      runs-on:
+        description: 'Runner to use. Use string for GitHub-hosted (e.g., "ubuntu-latest") or JSON array for self-hosted (e.g., ["self-hosted", "linux"])'
+        required: false
+        type: string
+        default: 'ubuntu-latest'
 ```
+
+A caller passes it under `with:`, as in the examples below.
 
 ### Usage Examples
 
@@ -99,12 +104,21 @@ The `runs-on` parameter accepts two formats:
 For GitHub-hosted runners, use a simple string:
 
 ```yaml
-runs-on: 'ubuntu-latest'      # Linux
-# runs-on: 'ubuntu-24.04'     # Specific Ubuntu version
-# runs-on: 'windows-latest'   # Windows
-# runs-on: 'windows-2022'     # Specific Windows version
-# runs-on: 'macos-latest'     # macOS
-# runs-on: 'macos-15'         # Specific macOS version
+jobs:
+  build:
+    uses: bauer-group/automation-templates/.github/workflows/dotnet-build.yml@main
+    # dotnet-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
+    with:
+      project-path: 'src/MyApp.csproj'
+      runs-on: 'ubuntu-latest'      # Linux
+      # runs-on: 'ubuntu-24.04'     # Specific Ubuntu version
+      # runs-on: 'windows-latest'   # Windows
+      # runs-on: 'windows-2022'     # Specific Windows version
+      # runs-on: 'macos-latest'     # macOS
+      # runs-on: 'macos-15'         # Specific macOS version
 ```
 
 ### 2. JSON Array (Self-Hosted)
@@ -112,13 +126,22 @@ runs-on: 'ubuntu-latest'      # Linux
 For self-hosted runners, use a JSON array with labels:
 
 ```yaml
-runs-on: '["self-hosted"]'                        # Any self-hosted runner
-# runs-on: '["self-hosted", "linux"]'             # Linux self-hosted
-# runs-on: '["self-hosted", "Windows"]'           # Windows self-hosted
-# runs-on: '["self-hosted", "macOS"]'             # macOS self-hosted
-# runs-on: '["self-hosted", "linux", "x64"]'      # Linux x64 self-hosted
-# runs-on: '["self-hosted", "linux", "gpu"]'      # Linux with GPU
-# runs-on: '["self-hosted", "linux", "docker"]'   # Linux with Docker
+jobs:
+  build:
+    uses: bauer-group/automation-templates/.github/workflows/dotnet-build.yml@main
+    # dotnet-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
+    with:
+      project-path: 'src/MyApp.csproj'
+      runs-on: '["self-hosted"]'                        # Any self-hosted runner
+      # runs-on: '["self-hosted", "linux"]'             # Linux self-hosted
+      # runs-on: '["self-hosted", "Windows"]'           # Windows self-hosted
+      # runs-on: '["self-hosted", "macOS"]'             # macOS self-hosted
+      # runs-on: '["self-hosted", "linux", "x64"]'      # Linux x64 self-hosted
+      # runs-on: '["self-hosted", "linux", "gpu"]'      # Linux with GPU
+      # runs-on: '["self-hosted", "linux", "docker"]'   # Linux with Docker
 ```
 
 ## Supported Workflows
@@ -278,11 +301,20 @@ xcode-select --install
 ### 1. Use Descriptive Labels
 
 ```yaml
-# Good: Specific labels
-runs-on: '["self-hosted", "linux", "docker", "production"]'
+jobs:
+  build:
+    uses: bauer-group/automation-templates/.github/workflows/dotnet-build.yml@main
+    # dotnet-build.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
+    with:
+      project-path: 'src/MyApp.csproj'
+      # Good: Specific labels
+      runs-on: '["self-hosted", "linux", "docker", "production"]'
 
-# Avoid: Generic labels only
-# runs-on: '["self-hosted"]'
+      # Avoid: Generic labels only
+      # runs-on: '["self-hosted"]'
 ```
 
 ### 2. Match Runner to Workflow

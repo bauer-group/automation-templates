@@ -43,15 +43,28 @@ The Microsoft Teams Notifications System is an enterprise-grade solution that br
 
 #### Self-Hosted Runner Support
 
-The `runs-on` parameter supports both GitHub-hosted and self-hosted runners:
+The `runs-on` input supports both GitHub-hosted and self-hosted runners. Pass it
+under `with:` of the job that calls the workflow:
 
 ```yaml
-# GitHub-hosted (string)
-runs-on: 'ubuntu-latest'
+jobs:
+  notifications:
+    uses: bauer-group/automation-templates/.github/workflows/teams-notifications.yml@main
+    # teams-notifications.yml requests these; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+      actions: read
+    with:
+      # GitHub-hosted (string)
+      runs-on: 'ubuntu-latest'
 
-# Self-hosted (JSON array) - use one of these instead
-# runs-on: '["self-hosted", "linux"]'
-# runs-on: '["self-hosted", "linux", "docker"]'
+      # Self-hosted (JSON array) - use one of these instead
+      # runs-on: '["self-hosted", "linux"]'
+      # runs-on: '["self-hosted", "linux", "docker"]'
+    secrets:
+      TEAMS_WEBHOOK_URL: ${{ secrets.TEAMS_WEBHOOK_URL }}
 ```
 
 See [Self-Hosted Runner Documentation](../self-hosted-runners.md) for details.
