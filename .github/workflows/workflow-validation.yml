@@ -19,7 +19,10 @@ on:
       - 'tools/deploy_automations.py'
       - 'tools/deploy-config.yml'
       - 'tools/check_example_calls.py'
+      - 'tools/check_markdown_links.py'
       - 'tools/tests/**'
+      - '**/*.md'
+      - '**/*.MD'
   pull_request:
     branches: [main]
     paths:
@@ -31,7 +34,10 @@ on:
       - 'tools/deploy_automations.py'
       - 'tools/deploy-config.yml'
       - 'tools/check_example_calls.py'
+      - 'tools/check_markdown_links.py'
       - 'tools/tests/**'
+      - '**/*.md'
+      - '**/*.MD'
   workflow_dispatch:
 
 permissions:
@@ -414,6 +420,35 @@ jobs:
               echo "::error::The pull request was not scanned (secrets-found='${SECRETS_FOUND}'). When the token cannot list the commits, the CLI path must run to completion."
               exit 1 ;;
           esac
+
+  # Relative links and #anchors in the documentation: a moved file, a reworded
+  # heading or a link whose case only Windows forgives renders as a 404 or a jump
+  # to nowhere, and 64 of them had piled up unnoticed. Offline - git ls-files and
+  # GitHub's heading slugs, no external link is fetched.
+  markdown-links:
+    name: "🔍 Markdown Links"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: "📥 Checkout Repository"
+        uses: actions/checkout@v7
+
+      - name: "🐍 Setup Python"
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      # The checker before the check, as for the other tools: a checker that
+      # resolves nothing reports "clean".
+      - name: "🧪 markdown links: self-test"
+        shell: bash
+        run: python tools/tests/test_check_markdown_links.py
+
+      - name: "🔍 markdown links: every relative link and anchor resolves"
+        shell: bash
+        run: python tools/check_markdown_links.py
 
   workflow-audit:
     name: "🔎 Workflow Audit"

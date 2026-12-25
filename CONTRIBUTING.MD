@@ -223,6 +223,8 @@ Run it before pushing:
 python tools/check_example_calls.py
 ```
 
+The same run fails on a relative link or `#anchor` in a tracked markdown file that GitHub cannot resolve; `python tools/check_markdown_links.py` checks them offline against `git ls-files` (case-sensitive) and GitHub's heading slugs.
+
 ## 📚 Documentation Standards
 
 ### Required Documentation

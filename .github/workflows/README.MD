@@ -64,8 +64,8 @@ billed to the organization".
 #### ✅ [workflow-validation.yml](./workflow-validation.yml) - Workflow Validation
 **Zweck:** Prüft jede Änderung an Workflows, Actions und den ausgelieferten Beispielen, bevor sie Consumer erreicht  
 **Module verwendet:** modules-validate-workflows (actionlint + shellcheck über `.github/workflows/` und `github/workflows/examples/`, Permission-Ceiling)  
-**Step-Tests:** führen die echten Step-Bodies aus, u. a. docker-build (Plattformen, Token-Secret, Dockerfile-Write-back, Primary Tag), docker-maintenance-dependabot (Merge nach grüner CI), nodejs-build (Audit auf Dependabot-PRs unterhalb von critical nur berichtend), security-scan, docker-base-image-monitor (Digest erst nach erfolgreichem Release, Tag aus dem Dockerfile) und semantic-release; dazu der workflow-audit (Script-Injection, nicht deklarierte Variablen)  
-**Trigger:** PR/Push mit Änderungen unter `.github/workflows/`, `.github/actions/` oder `github/workflows/examples/`
+**Step-Tests:** führen die echten Step-Bodies aus, u. a. docker-build (Plattformen, Token-Secret, Dockerfile-Write-back, Primary Tag), docker-maintenance-dependabot (Merge nach grüner CI), nodejs-build (Audit auf Dependabot-PRs unterhalb von critical nur berichtend), security-scan, docker-base-image-monitor (Digest erst nach erfolgreichem Release, Tag aus dem Dockerfile) und semantic-release; dazu der workflow-audit (Script-Injection, nicht deklarierte Variablen) und die Linkprüfung (relative Links und Anker aller Markdown-Dateien, offline)  
+**Trigger:** PR/Push mit Änderungen unter `.github/workflows/`, `.github/actions/`, `github/workflows/examples/`, an den Prüfwerkzeugen unter `tools/` oder an Markdown-Dateien
 
 ### Reusable Workflows (Neu)
 
@@ -195,7 +195,7 @@ jobs:
 | **pr-labeler.yml** | Pull Request | modules-pr-labeler | PR Labeling |
 | **issue-automation.yml** | Issue/PR Events | modules-issue-automation | Issue Management |
 | **backup-roundtrip-selftest.yml** | PR/Push (Modul + Fixture) | modules-backup-roundtrip-test | Self-Test des Backup-Round-Trip-Moduls |
-| **workflow-validation.yml** | PR/Push (Workflows, Actions, Beispiele) | modules-validate-workflows | actionlint, Step-Tests, workflow-audit |
+| **workflow-validation.yml** | PR/Push (Workflows, Actions, Beispiele, Markdown) | modules-validate-workflows | actionlint, Step-Tests, workflow-audit, Markdown-Links |
 
 ### Reusable Workflows
 | Workflow | Type | Hauptfunktionen | Plattformen |
