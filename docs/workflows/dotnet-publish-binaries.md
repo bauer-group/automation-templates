@@ -262,7 +262,7 @@ See [Platform Matrix](#platform-matrix) for the full list of supported / opt-in 
 | `win-x64` | `windows-latest` | `zip` | **Default** | Windows desktop is overwhelmingly Intel / AMD x64 |
 | `win-arm64` | `windows-latest` | `zip` | Opt-in | Niche: Surface Pro X, Copilot+ PCs |
 | `osx-arm64` | `macos-latest` | `tar.gz` | Opt-in | Apple Silicon — enable for macOS developer audience |
-| `osx-x64` | `macos-13` | `tar.gz` | Opt-in | Intel Macs (auto-discontinued on `macos-latest`) — pin runner |
+| `osx-x64` | `macos-26-intel` | `tar.gz` | Opt-in | Intel Macs (`macos-latest` is Apple Silicon) — pin an Intel runner |
 | `linux-musl-x64` | `ubuntu-latest` | `tar.gz` | Opt-in | Alpine Linux / static linking |
 | `linux-bionic-arm64` | `ubuntu-latest` | `tar.gz` | Opt-in | Android-compatible glibc fork |
 
@@ -485,7 +485,7 @@ Each platform entry has three keys:
 | Key | Type | Description |
 |-----|------|-------------|
 | `rid` | string | .NET runtime identifier (e.g., `linux-x64`, `osx-arm64`). See the [official RID catalog](https://learn.microsoft.com/dotnet/core/rid-catalog). |
-| `os` | string | GitHub Actions runner image label (e.g., `ubuntu-latest`, `windows-latest`, `macos-13`) |
+| `os` | string | GitHub Actions runner image label (e.g., `ubuntu-latest`, `windows-latest`, `macos-26-intel`) |
 | `archive` | string | Archive format: `tar` (produces `.tar.gz`) or `zip` |
 
 ### Ready-to-Use Platform Snippets
@@ -505,7 +505,7 @@ Each platform entry has three keys:
 
 // macOS
 { "rid": "osx-arm64", "os": "macos-latest", "archive": "tar" }
-{ "rid": "osx-x64",   "os": "macos-13",     "archive": "tar" }   // Intel Macs need pinned runner
+{ "rid": "osx-x64",   "os": "macos-26-intel", "archive": "tar" }   // Intel Macs need an Intel runner
 ```
 
 ### Self-Hosted Runners

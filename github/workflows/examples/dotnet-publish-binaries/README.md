@@ -60,7 +60,7 @@ platforms: |
     { "rid": "win-x64",         "os": "windows-latest", "archive": "zip" },
     { "rid": "win-arm64",       "os": "windows-latest", "archive": "zip" },
     { "rid": "osx-arm64",       "os": "macos-latest",   "archive": "tar" },
-    { "rid": "osx-x64",         "os": "macos-13",       "archive": "tar" }
+    { "rid": "osx-x64",         "os": "macos-26-intel", "archive": "tar" }
   ]
 ```
 
@@ -91,7 +91,7 @@ Opt-in RIDs (see [custom-platforms.yml](custom-platforms.yml)):
 
 - `win-arm64` — Surface Pro X, Copilot+ PCs
 - `osx-arm64` — Apple Silicon Macs
-- `osx-x64` — Intel Macs (needs `macos-13` runner)
+- `osx-x64` — Intel Macs (needs an Intel runner such as `macos-26-intel`)
 - `linux-musl-x64` / `linux-musl-arm64` — Alpine Linux, static linking
 
 > **Why macOS is opt-in:** GitHub-hosted macOS runners cost ~10x as many Action minutes as Linux runners on private repos. Default-on would be a significant cost decision per release.

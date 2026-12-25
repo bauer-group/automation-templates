@@ -46,6 +46,6 @@ jobs:
           { "rid": "win-x64",         "os": "windows-latest", "archive": "zip" },
           { "rid": "win-arm64",       "os": "windows-latest", "archive": "zip" },
           { "rid": "osx-arm64",       "os": "macos-latest",   "archive": "tar" },
-          { "rid": "osx-x64",         "os": "macos-13",       "archive": "tar" }
+          { "rid": "osx-x64",         "os": "macos-26-intel", "archive": "tar" }
         ]
     secrets: inherit
