@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
 #
-# Regression test: a caller without a README template gets a skipped, green
-# documentation run instead of a failed one.
+# Regression test: a caller without a README or security policy template gets
+# a skipped, green run of documentation.yml or security-management.yml instead
+# of a failed one.
 #
-# python-semantic-release.yml calls documentation.yml after every release
-# unless the caller sets update-documentation: false. Its "Validate
-# Prerequisites" step failed when the caller had no docs/README.template.MD,
-# so the release run turned red after the release, and update-security, which
-# needs update-documentation, was skipped. A missing template now ends in a
-# notice, the remaining steps and the validation job are skipped, and the job
-# is green. In this repository the template is the source of README.MD, so
-# here a missing template still fails.
+# python-semantic-release.yml calls both after every release unless the caller
+# turns them off. Their "Validate Prerequisites" steps failed when the caller
+# had no docs/README.template.MD or docs/SECURITY.template.MD, so the release
+# run turned red after the release, and update-security, which needs
+# update-documentation, was skipped. A missing template now ends in a notice,
+# the remaining steps and the validation job are skipped, and the job is
+# green. In this repository the templates are the source of README.MD and
+# SECURITY.MD, so here a missing template still fails.
 #
 # For each case the real "Validate Prerequisites" body (and the should-run
 # body before it) runs in a directory with or without the template, the way
@@ -51,6 +52,7 @@ failed = 0
 # workflow file, generating job, template, validation job
 WORKFLOWS = [
     ("documentation.yml", "generate-documentation", "docs/README.template.MD", "validate-documentation"),
+    ("security-management.yml", "generate-security-policy", "docs/SECURITY.template.MD", "validate-security-policy"),
 ]
 
 

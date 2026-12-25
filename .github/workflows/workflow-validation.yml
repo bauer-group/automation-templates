@@ -277,12 +277,13 @@ jobs:
         shell: bash
         run: bash .github/actions/readme-generate/tests/literal-values.test.sh
 
-      # python-semantic-release.yml runs documentation.yml after every release, and
-      # a caller without docs/README.template.MD got a red job after the release
-      # and a skipped update-security. Runs the real prerequisite check with and
-      # without the template, here and in a caller, and evaluates the conditions
-      # of every later step: a caller without it is skipped with a notice.
-      - name: "🧪 documentation: a caller without a README template is skipped"
+      # python-semantic-release.yml runs documentation.yml and security-management.yml
+      # after every release, and a caller without docs/README.template.MD or
+      # docs/SECURITY.template.MD got a red job after the release (and a skipped
+      # update-security). Runs the real prerequisite checks with and without the
+      # template, here and in a caller, and evaluates the conditions of every later
+      # step: a caller without one is skipped with a notice.
+      - name: "🧪 documentation, security-management: a caller without a template is skipped"
         shell: bash
         run: bash .github/workflows/tests/missing-doc-template.test.sh
 

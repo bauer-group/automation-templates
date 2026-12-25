@@ -69,9 +69,10 @@ jobs:
     runs-on: ${{ (github.event_name == 'workflow_call' && startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on)) || (github.event_name == 'workflow_call' && inputs.runs-on) || 'ubuntu-latest' }}
     outputs:
       should_run: ${{ steps.should-run.outputs.should_run }}
+      template_found: ${{ steps.prerequisites.outputs.template_found }}
       security_updated: ${{ steps.generate.outputs.security_updated || 'false' }}
       changes_detected: ${{ steps.generate.outputs.changes_detected || 'false' }}
-      validation_passed: ${{ steps.generate.outputs.validation_passed || steps.should-run.outputs.should_run == 'false' && 'skipped' || 'false' }}
+      validation_passed: ${{ steps.generate.outputs.validation_passed || (steps.should-run.outputs.should_run == 'false' || steps.prerequisites.outputs.template_found == 'false') && 'skipped' || 'false' }}
       current_version: ${{ steps.generate.outputs.current_version }}
       policy_version: ${{ steps.generate.outputs.policy_version }}
       next_review_date: ${{ steps.generate.outputs.next_review_date }}
@@ -152,23 +153,39 @@ jobs:
           echo "should_run=true" >> "$GITHUB_OUTPUT"
           echo "skip_reason=" >> "$GITHUB_OUTPUT"
 
+      # python-semantic-release.yml calls this after every release unless the
+      # caller sets update-security-policy: false. A caller without a security
+      # policy template has nothing to generate, so the job ends green with a
+      # notice and the steps below are skipped. In this repository the template
+      # is the source of SECURITY.MD, so here a missing template still fails.
       - name: 🔍 Validate Prerequisites
+        id: prerequisites
         if: steps.should-run.outputs.should_run == 'true'
+        env:
+          REPOSITORY: ${{ github.repository }}
         run: |
           TEMPLATE_FILE="docs/SECURITY.template.MD"
-          
-          if [ ! -f "$TEMPLATE_FILE" ]; then
+
+          if [ -f "$TEMPLATE_FILE" ]; then
+            echo "✅ Template file found: $TEMPLATE_FILE"
+            echo "template_found=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [ "$REPOSITORY" = "bauer-group/automation-templates" ]; then
             echo "❌ Template file not found: $TEMPLATE_FILE"
             echo "💡 Available template files:"
             find . -name "*.template.*" -type f | head -10
             exit 1
           fi
-          
-          echo "✅ Template file found: $TEMPLATE_FILE"
+
+          echo "::notice title=Security policy generation skipped::$REPOSITORY has no $TEMPLATE_FILE, so no security policy is generated. Add the template to generate SECURITY.MD from it."
+          echo "ℹ️ Security policy generation skipped: this repository has no \`$TEMPLATE_FILE\`." >> "$GITHUB_STEP_SUMMARY"
+          echo "template_found=false" >> "$GITHUB_OUTPUT"
 
       - name: 🛡️ Generate Professional Security Policy
         id: generate
-        if: steps.should-run.outputs.should_run == 'true'
+        if: steps.should-run.outputs.should_run == 'true' && steps.prerequisites.outputs.template_found == 'true'
         uses: bauer-group/automation-templates/.github/actions/security-generate@main
         with:
           config-file: '.github/config/security-policy/config.yml'
@@ -276,7 +293,9 @@ jobs:
   validate-security-policy:
     name: Validate Security Policy
     needs: generate-security-policy
-    if: needs.generate-security-policy.outputs.should_run == 'true'
+    # Not for a caller without a security policy template: there is nothing to
+    # validate.
+    if: needs.generate-security-policy.outputs.should_run == 'true' && needs.generate-security-policy.outputs.template_found == 'true'
     runs-on: ${{ (github.event_name == 'workflow_call' && startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on)) || (github.event_name == 'workflow_call' && inputs.runs-on) || 'ubuntu-latest' }}
     
     steps:
