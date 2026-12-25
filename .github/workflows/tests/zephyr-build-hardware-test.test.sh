@@ -25,9 +25,9 @@ if [ ! -f "$WORKFLOW" ]; then
   echo "FATAL: zephyr-build.yml not found at $WORKFLOW"
   exit 1
 fi
-python3 -c 'import yaml' 2> /dev/null || { echo "FATAL: python3 with PyYAML is required"; exit 1; }
+python3 -I -c 'import yaml' 2> /dev/null || { echo "FATAL: python3 with PyYAML is required"; exit 1; }
 
-python3 - "$WORKFLOW" <<'PYEOF'
+python3 -I - "$WORKFLOW" <<'PYEOF'
 import re
 import sys
 

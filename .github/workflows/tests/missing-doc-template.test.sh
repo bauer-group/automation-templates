@@ -30,12 +30,12 @@ set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WORKFLOWS_DIR="$SCRIPT_DIR/.."
 
-python3 -c 'import yaml' 2> /dev/null || { echo "FATAL: python3 with PyYAML is required"; exit 1; }
+python3 -I -c 'import yaml' 2> /dev/null || { echo "FATAL: python3 with PyYAML is required"; exit 1; }
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-python3 - "$WORKFLOWS_DIR" "$BASH" "$WORK" <<'PYEOF'
+python3 -I - "$WORKFLOWS_DIR" "$BASH" "$WORK" <<'PYEOF'
 import math
 import os
 import re
