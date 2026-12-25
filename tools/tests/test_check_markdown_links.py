@@ -18,7 +18,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 TOOLS = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(TOOLS))
@@ -262,38 +262,40 @@ def case_generated_files_are_checked_too():
     expect(found, "README.MD:2: broken link 'docs/gone.md'", "SECURITY.MD:1: broken link '#nope'")
 
 
+def run_main(root: str, github_actions: bool) -> Tuple[int, str]:
+    """main() on root with GITHUB_ACTIONS set or unset, whatever the calling environment has."""
+    out = io.StringIO()
+    old = os.environ.pop("GITHUB_ACTIONS", None)
+    if github_actions:
+        os.environ["GITHUB_ACTIONS"] = "true"
+    try:
+        with contextlib.redirect_stdout(out):
+            rc = cml.main([], root=root)
+    finally:
+        os.environ.pop("GITHUB_ACTIONS", None)
+        if old is not None:
+            os.environ["GITHUB_ACTIONS"] = old
+    return rc, out.getvalue()
+
+
 def case_exit_codes_and_output_format():
+    # Outside Actions; the self-test itself runs in Actions, where main() annotates.
     with repository({"README.md": "# R\n\n[bad](missing.md)\n"}) as root:
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            rc = cml.main([], root=root)
+        rc, out = run_main(root, github_actions=False)
         assert rc == 1, f"exit code {rc} with a finding"
-        assert "README.md:3: broken link 'missing.md': no tracked file or folder 'missing.md'" in out.getvalue(), \
-            out.getvalue()
-        assert "1 markdown file(s) checked, 1 finding(s)" in out.getvalue(), out.getvalue()
+        assert "README.md:3: broken link 'missing.md': no tracked file or folder 'missing.md'" in out, out
+        assert "1 markdown file(s) checked, 1 finding(s)" in out, out
     with repository({"README.md": "# R\n\n[ok](#r)\n"}) as root:
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            rc = cml.main([], root=root)
-        assert rc == 0, f"exit code {rc} without findings: {out.getvalue()}"
-        assert "0 finding(s)" in out.getvalue(), out.getvalue()
+        rc, out = run_main(root, github_actions=False)
+        assert rc == 0, f"exit code {rc} without findings: {out}"
+        assert "0 finding(s)" in out, out
 
 
 def case_github_annotations():
     with repository({"docs/a.md": "# A\n[bad](b%20c.md)\n"}) as root:
-        out = io.StringIO()
-        old = os.environ.get("GITHUB_ACTIONS")
-        os.environ["GITHUB_ACTIONS"] = "true"
-        try:
-            with contextlib.redirect_stdout(out):
-                rc = cml.main([], root=root)
-        finally:
-            if old is None:
-                del os.environ["GITHUB_ACTIONS"]
-            else:
-                os.environ["GITHUB_ACTIONS"] = old
+        rc, out = run_main(root, github_actions=True)
         assert rc == 1
-        assert "::error file=docs/a.md,line=2::broken link 'b%2520c.md'" in out.getvalue(), out.getvalue()
+        assert "::error file=docs/a.md,line=2::broken link 'b%2520c.md'" in out, out
 
 
 CASES = [
