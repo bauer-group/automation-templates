@@ -65,9 +65,9 @@ runs:
   steps:
     - name: 🔍 Validate Template
       shell: bash
+      env:
+        TEMPLATE_PATH: ${{ inputs.template-path }}
       run: |
-        TEMPLATE_PATH="${{ inputs.template-path }}"
-        
         if [ ! -f "$TEMPLATE_PATH" ]; then
           echo "❌ Template file not found: $TEMPLATE_PATH"
           exit 1
@@ -126,8 +126,9 @@ runs:
           fi
         fi
 
-        # This becomes a step output that later run: bodies interpolate, so a
-        # metacharacter here would execute there. A version never contains one.
+        # This is written to GITHUB_OUTPUT as name=value, where a line break would
+        # start outputs of its own, and it is the version the README shows. A
+        # version never contains anything but these characters.
         if [[ ! "$CURRENT_VERSION" =~ ^[A-Za-z0-9._+-]+$ ]]; then
           echo "::error title=Invalid version::Resolved version '$CURRENT_VERSION' is not a plain version string (letters, digits, dot, underscore, plus, hyphen)."
           exit 1
@@ -203,62 +204,79 @@ runs:
     - name: 📝 Generate README
       id: generate
       shell: bash
+      # Every value reaches the script through the environment, never through
+      # its text: the project values are free text and a branch name may
+      # contain $ ` ; | & ( ). The template is filled in by Python, which
+      # inserts each value as it is, so no character in a value has a meaning.
+      env:
+        TEMPLATE_PATH: ${{ inputs.template-path }}
+        OUTPUT_PATH: ${{ inputs.output-path }}
+        FORCE_UPDATE: ${{ inputs.force-update }}
+        CURRENT_VERSION: ${{ steps.version-info.outputs.current_version }}
+        CURRENT_DATE: ${{ steps.dates.outputs.date }}
+        CURRENT_DATETIME: ${{ steps.dates.outputs.datetime }}
+        CURRENT_YEAR: ${{ steps.dates.outputs.year }}
+        REPO_FULL_NAME: ${{ steps.repo-info.outputs.repo_full_name }}
+        REPO_URL: ${{ steps.repo-info.outputs.repo_url }}
+        REPO_OWNER: ${{ steps.repo-info.outputs.repo_owner }}
+        REPO_NAME: ${{ steps.repo-info.outputs.repo_name }}
+        CURRENT_BRANCH: ${{ steps.repo-info.outputs.current_branch }}
+        INPUT_PROJECT_NAME: ${{ inputs.project-name }}
+        INPUT_COMPANY_NAME: ${{ inputs.company-name }}
+        INPUT_PROJECT_DESCRIPTION: ${{ inputs.project-description }}
+        INPUT_CONTACT_EMAIL: ${{ inputs.contact-email }}
+        INPUT_DOCUMENTATION_URL: ${{ inputs.documentation-url }}
+        INPUT_SUPPORT_URL: ${{ inputs.support-url }}
       run: |
-        TEMPLATE_PATH="${{ inputs.template-path }}"
-        OUTPUT_PATH="${{ inputs.output-path }}"
-        FORCE_UPDATE="${{ inputs.force-update }}"
-        
-        CURRENT_VERSION="${{ steps.version-info.outputs.current_version }}"
-        CURRENT_DATE="${{ steps.dates.outputs.date }}"
-        CURRENT_DATETIME="${{ steps.dates.outputs.datetime }}"
-        CURRENT_YEAR="${{ steps.dates.outputs.year }}"
-        REPO_FULL_NAME="${{ steps.repo-info.outputs.repo_full_name }}"
-        REPO_URL="${{ steps.repo-info.outputs.repo_url }}"
-        REPO_OWNER="${{ steps.repo-info.outputs.repo_owner }}"
-        REPO_NAME="${{ steps.repo-info.outputs.repo_name }}"
-        CURRENT_BRANCH="${{ steps.repo-info.outputs.current_branch }}"
-        
         echo "📝 Generating README..."
         echo "Template: $TEMPLATE_PATH"
         echo "Output: $OUTPUT_PATH"
         echo "Version: $CURRENT_VERSION"
         echo "Repository: $REPO_FULL_NAME"
-        
+
         # Create temporary file for processing
         TEMP_FILE="${OUTPUT_PATH}.tmp"
-        
-        # Start with template content and replace placeholders in chain
-        cat "$TEMPLATE_PATH" | \
-        sed "s|{{VERSION}}|$CURRENT_VERSION|g" | \
-        sed "s|{{DATE}}|$CURRENT_DATE|g" | \
-        sed "s|{{DATETIME}}|$CURRENT_DATETIME|g" | \
-        sed "s|{{YEAR}}|$CURRENT_YEAR|g" | \
-        sed "s|{{REPO_FULL_NAME}}|$REPO_FULL_NAME|g" | \
-        sed "s|{{REPO_URL}}|$REPO_URL|g" | \
-        sed "s|{{REPO_OWNER}}|$REPO_OWNER|g" | \
-        sed "s|{{REPO_NAME}}|$REPO_NAME|g" | \
-        sed "s|{{CURRENT_BRANCH}}|$CURRENT_BRANCH|g" > "$TEMP_FILE"
-        
-        # Replace input placeholders (only if provided)
-        if [ -n "${{ inputs.project-name }}" ]; then
-          sed "s|{{PROJECT_NAME}}|${{ inputs.project-name }}|g" "$TEMP_FILE" > "${TEMP_FILE}.new" && mv "${TEMP_FILE}.new" "$TEMP_FILE"
-        fi
-        if [ -n "${{ inputs.company-name }}" ]; then
-          sed "s|{{COMPANY_NAME}}|${{ inputs.company-name }}|g" "$TEMP_FILE" > "${TEMP_FILE}.new" && mv "${TEMP_FILE}.new" "$TEMP_FILE"
-        fi
-        if [ -n "${{ inputs.project-description }}" ]; then
-          sed "s|{{PROJECT_DESCRIPTION}}|${{ inputs.project-description }}|g" "$TEMP_FILE" > "${TEMP_FILE}.new" && mv "${TEMP_FILE}.new" "$TEMP_FILE"
-        fi
-        if [ -n "${{ inputs.contact-email }}" ]; then
-          sed "s|{{CONTACT_EMAIL}}|${{ inputs.contact-email }}|g" "$TEMP_FILE" > "${TEMP_FILE}.new" && mv "${TEMP_FILE}.new" "$TEMP_FILE"
-        fi
-        if [ -n "${{ inputs.documentation-url }}" ]; then
-          sed "s|{{DOCUMENTATION_URL}}|${{ inputs.documentation-url }}|g" "$TEMP_FILE" > "${TEMP_FILE}.new" && mv "${TEMP_FILE}.new" "$TEMP_FILE"
-        fi
-        if [ -n "${{ inputs.support-url }}" ]; then
-          sed "s|{{SUPPORT_URL}}|${{ inputs.support-url }}|g" "$TEMP_FILE" > "${TEMP_FILE}.new" && mv "${TEMP_FILE}.new" "$TEMP_FILE"
-        fi
-        
+
+        # One pass over the template: each {{NAME}} below is replaced by its value
+        # byte for byte, and an inserted value is never scanned again. The project
+        # placeholders are replaced only when their input is set; any other
+        # {{...}} is left as it is.
+        python3 - "$TEMPLATE_PATH" "$TEMP_FILE" <<'PYEOF'
+        import os
+        import re
+        import sys
+
+        ALWAYS = {
+            "VERSION": "CURRENT_VERSION",
+            "DATE": "CURRENT_DATE",
+            "DATETIME": "CURRENT_DATETIME",
+            "YEAR": "CURRENT_YEAR",
+            "REPO_FULL_NAME": "REPO_FULL_NAME",
+            "REPO_URL": "REPO_URL",
+            "REPO_OWNER": "REPO_OWNER",
+            "REPO_NAME": "REPO_NAME",
+            "CURRENT_BRANCH": "CURRENT_BRANCH",
+        }
+        IF_SET = {
+            "PROJECT_NAME": "INPUT_PROJECT_NAME",
+            "COMPANY_NAME": "INPUT_COMPANY_NAME",
+            "PROJECT_DESCRIPTION": "INPUT_PROJECT_DESCRIPTION",
+            "CONTACT_EMAIL": "INPUT_CONTACT_EMAIL",
+            "DOCUMENTATION_URL": "INPUT_DOCUMENTATION_URL",
+            "SUPPORT_URL": "INPUT_SUPPORT_URL",
+        }
+        values = {name: os.environ.get(var, "") for name, var in ALWAYS.items()}
+        values.update({name: os.environ[var] for name, var in IF_SET.items() if os.environ.get(var)})
+        values = {name.encode(): os.fsencode(value) for name, value in values.items()}
+
+        with open(sys.argv[1], "rb") as source:
+            template = source.read()
+        # A function as replacement: re.sub inserts its result as it is.
+        filled = re.sub(rb"\{\{([A-Z_]+)\}\}", lambda m: values.get(m.group(1), m.group(0)), template)
+        with open(sys.argv[2], "wb") as target:
+            target.write(filled)
+        PYEOF
+
         # Check if output file exists and compare
         CHANGES_DETECTED="true"
         if [ -f "$OUTPUT_PATH" ] && [ "$FORCE_UPDATE" != "true" ]; then
