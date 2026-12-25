@@ -58,22 +58,23 @@ jobs:
         github/workflows/examples/*/*.yml
         github/workflows/examples/*/*.yaml
 
+      # The latest actionlint release as of 2026-12-25. The module's default,
+      # 1.7.7, still accepts runner labels GitHub has retired (ubuntu-20.04,
+      # windows-2019, macos-13) and checks fewer action inputs: it passed 12
+      # findings here that 1.7.12 reports. 1.7.12 does not know yet that
+      # macos-14 was retired on 2026-11-02 either, so retired labels still
+      # need a manual check. Raise the version when a release ships, after
+      # fixing what it reports.
+      actionlint-version: '1.7.12'
+
       # copilot-requests: write is a real permission scope - GitHub documents it as
       # the way to authenticate the Copilot CLI from github.token, and it is what
       # replaced the retired models: read here. actionlint carries a hardcoded list
       # of scopes and has not learned this one as of 1.7.12, so it reports every
       # workflow that declares it. Remove this line once a release knows the scope.
       # https://docs.github.com/en/copilot/how-tos/copilot-cli/use-copilot-cli-in-actions
-      #
-      # job.check_run_id is a documented property of the job context. actionlint
-      # learned it in 1.7.8 (rhysd/actionlint#576); the pinned 1.7.7 rejects it.
-      # Upgrading is not a drop-in: 1.7.8 to 1.7.12 report unrelated findings in
-      # other workflows. The pattern is anchored to the job context's type, so
-      # only that property is let through. Remove it with the upgrade.
-      # https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#job-context
       ignore-patterns: |
         unknown permission scope "copilot-requests"
-        property "check_run_id" is not defined in object type \{container: \{id: string; network: string\}; services:
 
   action-tests:
     name: "🧪 Action Tests"

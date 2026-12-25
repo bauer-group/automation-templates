@@ -14,11 +14,6 @@ self-hosted-runner:
 paths:
   "**/*.yml":
     ignore:
-      # `models: read` is a real permission scope (GitHub Models). actionlint 1.7.7
-      # predates it and reports it as unknown. Remove this entry once actionlint
-      # ships support for it.
-      - 'unknown permission scope "models"'
-
       # `jobs.<job_id>.result` IS valid inside on.workflow_call.outputs.*.value -
       # the documented `jobs` context there exposes both `outputs` and `result`.
       # actionlint models only `outputs` (rhysd/actionlint#343, open since 2023 and
