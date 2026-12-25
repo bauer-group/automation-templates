@@ -24,9 +24,10 @@ inputs:
     required: false
     default: '16384'
   timeout-minutes:
-    description: 'Timeout for Claude response in minutes'
+    description: 'No effect: claude-code-action v1 has no timeout input and a composite action cannot limit its steps. Set timeout-minutes on the calling job instead.'
     required: false
     default: '30'
+    deprecationMessage: 'timeout-minutes has no effect. Set timeout-minutes on the job that uses this action instead.'
 
   # Behavior Configuration
   trigger-phrase:
@@ -467,7 +468,6 @@ runs:
         claude_code_oauth_token: ${{ inputs.claude-code-oauth-token }}
         anthropic_api_key: ${{ inputs.anthropic-api-key }}
         claude_args: '--model ${{ steps.config.outputs.model || inputs.model }}'
-        timeout_minutes: ${{ inputs.timeout-minutes }}
       env:
         CLAUDE_CONTEXT: ${{ steps.context.outputs.context }}
 

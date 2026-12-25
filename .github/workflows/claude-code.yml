@@ -19,7 +19,7 @@ on:
         required: false
         default: '16384'
       timeout-minutes:
-        description: 'Timeout in minutes'
+        description: 'Timeout of the Claude Code job in minutes'
         type: number
         required: false
         default: 30
@@ -166,18 +166,11 @@ on:
         description: 'Anthropic API key (alternative)'
         required: false
 
+    # claude-code-action v1 has no response, response URL or token count
+    # output, so this workflow cannot offer them either.
     outputs:
-      response:
-        description: 'Claude response text'
-        value: ${{ jobs.claude.outputs.response }}
-      response-url:
-        description: 'URL to posted comment'
-        value: ${{ jobs.claude.outputs.response-url }}
-      tokens-used:
-        description: 'Tokens used'
-        value: ${{ jobs.claude.outputs.tokens-used }}
       model-used:
-        description: 'Model used'
+        description: 'Model passed to Claude Code (--model)'
         value: ${{ jobs.claude.outputs.model-used }}
       trigger-type:
         description: 'Trigger type'
@@ -320,11 +313,11 @@ jobs:
     needs: validate
     if: needs.validate.outputs.should-respond == 'true'
     runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    # claude-code-action v1 dropped its timeout_minutes input; the upstream
+    # migration guide moves the limit to the job's timeout-minutes.
+    timeout-minutes: ${{ inputs.timeout-minutes }}
     outputs:
-      response: ${{ steps.claude.outputs.response }}
-      response-url: ${{ steps.claude.outputs.response-url }}
-      tokens-used: ${{ steps.claude.outputs.tokens-used }}
-      model-used: ${{ steps.claude.outputs.model-used }}
+      model-used: ${{ steps.config.outputs.model }}
       trigger-type: ${{ needs.validate.outputs.trigger-type }}
     steps:
       - name: 📥 Checkout Repository
@@ -393,7 +386,6 @@ jobs:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           claude_args: '--model ${{ steps.config.outputs.model }}'
-          timeout_minutes: ${{ inputs.timeout-minutes }}
 
       - name: 📊 Output Summary
         if: always()

@@ -81,7 +81,7 @@ jobs:
 |-----------|------|---------|-------------|
 | `model` | string | `opus` | Claude model: `opus`, `sonnet`, `haiku` |
 | `max-tokens` | string | `16384` | Maximum tokens for response |
-| `timeout-minutes` | number | `30` | Timeout for Claude response |
+| `timeout-minutes` | number | `30` | Timeout of the Claude Code job, in minutes |
 
 ### Trigger Configuration
 
@@ -280,11 +280,11 @@ permissions:
 
 | Output | Description |
 |--------|-------------|
-| `response` | Claude response text |
-| `response-url` | URL to the posted comment |
-| `tokens-used` | Number of tokens used |
-| `model-used` | Model used for response |
+| `model-used` | Model passed to Claude Code (`--model`) |
 | `trigger-type` | Type of trigger event |
+
+`anthropics/claude-code-action@v1` reports no response text, comment URL or
+token count, so the workflow has no such outputs.
 
 ## Examples
 
