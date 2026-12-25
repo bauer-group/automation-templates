@@ -241,7 +241,13 @@ runs:
         # byte for byte, and an inserted value is never scanned again. The project
         # placeholders are replaced only when their input is set; any other
         # {{...}} is left as it is.
-        python3 - "$TEMPLATE_PATH" "$TEMP_FILE" <<'PYEOF'
+        #
+        # -I (isolated mode): a script read from stdin would otherwise import from
+        # the current directory first - the caller's checkout - so a file there
+        # named like a module the script imports (re.py, for example) would be
+        # loaded instead. -I leaves the current directory, PYTHON* variables and
+        # user site-packages out; the script needs only the standard library.
+        python3 -I - "$TEMPLATE_PATH" "$TEMP_FILE" <<'PYEOF'
         import os
         import re
         import sys

@@ -23,6 +23,9 @@
 #     placeholders replaced, byte for byte, under the usual two-line header;
 #   - an inserted value is not scanned again for placeholders;
 #   - an empty project value leaves its placeholder as it is;
+#   - the generator imports only the standard library: a module named like one
+#     it imports, in the working directory (the caller's checkout) or on
+#     PYTHONPATH, is not loaded;
 #   - this repository's docs/README.template.MD renders with documentation.yml's
 #     default values exactly as the template says.
 #
@@ -37,12 +40,12 @@ ACTION_FILE="$SCRIPT_DIR/../action.yml"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
 
 [ -f "$ACTION_FILE" ] || { echo "FATAL: action.yml not found at $ACTION_FILE"; exit 1; }
-python3 -c 'import yaml' 2> /dev/null || { echo "FATAL: python3 with PyYAML is required"; exit 1; }
+python3 -I -c 'import yaml' 2> /dev/null || { echo "FATAL: python3 with PyYAML is required"; exit 1; }
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-python3 - "$ACTION_FILE" "$REPO_ROOT" "$BASH" "$WORK" <<'PYEOF'
+python3 -I - "$ACTION_FILE" "$REPO_ROOT" "$BASH" "$WORK" <<'PYEOF'
 import os
 import re
 import subprocess
@@ -82,10 +85,10 @@ def evaluate(expr, inputs, outputs):
     raise ValueError(f"the test does not know the expression {expr!r} - update it")
 
 
-def run_action(case, inputs, repository, ref_name):
+def run_action(case, inputs, repository, ref_name, extra_env=None):
     """Runs every step like the runner; returns (failed step or None, step outputs, log)."""
     outputs, workdir = {}, os.path.join(WORK, case)
-    base = dict(os.environ, GITHUB_REPOSITORY=repository, GITHUB_REF_NAME=ref_name)
+    base = dict(os.environ, GITHUB_REPOSITORY=repository, GITHUB_REF_NAME=ref_name, **(extra_env or {}))
     for number, step in enumerate(STEPS):
         def substitute(text):
             return EXPR.sub(lambda m: evaluate(m[1], inputs, outputs), text)
@@ -252,6 +255,27 @@ if step is None:
     compare("only {{COMPANY_NAME}} (default BAUER GROUP) of the project placeholders is replaced", "empty",
             "README.MD", expected_readme("docs/README.template.MD", TEMPLATE, outputs, REPOSITORY, "main",
                                          {"COMPANY_NAME": DEFAULTS["company-name"]}))
+
+print("a module named like one the generator imports is not loaded")
+# The working directory of a composite action's step is the caller's checkout.
+# re.py stands for any file there that is named like a standard module; the
+# generator must still use the standard library's.
+for case, where in (("shadow-cwd", "the working directory"), ("shadow-pythonpath", "a PYTHONPATH directory")):
+    prepare(case, "docs/README.template.MD", TEMPLATE, "README.MD")
+    marker = os.path.join(WORK, case, "module-from-" + case + "-was-imported")
+    module_dir = os.path.join(WORK, case) if case == "shadow-cwd" else os.path.join(WORK, case + "-lib")
+    os.makedirs(module_dir, exist_ok=True)
+    with open(os.path.join(module_dir, "re.py"), "w", encoding="utf-8") as handle:
+        handle.write(f"open({marker!r}, 'w').close()\nraise SystemExit(97)\n")
+    extra = {"PYTHONPATH": module_dir} if case == "shadow-pythonpath" else None
+    step, outputs, log = run_action(case, {"project-name": "Plain", "custom-version": "1.0.0"}, REPOSITORY, "main",
+                                    extra_env=extra)
+    check(f"re.py in {where}: every step succeeds", step is None, f"failed: {step}", *log.splitlines()[-5:])
+    check(f"re.py in {where}: it is not imported", not os.path.exists(marker))
+    if step is None:
+        compare(f"re.py in {where}: the README is the same", case, "README.MD",
+                expected_readme("docs/README.template.MD", TEMPLATE, outputs, REPOSITORY, "main",
+                                {"PROJECT_NAME": "Plain", "COMPANY_NAME": DEFAULTS["company-name"]}))
 
 print("this repository's README template")
 workflow = yaml.safe_load(open(os.path.join(REPO, ".github/workflows/documentation.yml"), encoding="utf-8"))
