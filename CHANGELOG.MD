@@ -4,6 +4,16 @@ All notable changes to this project are documented here. This file is maintained
 automatically by [semantic-release](https://github.com/semantic-release/semantic-release)
 on every release to `main`.
 
+## [11.14.0](https://github.com/bauer-group/automation-templates/compare/v11.13.10...v11.14.0) (2026-12-25)
+
+### 🚀 Features
+
+* **documentation:** added optional README value inputs ([8f50b5b](https://github.com/bauer-group/automation-templates/commit/8f50b5be9d7b15ca94fab0b1069f1358383b8365))
+
+### 🔧 Maintenance
+
+* **tools:** added an offline Markdown link checker ([4a347bb](https://github.com/bauer-group/automation-templates/commit/4a347bb7ee5b0e4a0dbac83bb40325a195fd5eea)), references [#anchor](https://github.com/bauer-group/automation-templates/issues/anchor)
+
 ## [11.13.10](https://github.com/bauer-group/automation-templates/compare/v11.13.9...v11.13.10) (2026-12-24)
 
 ### 🐛 Bug Fixes
