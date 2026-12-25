@@ -104,7 +104,7 @@ runs-on: 'ubuntu-latest'      # Linux
 # runs-on: 'windows-latest'   # Windows
 # runs-on: 'windows-2022'     # Specific Windows version
 # runs-on: 'macos-latest'     # macOS
-# runs-on: 'macos-14'         # Specific macOS version
+# runs-on: 'macos-15'         # Specific macOS version
 ```
 
 ### 2. JSON Array (Self-Hosted)

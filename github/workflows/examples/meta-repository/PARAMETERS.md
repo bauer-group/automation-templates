@@ -379,8 +379,8 @@ with:
 
 **Common Values:**
 - `ubuntu-latest` - Latest Ubuntu (recommended)
-- `ubuntu-22.04` - Ubuntu 22.04 LTS
-- `ubuntu-20.04` - Ubuntu 20.04 LTS
+- `ubuntu-24.04` - Ubuntu 24.04 LTS
+- `ubuntu-22.04` - Ubuntu 22.04 LTS (deprecated by GitHub, retired on 2027-04-17)
 - `windows-latest` - Latest Windows (not recommended)
 - `macos-latest` - Latest macOS (not recommended)
 

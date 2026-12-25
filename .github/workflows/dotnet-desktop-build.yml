@@ -188,7 +188,7 @@ on:
 
       # Runner Configuration
       runs-on:
-        description: 'Runner to use. Use string for GitHub-hosted (e.g., windows-latest, windows-2022, windows-2019) or JSON array for self-hosted (e.g., ["self-hosted", "windows"])'
+        description: 'Runner to use. Use string for GitHub-hosted (e.g., windows-latest, windows-2025, windows-2022) or JSON array for self-hosted (e.g., ["self-hosted", "windows"])'
         type: string
         required: false
         default: 'windows-latest'

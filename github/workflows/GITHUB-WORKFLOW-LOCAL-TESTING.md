@@ -72,9 +72,9 @@ Create a `.actrc` file in your repository root:
 
 # Use GitHub's larger runner image for better compatibility
 -P ubuntu-latest=catthehacker/ubuntu:act-latest
+-P ubuntu-26.04=catthehacker/ubuntu:act-26.04
 -P ubuntu-24.04=catthehacker/ubuntu:act-24.04
 -P ubuntu-22.04=catthehacker/ubuntu:act-22.04
--P ubuntu-20.04=catthehacker/ubuntu:act-20.04
 
 # Set platform for Windows runners (if needed)
 -P windows-latest=catthehacker/windows:act-latest
