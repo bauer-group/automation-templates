@@ -48,7 +48,27 @@ jobs:
     with:
       force-update: true
       custom-version: "1.0.0"
+      project-name: "My Project"
+      company-name: "My Company"
+      contact-email: "dev@example.com"
 ```
+
+**Inputs of `documentation.yml`** (when called with `uses:`):
+
+| Input | Default | Purpose |
+|-------|---------|---------|
+| `tag-name` | `''` | Version for `{{VERSION}}` when neither `custom-version` nor a tag ref gives one |
+| `force-update` | `false` | Write `README.MD` even when it did not change (always on for a tag ref) |
+| `custom-version` | `''` | Version for `{{VERSION}}` instead of the latest tag |
+| `runs-on` | `ubuntu-latest` | Runner label, or a JSON array of labels for self-hosted runners |
+| `project-name` | `Automation Templates` | Replaces `{{PROJECT_NAME}}` |
+| `company-name` | `BAUER GROUP` | Replaces `{{COMPANY_NAME}}` |
+| `project-description` | `Professional automation templates and workflows with modular, reusable components for GitHub repositories` | Replaces `{{PROJECT_DESCRIPTION}}` |
+| `contact-email` | `support@bauer-group.com` | Replaces `{{CONTACT_EMAIL}}` |
+| `documentation-url` | `https://github.com/bauer-group/automation-templates/wiki` | Replaces `{{DOCUMENTATION_URL}}` |
+| `support-url` | `https://github.com/bauer-group/automation-templates/issues` | Replaces `{{SUPPORT_URL}}` |
+
+The six project values default to this repository's own: a caller that leaves one out, or passes an empty string, gets the default, so pass your own wherever your template uses the placeholder. `python-semantic-release.yml` (`update-documentation`) calls the workflow without them. A value containing `"`, `` ` ``, `$`, `\`, `|`, `&` or a line break stops the run before the README is generated, because the generator pastes the values into a `sed` expression.
 
 ```yaml
 # Or use the action directly as a step

@@ -48,6 +48,39 @@ on:
         required: false
         type: string
         default: 'ubuntu-latest'
+      # The values of the project placeholders in docs/README.template.MD. The
+      # defaults are this repository's own; a caller that omits one, or passes '',
+      # gets that default (see README_* in the generate-documentation job).
+      project-name:
+        description: 'Replaces {{PROJECT_NAME}} in the README template'
+        required: false
+        type: string
+        default: 'Automation Templates'
+      company-name:
+        description: 'Replaces {{COMPANY_NAME}} in the README template'
+        required: false
+        type: string
+        default: 'BAUER GROUP'
+      project-description:
+        description: 'Replaces {{PROJECT_DESCRIPTION}} in the README template'
+        required: false
+        type: string
+        default: 'Professional automation templates and workflows with modular, reusable components for GitHub repositories'
+      contact-email:
+        description: 'Replaces {{CONTACT_EMAIL}} in the README template'
+        required: false
+        type: string
+        default: 'support@bauer-group.com'
+      documentation-url:
+        description: 'Replaces {{DOCUMENTATION_URL}} in the README template'
+        required: false
+        type: string
+        default: 'https://github.com/bauer-group/automation-templates/wiki'
+      support-url:
+        description: 'Replaces {{SUPPORT_URL}} in the README template'
+        required: false
+        type: string
+        default: 'https://github.com/bauer-group/automation-templates/issues'
 
 permissions:
   contents: write
@@ -69,7 +102,17 @@ jobs:
       validation_passed: ${{ steps.generate.outputs.validation_passed || steps.should-run.outputs.should_run == 'false' && 'skipped' || 'false' }}
       file_size: ${{ steps.generate.outputs.file_size }}
       unresolved_found: ${{ steps.generate.outputs.unresolved_found }}
-    
+    # The README values. On push, pull_request and workflow_dispatch the inputs
+    # context has no such key, and a caller may pass '' explicitly; both fall back
+    # to the same value as the input default.
+    env:
+      README_PROJECT_NAME: ${{ inputs.project-name || 'Automation Templates' }}
+      README_COMPANY_NAME: ${{ inputs.company-name || 'BAUER GROUP' }}
+      README_PROJECT_DESCRIPTION: ${{ inputs.project-description || 'Professional automation templates and workflows with modular, reusable components for GitHub repositories' }}
+      README_CONTACT_EMAIL: ${{ inputs.contact-email || 'support@bauer-group.com' }}
+      README_DOCUMENTATION_URL: ${{ inputs.documentation-url || 'https://github.com/bauer-group/automation-templates/wiki' }}
+      README_SUPPORT_URL: ${{ inputs.support-url || 'https://github.com/bauer-group/automation-templates/issues' }}
+
     steps:
       - name: 🚀 Checkout Repository
         uses: actions/checkout@v7
@@ -160,6 +203,27 @@ jobs:
           
           echo "✅ Template file found: $TEMPLATE_FILE"
 
+      # readme-generate pastes these values into a double-quoted sed expression
+      # with | as delimiter. A quote, backtick, $ or backslash would change the
+      # script, | breaks the expression and & inserts the placeholder itself, so
+      # such a value fails here, by name, instead of garbling the README.
+      - name: 🔍 Validate README Values
+        if: steps.should-run.outputs.should_run == 'true'
+        run: |
+          UNSAFE='["`$\\|&]'
+          INVALID=0
+          for VAR in README_PROJECT_NAME README_COMPANY_NAME README_PROJECT_DESCRIPTION \
+                     README_CONTACT_EMAIL README_DOCUMENTATION_URL README_SUPPORT_URL; do
+            VALUE="${!VAR}"
+            INPUT="${VAR#README_}"
+            INPUT="${INPUT//_/-}"
+            if [[ "$VALUE" =~ $UNSAFE || "$VALUE" == *$'\n'* || "$VALUE" == *$'\r'* ]]; then
+              echo "::error title=Invalid README value::Input '${INPUT,,}' contains a character the README generator cannot carry: \" \` \$ \\ | & or a line break."
+              INVALID=1
+            fi
+          done
+          exit "$INVALID"
+
       - name: 📝 Generate Professional README
         id: generate
         if: steps.should-run.outputs.should_run == 'true'
@@ -167,12 +231,12 @@ jobs:
         with:
           template-path: 'docs/README.template.MD'
           output-path: 'README.MD'
-          project-name: 'Automation Templates'
-          company-name: 'BAUER GROUP'
-          project-description: 'Professional automation templates and workflows with modular, reusable components for GitHub repositories'
-          contact-email: 'support@bauer-group.com'
-          documentation-url: 'https://github.com/bauer-group/automation-templates/wiki'
-          support-url: 'https://github.com/bauer-group/automation-templates/issues'
+          project-name: ${{ env.README_PROJECT_NAME }}
+          company-name: ${{ env.README_COMPANY_NAME }}
+          project-description: ${{ env.README_PROJECT_DESCRIPTION }}
+          contact-email: ${{ env.README_CONTACT_EMAIL }}
+          documentation-url: ${{ env.README_DOCUMENTATION_URL }}
+          support-url: ${{ env.README_SUPPORT_URL }}
           force-update: ${{ inputs.force-update || startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_call' }}
           custom-version: ${{ inputs.custom-version || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || inputs.tag-name || '' }}
 
