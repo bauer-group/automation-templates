@@ -84,7 +84,6 @@ jobs:
         id: build
         uses: bauer-group/automation-templates/.github/actions/zephyr-build@main
         with:
-          config-file: 'iot-device'
           zephyr-version: ${{ env.ZEPHYR_VERSION }}
           board: ${{ matrix.board }}
           build-type: 'release'
@@ -225,7 +224,6 @@ jobs:
       - name: ⚡ Build Performance Test
         uses: bauer-group/automation-templates/.github/actions/zephyr-build@main
         with:
-          config-file: 'iot-device'
           zephyr-version: ${{ env.ZEPHYR_VERSION }}
           board: 'native_posix'
           build-type: 'release'

@@ -57,6 +57,8 @@ Features:
 - Security and compliance validation
 - Automated release management
 
+Six steps of this example are placeholders that print sample results and test nothing: Network Protocol Tests, Power Consumption Analysis, Flash and Test Hardware, Memory Analysis, Stress Testing and Firmware Security Analysis. Replace them with your own commands before you rely on them.
+
 ## Usage Patterns
 
 ### For Rapid Prototyping
@@ -96,7 +98,6 @@ jobs:
   production-build:
     uses: bauer-group/automation-templates/.github/workflows/zephyr-build.yml@main
     with:
-      config-file: 'iot-device'
       boards: '["esp32", "nrf52840dk_nrf52840"]'
       build-types: '["release"]'
       run-tests: true
@@ -214,14 +215,17 @@ For real hardware-in-the-loop tests, write your own job with `runs-on` and `step
 
 ### 4. Add Custom Configuration
 
-Create `.github/config/zephyr-build/my-config.yml` and reference it:
+Use inputs. The `config-file` input only makes the template check that `.github/config/zephyr-build/<name>.yml` exists in your repository; it reads none of the file's settings, so a file of your own there changes nothing (see [Configuration System](../../../../docs/workflows/zephyr-build.md#configuration-system)):
 
 ```yaml
 jobs:
   build:
     uses: bauer-group/automation-templates/.github/workflows/zephyr-build.yml@main
     with:
-      config-file: 'my-config'
+      zephyr-version: '0.17.4'
+      build-types: '["release"]'
+      extra-cmake-args: '-DCONFIG_MY_FEATURE=y'
+      test-pattern: 'tests/my_tests/*'
 ```
 
 ## Advanced Scenarios
@@ -248,13 +252,14 @@ jobs:
     if: github.ref != 'refs/heads/main'
     uses: bauer-group/automation-templates/.github/workflows/zephyr-build.yml@main
     with:
-      config-file: 'development'
-      
+      build-types: '["debug"]'
+      extra-cmake-args: '-DCONFIG_LOG_DEFAULT_LEVEL=4'
+
   production:
     if: github.ref == 'refs/heads/main'
     uses: bauer-group/automation-templates/.github/workflows/zephyr-build.yml@main
     with:
-      config-file: 'production'
+      build-types: '["release"]'
 ```
 
 ### Multi-Repository Builds

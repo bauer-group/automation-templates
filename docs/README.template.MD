@@ -345,13 +345,13 @@ Enterprise-grade security scanning and compliance automation.
 
 ### ⚡ Zephyr RTOS Build System
 
-Complete automation for Zephyr Real-Time Operating System projects with multi-platform support and hardware testing.
+Complete automation for Zephyr Real-Time Operating System projects with multi-platform builds, Twister tests and coverage.
 
 | Component | Purpose | Usage |
 |-----------|---------|-------|
 | **🔧 zephyr-build action** | Multi-board Zephyr builds | Composite action with SDK setup, testing, coverage |
 | **🚀 zephyr-build workflow** | Complete Zephyr CI/CD | `uses: {{REPO_FULL_NAME}}/.github/workflows/zephyr-build.yml@main` |
-| **📋 Configuration Templates** | Pre-configured setups | `default`, `iot-device`, `embedded-system`, `sample-application` |
+| **📋 Configuration files** | Examples only: the template checks that the `config-file` exists and reads none of its settings | `default`, `iot-device`, `embedded-system`, `sample-application` |
 
 **Quick Start - Zephyr:**
 ```yaml
@@ -594,7 +594,7 @@ jobs:
 | **🟢 Node.js Build** | Available | Node.js and npm/yarn automation | `uses: {{REPO_FULL_NAME}}/.github/workflows/nodejs-build.yml@main` |
 | **🟢 PHP Build** | Available | PHP and Composer automation | `uses: {{REPO_FULL_NAME}}/.github/workflows/php-build.yml@main` |
 | **🟢 Makefile Build** | Available | Makefile-based build automation | `uses: {{REPO_FULL_NAME}}/.github/workflows/makefile-build.yml@main` |
-| **🟢 Zephyr RTOS** | Available | Real-time OS build automation with hardware testing | `uses: {{REPO_FULL_NAME}}/.github/workflows/zephyr-build.yml@main` |
+| **🟢 Zephyr RTOS** | Available | Real-time OS build automation with Twister tests | `uses: {{REPO_FULL_NAME}}/.github/workflows/zephyr-build.yml@main` |
 | **🟢 ESP32** | Available | ESP32 microcontroller builds with ESP-IDF | `uses: {{REPO_FULL_NAME}}/.github/workflows/esp32-build.yml@main` |
 | **🟢 STM32** | Available | STM32 microcontroller builds (Makefile/CMake/CubeIDE) | `uses: {{REPO_FULL_NAME}}/.github/workflows/stm32-build.yml@main` |
 | **🟢 PlatformIO** | Available | Cross-platform embedded development | `uses: {{REPO_FULL_NAME}}/.github/workflows/platformio-build.yml@main` |
@@ -768,9 +768,6 @@ export default {
    # Edit Python configuration  
    vim pyproject.toml  # Configure semantic release
    
-   # Edit Zephyr configuration
-   vim .github/config/zephyr-build/iot-device.yml
-   
    # Update commit linting rules
    vim .github/config/commitlint.config.mjs
    ```
@@ -880,7 +877,6 @@ jobs:
   zephyr:
     uses: {{REPO_FULL_NAME}}/.github/workflows/zephyr-build.yml@main
     with:
-      config-file: 'iot-device'
       boards: '["esp32", "nucleo_f429zi", "nrf52840dk_nrf52840"]'
       build-types: '["debug", "release"]'
       run-tests: true
@@ -1122,7 +1118,7 @@ gh auth status --show-token
 - [🐍 **Python Build System**](docs/workflows/python-build.md) - Python application builds and testing
 - [🐍 **Python Semantic Release System**](docs/workflows/python-semantic-release.md) - Modern Python CI/CD with semantic versioning
 - [📦 **Semantic Release Config Contract**](docs/workflows/semantic-release-config.md) - What a repository's `semantic-release.json` actually controls, and what is silently ignored
-- [⚡ **Zephyr RTOS Build System**](docs/workflows/zephyr-build.md) - Real-time OS automation with hardware testing
+- [⚡ **Zephyr RTOS Build System**](docs/workflows/zephyr-build.md) - Real-time OS build and Twister test automation
 - [📟 **ESP32 Build System**](docs/workflows/esp32-build.md) - ESP32 microcontroller automation with ESP-IDF
 - [🔧 **STM32 Build System**](docs/workflows/stm32-build.md) - STM32 microcontroller automation
 - [⚡ **PlatformIO Build System**](docs/workflows/platformio-build.md) - Cross-platform embedded development
@@ -1190,7 +1186,7 @@ gh auth status --show-token
 
 - [🔍 **Docker Base Image Monitor Configuration**](.github/config/docker-base-image-monitor/README.md) - Config schema, example and setup guide
 - [🐳 **Dependabot Configuration**](.github/config/docker-maintenance-dependabot/dependabot.yml) - `dependabot.yml` template for base image updates
-- [⚡ **Zephyr Configurations**](.github/config/zephyr-build/) - Zephyr RTOS build configuration templates
+- [⚡ **Zephyr Configurations**](.github/config/zephyr-build/) - Example files only; zephyr-build reads none of their settings
 - [📟 **ESP32 Configurations**](.github/config/esp32-build/) - ESP32 build configuration templates
 - [🔧 **STM32 Configurations**](.github/config/stm32-build/) - STM32 build configuration templates
 - [⚡ **PlatformIO Configurations**](.github/config/platformio-build/) - PlatformIO build configuration templates

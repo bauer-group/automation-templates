@@ -1,19 +1,19 @@
 # Zephyr RTOS Build System
 
-Comprehensive automation system for Zephyr Real-Time Operating System projects with support for multi-platform builds, hardware testing, and embedded system compliance.
+Comprehensive automation system for Zephyr Real-Time Operating System projects with support for multi-platform builds, Twister tests, coverage and compliance checks.
 
 ## Overview
 
-The Zephyr Build System provides enterprise-grade CI/CD automation for Zephyr RTOS applications, supporting embedded systems, IoT devices, and real-time applications with comprehensive testing, compliance checks, and hardware validation.
+The Zephyr Build System provides enterprise-grade CI/CD automation for Zephyr RTOS applications, supporting embedded systems, IoT devices, and real-time applications with Twister tests, coverage, compliance checks and static analysis.
 
 ### Key Features
 
 - **Multi-Platform Support**: Linux, macOS, and Windows runners
 - **Hardware Testing**: an opt-in `hardware-test` job (`enable-hardware-test`, default `false`) on a self-hosted runner for `nucleo`, `esp32` and `nrf` boards; it does not flash or test yet (see [Hardware Testing](#hardware-testing))
-- **Compliance Checks**: Code style, commit format, and embedded standards
+- **Compliance Checks**: Zephyr's compliance script (code style, commit format) on pull requests
 - **Security Scanning**: License compliance, plus secret detection with Gitleaks (opt-in)
 - **Coverage Analysis**: Code coverage with multiple output formats
-- **Static Analysis**: Advanced code quality and safety analysis
+- **Static Analysis**: sparse and checkpatch (opt-in)
 - **Artifact Management**: Binary generation and automated uploads
 
 ## Quick Start
@@ -54,7 +54,6 @@ jobs:
   iot-build:
     uses: bauer-group/automation-templates/.github/workflows/zephyr-build.yml@main
     with:
-      config-file: 'iot-device'
       boards: '["esp32", "esp32s3", "nrf52840dk_nrf52840"]'
       build-types: '["release"]'
       run-tests: true
@@ -78,7 +77,6 @@ jobs:
   embedded:
     uses: bauer-group/automation-templates/.github/workflows/zephyr-build.yml@main
     with:
-      config-file: 'embedded-system'
       boards: '["nucleo_f429zi", "frdm_k64f", "mimxrt1064_evk"]'
       build-types: '["release"]'
       run-tests: true
@@ -90,49 +88,44 @@ jobs:
 
 ## Configuration System
 
+Everything the template does is set through its inputs (see [Workflow Inputs](#workflow-inputs)). The `config-file` input configures nothing:
+
+- **What is checked:** whether `.github/config/zephyr-build/<config-file>.yml` (default `default.yml`) exists, relative to the root of the checked-out repository - the repository that calls the template. `application-path` does not change where it looks.
+- **If it exists:** the action logs its path. **If it is missing:** the action logs "Using default Zephyr configuration". Neither case fails the build or changes it.
+- **What is read:** nothing. No step reads the file's content, so SDK versions, CMake arguments, test, coverage, compliance or hardware settings in it have no effect.
+
 ### Available Configurations
 
-| Configuration | Use Case | Key Features |
-|---------------|----------|---------------|
-| **default** | General Zephyr applications | Standard build, basic testing |
-| **iot-device** | IoT and connected devices | WiFi/Bluetooth, network testing, power optimization |
-| **embedded-system** | Industrial/automotive systems | Safety compliance, real-time testing, extended validation |
-| **sample-application** | Demos and learning projects | Interactive features, educational documentation |
+This repository keeps four files in `.github/config/zephyr-build/`: `default.yml`, `iot-device.yml`, `embedded-system.yml` and `sample-application.yml`. They are not presets. The template reads none of their settings, and a calling repository does not get them: the check above looks in the caller's own checkout, and `tools/deploy_automations.py` does not copy them.
 
 ### Custom Configuration
 
-Create `.github/config/zephyr-build/my-config.yml`:
+A file of your own in `.github/config/zephyr-build/` changes nothing either. Set the inputs instead:
+
+| To set | Input |
+|--------|-------|
+| Zephyr SDK version (`latest` installs 0.17.4) | `zephyr-version` |
+| Boards and build types (`debug`, `release`, `size_optimized`) | `boards`, `build-types` |
+| Kconfig options and other CMake arguments | `extra-cmake-args` |
+| West manifest | `west-config-path` |
+| Twister tests | `run-tests`, `test-pattern` |
+| Coverage | `enable-coverage` |
+| Compliance check, license check and secret scan | `run-compliance`, `security-scan-engine` |
+| Static analysis | `static-analysis` |
+| Hardware test job | `enable-hardware-test` |
 
 ```yaml
-zephyr:
-  sdk_version: "0.17.4"
-  default_board: "my_custom_board"
-  build_type: "release"
-
-build:
-  cmake_args:
-    - "-DCONFIG_MY_FEATURE=y"
-    - "-DCONFIG_CUSTOM_DRIVER=y"
-  extra_flags:
-    - "-Os"
-  treat_warnings_as_errors: true
-
-testing:
-  enabled: true
-  test_pattern: "tests/my_tests/*"
-  platforms: ["my_board", "qemu_x86"]
-
-coverage:
-  enabled: true
-  target_coverage: 80
-
-quality:
-  compliance_checks: true
-  static_analysis: true
-  misra_compliance: true
-
-# No hardware: section - hardware testing is not configured in this file,
-# see "Hardware Testing" below
+jobs:
+  zephyr:
+    uses: bauer-group/automation-templates/.github/workflows/zephyr-build.yml@main
+    with:
+      zephyr-version: '0.17.4'
+      boards: '["my_custom_board", "qemu_x86"]'
+      build-types: '["release"]'
+      extra-cmake-args: '-DCONFIG_MY_FEATURE=y -DCONFIG_CUSTOM_DRIVER=y'
+      test-pattern: 'tests/my_tests/*'
+      enable-coverage: true
+      static-analysis: true
 ```
 
 ## Component Architecture
@@ -166,7 +159,7 @@ Core composite action for building Zephyr applications:
 
 | Input | Description | Default | Required |
 |-------|-------------|---------|----------|
-| `config-file` | Configuration template name | `default` | No |
+| `config-file` | Name of a file in `.github/config/zephyr-build/` that is only checked for existence; none of its settings are read (see [Configuration System](#configuration-system)) | `default` | No |
 | `zephyr-version` | Zephyr SDK version | `latest` | No |
 | `boards` | Target boards JSON array | `["qemu_x86"]` | No |
 | `build-types` | Build types JSON array | `["debug"]` | No |
@@ -232,7 +225,7 @@ See [Self-Hosted Runner Documentation](../self-hosted-runners.md) for details.
 ### Adding Custom Boards
 
 1. **Board Definition**: Ensure board is supported by Zephyr
-2. **Configuration**: Add board-specific settings in config files
+2. **Configuration**: Keep board-specific Kconfig and devicetree settings in the application; the template has no per-board settings
 3. **Testing**: the template's opt-in `hardware-test` job starts only for board names containing `nucleo`, `esp32` or `nrf`; test other boards in a job of your own
 4. **Documentation**: Update board support documentation
 
@@ -240,69 +233,39 @@ See [Self-Hosted Runner Documentation](../self-hosted-runners.md) for details.
 
 ### Test Categories
 
-#### Unit Tests
-- Individual function testing
-- Mock-based testing
-- Component isolation
+The template runs the checks below and nothing else; which tests exist (unit, integration, ...) depends on the test suites in your repository.
 
-#### Integration Tests
-- Module interaction testing
-- System integration
-- Cross-platform compatibility
+#### Twister Tests
 
-#### Hardware Tests
-- Real hardware validation
-- GPIO functionality
-- Communication protocols
-- Power management
+With `run-tests` (default `true`) each build job runs Twister after the build: `twister --platform <board> --testsuite-root .` in `application-path`, limited to `--test <test-pattern>` when `test-pattern` is set (default `tests/*`). With `enable-coverage` Twister runs with `--coverage`.
 
 #### Compliance Tests
-- Code style validation
-- Commit message format
-- Documentation standards
-- Security compliance
 
-### Test Configuration
+With `run-compliance` (default `true`) each build job runs Zephyr's `scripts/ci/check_compliance.py` over the commits of the pull request; on other events it skips the check with a note. The same input runs the Security & Compliance job (see [Security and Compliance](#security-and-compliance)).
 
-```yaml
-testing:
-  enabled: true
-  twister_enabled: true
-  test_pattern: "tests/kernel/* tests/drivers/*"
-  timeout: 600
-  platforms: ["native_posix", "qemu_x86", "nucleo_f429zi"]
-  
-  # Test categories
-  unit_tests: true
-  integration_tests: true
-  benchmark_tests: true
-  stress_tests: true
-  real_time_tests: true
-```
+#### Static Analysis
+
+With `static-analysis` (default `false`, Linux runners only) each build job runs `west build -t sparse` when sparse is installed and, on pull requests, `checkpatch.pl` over the changed `.c` and `.h` files; checkpatch findings do not fail the job.
+
+#### Hardware Tests
+
+The template runs no hardware tests. Its opt-in `hardware-test` job downloads the build artifact and prints the flashing tool for the board family; it neither flashes a board nor tests on it (see [Hardware Testing](#hardware-testing)). GPIO, communication, power or other on-target tests need a job of your own on a runner with the boards attached.
 
 ## Coverage Analysis
 
 ### Coverage Configuration
 
-```yaml
-coverage:
-  enabled: true
-  format: ["html", "xml", "json"]
-  target_coverage: 85
-  exclude_patterns:
-    - "tests/*"
-    - "samples/*"
-    - "build/*"
-```
+`enable-coverage: true` is the only switch. The build then adds `-DCONFIG_COVERAGE=y -DCONFIG_COVERAGE_GCOV=y`, Twister runs with `--coverage`, and gcovr writes the reports from `build/` to `coverage-report/` in `application-path`. No coverage threshold is enforced and no paths are excluded.
 
 ### Coverage Reports
 
-The system generates comprehensive coverage reports:
+The coverage step writes these reports, and the template uploads them:
 
 - **HTML Report**: Interactive web-based coverage visualization
 - **XML Report**: Machine-readable format for CI integration
 - **JSON Report**: Programmatic access to coverage data
-- **Codecov Integration**: Automatic upload to Codecov service
+- **Artifact**: `coverage-report-<board>-<build-type>`, kept for 30 days
+- **Codecov Integration**: Upload of `coverage.xml` to Codecov; an upload error does not fail the job
 
 ## Hardware Testing
 
@@ -329,58 +292,18 @@ A job that calls the template cannot set `runs-on`. For real hardware-in-the-loo
 
 ### Security Features
 
-- **Secret Scanning**: Automated detection of exposed secrets
-- **Dependency Scanning**: Vulnerability analysis of dependencies
-- **Code Analysis**: Static analysis for security issues
-- **Firmware Signing**: Support for signed firmware images
+The Security & Compliance job runs with `run-compliance` (default `true`):
+
+- **License Compliance**: the `license-compliance` action with the allowed licenses Apache-2.0, MIT, BSD-3-Clause and BSD-2-Clause
+- **Secret Scanning**: Gitleaks over the git history, opt-in with `security-scan-engine: 'gitleaks'` (see the note under [Workflow Inputs](#workflow-inputs))
 
 ### Compliance Standards
 
-| Standard | Description | Configuration |
-|----------|-------------|---------------|
-| **MISRA C** | Automotive software guidelines | `misra_compliance: true` |
-| **ISO 26262** | Automotive functional safety | `iso26262_compliance: true` |
-| **IEC 61508** | Industrial safety standard | `iec61508_compliance: true` |
-
-### Compliance Configuration
-
-```yaml
-safety:
-  iso26262_compliance: true
-  iec61508_compliance: true
-  misra_c_compliance: true
-  
-  # Safety analysis
-  hazard_analysis: true
-  fmea_analysis: true
-  fault_injection: true
-```
+The template does not check MISRA C, ISO 26262 or IEC 61508, does not scan dependencies for vulnerabilities and does not sign firmware. No input or configuration file turns such checks on; run them in a job of your own.
 
 ## Performance Analysis
 
-### Performance Metrics
-
-- **Memory Usage**: Flash and RAM consumption analysis
-- **Execution Time**: Performance profiling and benchmarks
-- **Code Size**: Binary size tracking and optimization
-- **Boot Time**: System startup performance
-- **Real-Time**: Interrupt latency and timing analysis
-
-### Performance Configuration
-
-```yaml
-performance:
-  memory_analysis: true
-  code_size_tracking: true
-  execution_profiling: true
-  interrupt_latency: true
-  
-  # Thresholds
-  max_flash_size: "512KB"
-  max_ram_size: "192KB"
-  max_boot_time: "2s"
-  max_interrupt_latency: "10us"
-```
+The template measures only the build time: the action logs it as `build-time`, and with `run-tests` the template's `test-results` output includes it. It does not analyse memory use, boot time or interrupt latency. The build artifact contains `zephyr.map`, from which flash and RAM use can be read in a job of your own.
 
 ## Artifacts and Reports
 
@@ -397,20 +320,7 @@ performance:
 
 ### Artifact Configuration
 
-```yaml
-artifacts:
-  enabled: true
-  retention_days: 30
-  compression: true
-  
-  include:
-    - "build/zephyr/*.bin"
-    - "build/zephyr/*.hex"
-    - "build/zephyr/*.elf"
-    - "build/zephyr/zephyr.map"
-    - "coverage-report/**"
-    - "**/*.log"
-```
+`upload-artifacts` (default `true`) is the only switch. The action collects the binaries, map, device tree, test reports and build logs above (logs from `build/` only) with a `build-summary.txt` into `zephyr-artifacts/` in `application-path`, and the template uploads that folder as `zephyr-build-<os>-<board>-<build-type>`, kept for 30 days; coverage reports are a separate artifact (see [Coverage Reports](#coverage-reports)). Contents and retention are fixed in the template.
 
 ## Advanced Features
 
@@ -441,7 +351,6 @@ jobs:
     
     uses: bauer-group/automation-templates/.github/workflows/zephyr-build.yml@main
     with:
-      config-file: 'embedded-system'
       boards: '["nucleo_f429zi"]'
       # opt-in: with a 'nucleo' board this starts the template's hardware-test
       # job once the build succeeded (see Hardware Testing)
@@ -509,7 +418,6 @@ jobs:
   debug:
     uses: bauer-group/automation-templates/.github/workflows/zephyr-build.yml@main
     with:
-      config-file: 'debug'  # Create debug-specific config
       extra-cmake-args: '-DCONFIG_LOG_DEFAULT_LEVEL=4'
 ```
 
@@ -543,7 +451,6 @@ jobs:
     if: github.ref == 'refs/heads/main'
     uses: bauer-group/automation-templates/.github/workflows/zephyr-build.yml@main
     with:
-      config-file: 'iot-device'
       boards: '["esp32", "esp32s3", "nrf52840dk_nrf52840"]'
       build-types: '["debug", "release"]'
       run-tests: true
@@ -557,7 +464,6 @@ jobs:
     if: github.event_name == 'schedule'
     uses: bauer-group/automation-templates/.github/workflows/zephyr-build.yml@main
     with:
-      config-file: 'embedded-system'
       boards: '["esp32", "nucleo_f429zi", "nrf52840dk_nrf52840", "frdm_k64f"]'
       build-types: '["debug", "release", "size_optimized"]'
       run-tests: true
@@ -574,11 +480,8 @@ jobs:
 ```
 my-zephyr-project/
 ├── .github/
-│   ├── workflows/
-│   │   └── zephyr-ci.yml
-│   └── config/
-│       └── zephyr-build/
-│           └── my-config.yml
+│   └── workflows/
+│       └── zephyr-ci.yml
 ├── src/                    # Application source
 ├── include/               # Header files
 ├── tests/                 # Test files
@@ -592,8 +495,8 @@ my-zephyr-project/
 
 ### Configuration Management
 
-1. **Environment-Specific Configs**: Create separate configs for development, testing, and production
-2. **Board-Specific Settings**: Customize settings per target board
+1. **Environment-Specific Builds**: Call the template from separate jobs with different inputs (for example `build-types`, `extra-cmake-args`) for development, testing and production
+2. **Board-Specific Settings**: Keep them in the application (per-board Kconfig fragments and devicetree overlays); the template applies the same inputs to every board
 3. **Feature Flags**: Use CMake options for conditional features
 4. **Version Pinning**: Pin Zephyr SDK versions for reproducible builds
 
@@ -602,7 +505,7 @@ my-zephyr-project/
 1. **Pyramid Testing**: More unit tests, fewer integration tests, minimal hardware tests
 2. **Continuous Testing**: Run basic tests on every commit
 3. **Comprehensive Testing**: Full test suite on main branch
-4. **Hardware Validation**: Critical path testing on real hardware
+4. **Hardware Validation**: Critical path testing on real hardware, in a job of your own (the template does not test on hardware)
 
 ### Security Practices
 
@@ -616,7 +519,7 @@ my-zephyr-project/
 ### From Manual Builds
 
 1. **Assessment**: Analyze current build process
-2. **Configuration**: Create appropriate config file
+2. **Configuration**: Map your build settings to the template's inputs
 3. **Testing**: Start with basic workflow
 4. **Enhancement**: Add advanced features gradually
 5. **Hardware**: Integrate hardware testing last

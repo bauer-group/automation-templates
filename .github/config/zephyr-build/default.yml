@@ -1,5 +1,11 @@
 # Default Zephyr RTOS Build Configuration
 # Standard configuration for Zephyr applications
+#
+# Not read: zephyr-build.yml and the zephyr-build action only check that
+# .github/config/zephyr-build/<config-file>.yml exists in the checked-out
+# (calling) repository and read none of its settings, so nothing in this
+# file has an effect. Set the workflow inputs instead - see
+# docs/workflows/zephyr-build.md#configuration-system.
 
 zephyr:
   # SDK Configuration

@@ -8,7 +8,7 @@ branding:
 
 inputs:
   config-file:
-    description: 'Configuration file name from .github/config/zephyr-build/ (without .yml extension)'
+    description: 'Name of a file in .github/config/zephyr-build/ (without .yml extension) in the checked-out repository. Only checked for existence and logged; none of its settings are read.'
     required: false
     default: 'default'
   

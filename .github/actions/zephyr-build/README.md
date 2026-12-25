@@ -31,7 +31,6 @@ Professional GitHub Action for building, testing, and validating Zephyr Real-Tim
 - name: ⚡ Build IoT Device Firmware
   uses: bauer-group/automation-templates/.github/actions/zephyr-build@main
   with:
-    config-file: 'iot-device'
     zephyr-version: '0.17.4'
     board: 'esp32'
     build-type: 'release'
@@ -46,7 +45,6 @@ Professional GitHub Action for building, testing, and validating Zephyr Real-Tim
 - name: ⚡ Build Production Firmware
   uses: bauer-group/automation-templates/.github/actions/zephyr-build@main
   with:
-    config-file: 'embedded-system'
     board: 'nucleo_f429zi'
     build-type: 'release'
     run-tests: true
@@ -62,7 +60,7 @@ Professional GitHub Action for building, testing, and validating Zephyr Real-Tim
 
 | Input | Description | Default | Required |
 |-------|-------------|---------|----------|
-| `config-file` | Configuration template name (without .yml) | `default` | No |
+| `config-file` | Name of a file in `.github/config/zephyr-build/` (without .yml) that is only checked for existence; none of its settings are read | `default` | No |
 | `zephyr-version` | Zephyr SDK version (e.g., 0.17.4, latest) | `latest` | No |
 | `board` | Target board for building | `qemu_x86` | No |
 | `application-path` | Path to Zephyr application directory | `.` | No |
@@ -124,46 +122,9 @@ Professional GitHub Action for building, testing, and validating Zephyr Real-Tim
 
 ## Configuration Templates
 
-### Available Templates
+The action reads no configuration template. It checks whether `.github/config/zephyr-build/<config-file>.yml` exists in the root of the checked-out repository and logs the result ("Using default Zephyr configuration" when it is missing); it never fails on it and reads none of the file's settings. The four files in this repository (`default`, `iot-device`, `embedded-system`, `sample-application`) are not presets, and a file of your own changes nothing either.
 
-| Template | Use Case | Key Features |
-|----------|----------|--------------|
-| `default` | General applications | Standard build, basic testing |
-| `iot-device` | IoT and connected devices | WiFi/Bluetooth, network testing, power optimization |
-| `embedded-system` | Industrial/automotive | Safety compliance, real-time testing, MISRA |
-| `sample-application` | Demos and learning | Interactive features, educational docs |
-
-### Custom Configuration
-
-Create `.github/config/zephyr-build/my-config.yml`:
-
-```yaml
-zephyr:
-  sdk_version: "0.17.4"
-  default_board: "my_board"
-  build_type: "release"
-
-build:
-  cmake_args:
-    - "-DCONFIG_MY_FEATURE=y"
-  extra_flags:
-    - "-Os"
-  treat_warnings_as_errors: true
-
-testing:
-  enabled: true
-  twister_enabled: true
-  test_pattern: "tests/my_tests/*"
-  platforms: ["my_board", "qemu_x86"]
-
-coverage:
-  enabled: true
-  target_coverage: 85
-
-quality:
-  compliance_checks: true
-  static_analysis: true
-```
+Set the inputs instead: `zephyr-version`, `board`, `build-type`, `extra-cmake-args` (Kconfig options and other CMake arguments), `west-config-path`, `run-tests`, `test-pattern`, `enable-coverage`, `run-compliance`, `static-analysis`. See [Configuration System](../../../docs/workflows/zephyr-build.md#configuration-system).
 
 ## Advanced Usage
 
@@ -198,7 +159,6 @@ steps:
 - name: Production Build
   uses: bauer-group/automation-templates/.github/actions/zephyr-build@main
   with:
-    config-file: 'embedded-system'
     zephyr-version: '0.17.4'
     board: 'nucleo_f429zi'
     build-type: 'release'
@@ -292,7 +252,7 @@ Cache keys include:
 - Platform (Linux/macOS/Windows)
 - Zephyr version
 - Target board
-- Configuration file hashes
+- Hashes of all `west.yml`, `CMakeLists.txt` and `prj.conf` files
 
 ## Error Handling
 
