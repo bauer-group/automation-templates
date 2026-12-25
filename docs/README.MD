@@ -68,7 +68,7 @@ jobs:
 | `documentation-url` | `https://github.com/bauer-group/automation-templates/wiki` | Replaces `{{DOCUMENTATION_URL}}` |
 | `support-url` | `https://github.com/bauer-group/automation-templates/issues` | Replaces `{{SUPPORT_URL}}` |
 
-The six project values default to this repository's own: a caller that leaves one out, or passes an empty string, gets the default, so pass your own wherever your template uses the placeholder. `python-semantic-release.yml` (`update-documentation`) calls the workflow without them. A value containing `"`, `` ` ``, `$`, `\`, `|`, `&` or a line break stops the run before the README is generated, because the generator pastes the values into a `sed` expression.
+The six project values default to this repository's own: a caller that leaves one out, or passes an empty string, gets the default, so pass your own wherever your template uses the placeholder. `python-semantic-release.yml` (`update-documentation`) calls the workflow without them. Every value is inserted as it is, whatever characters it contains (`Smith & Co` included): the generator reads the values from its environment, never from its script text.
 
 ```yaml
 # Or use the action directly as a step

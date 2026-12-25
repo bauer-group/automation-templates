@@ -203,27 +203,9 @@ jobs:
           
           echo "✅ Template file found: $TEMPLATE_FILE"
 
-      # readme-generate pastes these values into a double-quoted sed expression
-      # with | as delimiter. A quote, backtick, $ or backslash would change the
-      # script, | breaks the expression and & inserts the placeholder itself, so
-      # such a value fails here, by name, instead of garbling the README.
-      - name: 🔍 Validate README Values
-        if: steps.should-run.outputs.should_run == 'true'
-        run: |
-          UNSAFE='["`$\\|&]'
-          INVALID=0
-          for VAR in README_PROJECT_NAME README_COMPANY_NAME README_PROJECT_DESCRIPTION \
-                     README_CONTACT_EMAIL README_DOCUMENTATION_URL README_SUPPORT_URL; do
-            VALUE="${!VAR}"
-            INPUT="${VAR#README_}"
-            INPUT="${INPUT//_/-}"
-            if [[ "$VALUE" =~ $UNSAFE || "$VALUE" == *$'\n'* || "$VALUE" == *$'\r'* ]]; then
-              echo "::error title=Invalid README value::Input '${INPUT,,}' contains a character the README generator cannot carry: \" \` \$ \\ | & or a line break."
-              INVALID=1
-            fi
-          done
-          exit "$INVALID"
-
+      # The README values need no check: readme-generate reads them from its
+      # environment and inserts each one as it is, whatever it contains (pinned
+      # by .github/actions/readme-generate/tests/literal-values.test.sh).
       - name: 📝 Generate Professional README
         id: generate
         if: steps.should-run.outputs.should_run == 'true'
