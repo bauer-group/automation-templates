@@ -215,6 +215,10 @@ security:
   stack_canaries: true
 
 # Hardware Testing
+# Not read: neither zephyr-build.yml nor the zephyr-build action reads this
+# section, so enabled, runners and boards change nothing. The workflow's
+# hardware-test job runs on [self-hosted, zephyr-hardware] when a board
+# name contains nucleo, esp32 or nrf - see docs/workflows/zephyr-build.md.
 hardware:
   enabled: true
   runners: ["nucleo-runner", "frdm-runner", "custom-hw-runner"]

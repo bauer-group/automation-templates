@@ -9,7 +9,6 @@ Professional GitHub Action for building, testing, and validating Zephyr Real-Tim
 - 🔨 **Multi-Platform Builds** - Linux, macOS, and Windows support
 - 🧪 **Comprehensive Testing** - Twister test runner with coverage analysis
 - 🛡️ **Quality Assurance** - Compliance checks, static analysis, and code quality
-- 🔌 **Hardware Support** - Real hardware flashing and testing capabilities
 - 📊 **Rich Reporting** - Detailed build reports, coverage, and artifacts
 - 📂 **Intelligent Caching** - Smart caching of SDK and build artifacts
 
@@ -334,18 +333,19 @@ env:
 
 ## Hardware Testing
 
-For hardware-in-the-loop testing, configure self-hosted runners with hardware labels:
+The action builds and runs Twister; it does not detect a hardware runner and does not flash a board, whatever runner it runs on. For hardware-in-the-loop tests, add flash and test steps after it in a job on your own self-hosted runner:
 
 ```yaml
-runs-on: [self-hosted, zephyr-hardware, nucleo]
+runs-on: [self-hosted, zephyr-hardware]
 
 steps:
   - uses: bauer-group/automation-templates/.github/actions/zephyr-build@main
     with:
       board: 'nucleo_f429zi'
-      # Action will automatically detect hardware runner
-      # and enable hardware flashing/testing
+  # your own flash and test steps for the connected board follow here
 ```
+
+The reusable workflow `zephyr-build.yml` has a `hardware-test` job of its own; what it does is described in [Hardware Testing](../../../docs/workflows/zephyr-build.md#hardware-testing).
 
 ## Security Considerations
 

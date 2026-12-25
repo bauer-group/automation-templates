@@ -9,7 +9,7 @@ The Zephyr Build System provides enterprise-grade CI/CD automation for Zephyr RT
 ### Key Features
 
 - **Multi-Platform Support**: Linux, macOS, and Windows runners
-- **Hardware Testing**: Real hardware-in-the-loop testing with supported boards
+- **Hardware Testing**: a `hardware-test` job on a self-hosted runner for `nucleo`, `esp32` and `nrf` boards; it does not flash or test yet (see [Hardware Testing](#hardware-testing))
 - **Compliance Checks**: Code style, commit format, and embedded standards
 - **Security Scanning**: License compliance, plus secret detection with Gitleaks (opt-in)
 - **Coverage Analysis**: Code coverage with multiple output formats
@@ -131,10 +131,8 @@ quality:
   static_analysis: true
   misra_compliance: true
 
-hardware:
-  enabled: true
-  boards: ["my_custom_board"]
-  runners: ["my-hardware-runner"]
+# No hardware: section - hardware testing is not configured in this file,
+# see "Hardware Testing" below
 ```
 
 ## Component Architecture
@@ -163,7 +161,6 @@ Core composite action for building Zephyr applications:
 - **Caching**: Intelligent caching of SDK and build artifacts
 - **Testing**: Twister test runner integration
 - **Coverage**: Code coverage with multiple formats
-- **Hardware Support**: Real hardware flashing and testing
 
 ### Workflow Inputs
 
@@ -201,6 +198,8 @@ runs-on: 'ubuntu-latest'
 # runs-on: '["self-hosted", "linux", "docker"]'
 ```
 
+`runs-on` sets the runner of the Security & Compliance and summary jobs. The build matrix runs on `runner-os` (a JSON array, default `["ubuntu-latest"]`), and `hardware-test` always on `[self-hosted, zephyr-hardware]` (see [Hardware Testing](#hardware-testing)).
+
 See [Self-Hosted Runner Documentation](../self-hosted-runners.md) for details.
 
 ### Workflow Outputs
@@ -225,13 +224,15 @@ See [Self-Hosted Runner Documentation](../self-hosted-runners.md) for details.
 | `esp32` | Xtensa LX6 | WiFi/Bluetooth IoT | ✅ |
 | `esp32s3` | Xtensa LX7 | Advanced IoT | ✅ |
 | `nrf52840dk_nrf52840` | ARM Cortex-M4 | Bluetooth/Thread | ✅ |
-| `frdm_k64f` | ARM Cortex-M4 | NXP development | ✅ |
+| `frdm_k64f` | ARM Cortex-M4 | NXP development | ❌ |
+
+✅ means the board name contains `nucleo`, `esp32` or `nrf`, which starts the template's `hardware-test` job; that job does not flash or test the board yet (see [Hardware Testing](#hardware-testing)).
 
 ### Adding Custom Boards
 
 1. **Board Definition**: Ensure board is supported by Zephyr
 2. **Configuration**: Add board-specific settings in config files
-3. **Testing**: Configure hardware runners if available
+3. **Testing**: the template's `hardware-test` job starts only for board names containing `nucleo`, `esp32` or `nrf`; test other boards in a job of your own
 4. **Documentation**: Update board support documentation
 
 ## Testing Strategy
@@ -304,34 +305,18 @@ The system generates comprehensive coverage reports:
 
 ## Hardware Testing
 
-### Hardware-in-the-Loop (HIL)
+No input turns hardware testing on or off, and the `hardware:` section of the files in `.github/config/zephyr-build/` is not read: neither the template nor the action reads a configuration file beyond checking that it exists. The template's `hardware-test` job decides from the board names:
 
-```yaml
-hardware:
-  enabled: true
-  runners: ["nucleo-runner", "esp32-runner"]
-  boards: ["nucleo_f429zi", "esp32"]
-  flash_timeout: 60
-  test_timeout: 300
-  
-  # Hardware-specific tests
-  gpio_tests: true
-  communication_tests: true
-  power_tests: true
-```
+- **When it starts:** the `boards` input contains `nucleo`, `esp32` or `nrf` (a case-insensitive substring match, so `nrf52840dk_nrf52840` counts, `frdm_k64f` or `my_custom_board` never does). For `nucleo` the build must also have succeeded; because of operator precedence in the job's `if:`, `esp32` and `nrf` start it whatever the build result.
+- **Where it runs:** on a self-hosted runner with the labels `self-hosted` and `zephyr-hardware`, fixed in the template; the `runs-on` input does not change them. Without such a runner the job waits in the queue, and GitHub fails it after 24 hours.
+- **What it runs:** one job per board in `boards`, matching or not. Each downloads the artifact `zephyr-build-ubuntu-latest-<board>-debug`, so `runner-os` must contain `ubuntu-latest`, `build-types` must contain `debug` and `upload-artifacts` must stay `true` (all three are the defaults).
+- **What it does not do yet:** flash or test anything. It prints the flashing tool for the board family (`st-flash`, `esptool.py`, `nrfjprog`); the commands themselves are commented out in the template.
 
-### Supported Hardware
-
-| Hardware | Runner Label | Capabilities |
-|----------|--------------|--------------|
-| STM32 Nucleo | `nucleo-runner` | GPIO, UART, SPI, I2C |
-| ESP32 DevKit | `esp32-runner` | WiFi, Bluetooth, GPIO |
-| Nordic nRF52 | `nrf-runner` | Bluetooth, Thread, GPIO |
-| Custom Boards | `custom-hw-runner` | User-defined |
+A job that calls the template cannot set `runs-on`. For real hardware-in-the-loop tests, write a job of your own with `runs-on` and `steps`, like the `hardware-test` job of the [IoT device example](../../github/workflows/examples/zephyr-build/iot-device-ci.yml).
 
 ### Setting Up Hardware Runners
 
-1. **Runner Registration**: Register self-hosted runners with hardware labels
+1. **Runner Registration**: Register a self-hosted runner with the labels `self-hosted` and `zephyr-hardware` (further labels are allowed)
 2. **Hardware Connection**: Connect boards via USB/JTAG
 3. **Tool Installation**: Install flashing and debugging tools
 4. **Permission Setup**: Configure device access permissions
@@ -455,7 +440,8 @@ jobs:
     with:
       config-file: 'embedded-system'
       boards: '["nucleo_f429zi"]'
-      # Hardware testing enabled automatically
+      # 'nucleo' in a board name starts the template's hardware-test job
+      # (see Hardware Testing)
 ```
 
 ### Custom West Manifests

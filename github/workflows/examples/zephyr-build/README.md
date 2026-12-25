@@ -187,19 +187,29 @@ jobs:
         -DOVERLAY_CONFIG=boards/my_board.conf
 ```
 
-### 3. Configure Hardware Testing
+### 3. Hardware Testing
 
-For projects with hardware-in-the-loop testing:
+`zephyr-build.yml` has no input that turns hardware testing on or off, and a job that calls a reusable workflow cannot set `runs-on`. The template's `hardware-test` job decides from the board names:
+
+- **When it starts:** the `boards` input contains `nucleo`, `esp32` or `nrf` (a case-insensitive substring match, so `nrf52840dk_nrf52840` counts, `frdm_k64f` or `my_custom_board` never does). For `nucleo` the build must also have succeeded; because of operator precedence in the job's `if:`, `esp32` and `nrf` start it whatever the build result.
+- **Where it runs:** on a self-hosted runner with the labels `self-hosted` and `zephyr-hardware`. The labels are fixed in the template; its `runs-on` input does not change them. Without such a runner the job waits in the queue, and GitHub fails it after 24 hours.
+- **What it runs:** one job per board in `boards`, matching or not. Each downloads the artifact `zephyr-build-ubuntu-latest-<board>-debug`, so `runner-os` must contain `ubuntu-latest`, `build-types` must contain `debug` and `upload-artifacts` must stay `true` (all three are the defaults).
+- **What it does not do yet:** flash or test anything. It prints the flashing tool for the board family (`st-flash`, `esptool.py`, `nrfjprog`); the commands themselves are commented out in the template.
 
 ```yaml
 jobs:
-  hardware-test:
-    runs-on: [self-hosted, zephyr-hardware, my-board]
+  build:
     uses: bauer-group/automation-templates/.github/workflows/zephyr-build.yml@main
     with:
-      boards: '["my_custom_board"]'
-      # Hardware testing is automatically enabled on self-hosted runners
+      # 'nucleo' in the board name starts the hardware-test job on a
+      # [self-hosted, zephyr-hardware] runner once the build succeeded
+      boards: '["nucleo_f429zi"]'
+      # hardware-test downloads each board's ubuntu-latest / debug artifact
+      runner-os: '["ubuntu-latest"]'
+      build-types: '["debug"]'
 ```
+
+For real hardware-in-the-loop tests, write your own job with `runs-on` and `steps`, as the `hardware-test` job of [iot-device-ci.yml](iot-device-ci.yml) shows.
 
 ### 4. Add Custom Configuration
 
