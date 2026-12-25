@@ -4,6 +4,24 @@ All notable changes to this project are documented here. This file is maintained
 automatically by [semantic-release](https://github.com/semantic-release/semantic-release)
 on every release to `main`.
 
+## [11.15.0](https://github.com/bauer-group/automation-templates/compare/v11.14.0...v11.15.0) (2026-12-25)
+
+### 🚀 Features
+
+* **zephyr-build:** made hardware-test opt-in and fixed its condition ([63348c3](https://github.com/bauer-group/automation-templates/commit/63348c315ac68e21f8af35a17e5af48d934c7af2))
+
+### 🐛 Bug Fixes
+
+* **claude-code:** applied timeout-minutes at job level, dropped outputs ([0e37b79](https://github.com/bauer-group/automation-templates/commit/0e37b798e57181294582673a09be27b49eee5dda))
+* **documentation:** removed the README value guard ([2face39](https://github.com/bauer-group/automation-templates/commit/2face398a353cec3eebf600d9780657cdf477d60))
+* **documentation:** skipped README generation without a template ([a922cdc](https://github.com/bauer-group/automation-templates/commit/a922cdc317e2a15181ef9557aef2f3bfd03bd288))
+* **dotnet-publish-binaries:** replaced the retired macos-13 runner ([d900853](https://github.com/bauer-group/automation-templates/commit/d9008535add7be61f56df23fba4b0587ef44e1d1))
+* **makefile-build:** replaced retired runner labels ([33efad7](https://github.com/bauer-group/automation-templates/commit/33efad7f50a5c92fa21f090af1d5426f303067a0))
+* **python-build:** passed the Django example's coverage report as files ([d55a586](https://github.com/bauer-group/automation-templates/commit/d55a58606e032e9a58e6ca0c1d09064fac0ef861))
+* **readme-generate:** passed inputs via env, inserted values literally ([7f15379](https://github.com/bauer-group/automation-templates/commit/7f153794164037293007a93906ad14f6ade40fca))
+* **readme-generate:** ran the insertion script in isolated mode ([4974370](https://github.com/bauer-group/automation-templates/commit/49743700f6921745a632b2abd71398cf7b644739))
+* **security-management:** skipped policy generation without a template ([6abe98f](https://github.com/bauer-group/automation-templates/commit/6abe98f55f4765e6f09d991e6e6ac50c4fe1b9e2))
+
 ## [11.14.0](https://github.com/bauer-group/automation-templates/compare/v11.13.10...v11.14.0) (2026-12-25)
 
 ### 🚀 Features
