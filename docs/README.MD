@@ -70,6 +70,8 @@ jobs:
 
 The six project values default to this repository's own: a caller that leaves one out, or passes an empty string, gets the default, so pass your own wherever your template uses the placeholder. `python-semantic-release.yml` (`update-documentation`) calls the workflow without them. Every value is inserted as it is, whatever characters it contains (`Smith & Co` included): the generator reads the values from its environment, never from its script text.
 
+A calling repository without `docs/README.template.MD` gets a notice instead of a README: generation and validation are skipped, and the run stays green. In this repository a missing template fails the run, because `README.MD` is generated from it.
+
 ```yaml
 # Or use the action directly as a step
 - name: 📝 Generate README

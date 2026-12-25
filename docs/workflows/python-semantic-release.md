@@ -53,7 +53,7 @@ Für Python-Packages mit automatischem Semantic Versioning und PyPI Publishing.
 - ✅ **Umfassende Tests** - Quality Gates vor Release
 - ✅ **Security Scanning** - Sicherheitsprüfungen
 - ✅ **Wheel Testing** - Lokale Package-Installation Tests
-- ✅ **Documentation Updates** - Automatische Dokumentation nach Release
+- ✅ **Documentation Updates** - Automatische Dokumentation nach Release: `README.MD` aus `docs/README.template.MD`. Ohne diese Vorlage wird der Schritt mit einem Hinweis übersprungen und bleibt grün.
 
 ### Verwendung:
 ```yaml
