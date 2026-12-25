@@ -451,7 +451,7 @@ jobs:
   build:
     strategy:
       matrix:
-        os: [ubuntu-latest, ubuntu-20.04, macos-latest]
+        os: [ubuntu-latest, ubuntu-24.04, macos-latest]
         compiler: [gcc, clang]
         include:
           - os: ubuntu-latest

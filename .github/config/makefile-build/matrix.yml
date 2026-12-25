@@ -11,9 +11,9 @@ environment:
   matrix:
     os:
       - "ubuntu-latest"
-      - "ubuntu-20.04"
+      - "ubuntu-24.04"
       - "macos-latest"
-      - "macos-12"
+      - "macos-15"
     
     compiler:
       - "gcc"
@@ -32,13 +32,13 @@ environment:
         cxx: "clang++"
         packages: "clang"
       
-      - os: "ubuntu-20.04"
+      - os: "ubuntu-24.04"
         compiler: "gcc"
         cc: "gcc"
         cxx: "g++"
         packages: "build-essential"
       
-      - os: "ubuntu-20.04"
+      - os: "ubuntu-24.04"
         compiler: "clang"
         cc: "clang"
         cxx: "clang++"
@@ -56,13 +56,13 @@ environment:
         cxx: "clang++"
         packages: ""
       
-      - os: "macos-12"
+      - os: "macos-15"
         compiler: "gcc"
         cc: "gcc-12"
         cxx: "g++-12"
         packages: "gcc@12"
       
-      - os: "macos-12"
+      - os: "macos-15"
         compiler: "clang"
         cc: "clang"
         cxx: "clang++"
@@ -217,5 +217,5 @@ strategy:
   
   # Exclude problematic combinations
   exclude:
-    - os: "macos-12"
+    - os: "macos-15"
       compiler: "gcc"  # GCC on older macOS can be problematic

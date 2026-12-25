@@ -95,7 +95,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, ubuntu-20.04, macos-latest]
+        os: [ubuntu-latest, ubuntu-24.04, macos-latest]
         compiler: [gcc, clang]
         config: [debug, release]
         include:
@@ -125,14 +125,14 @@ jobs:
             cc: clang
             cxx: clang++
           
-          # Ubuntu 20.04 builds
-          - os: ubuntu-20.04
+          # Ubuntu 24.04 builds
+          - os: ubuntu-24.04
             compiler: gcc
             config: release
             build_type: Release
             cc: gcc
             cxx: g++
-          - os: ubuntu-20.04
+          - os: ubuntu-24.04
             compiler: clang
             config: release
             build_type: Release

@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, ubuntu-20.04, macos-latest, macos-12]
+        os: [ubuntu-latest, ubuntu-24.04, macos-latest, macos-15]
         compiler: [gcc, clang]
         include:
           # Ubuntu latest with GCC
@@ -43,16 +43,16 @@ jobs:
             install_cmd: 'sudo apt-get update && sudo apt-get install -y'
             packages: 'clang'
           
-          # Ubuntu 20.04 with GCC
-          - os: ubuntu-20.04
+          # Ubuntu 24.04 with GCC
+          - os: ubuntu-24.04
             compiler: gcc
             cc: gcc
             cxx: g++
             install_cmd: 'sudo apt-get update && sudo apt-get install -y'
             packages: 'build-essential'
           
-          # Ubuntu 20.04 with Clang
-          - os: ubuntu-20.04
+          # Ubuntu 24.04 with Clang
+          - os: ubuntu-24.04
             compiler: clang
             cc: clang
             cxx: clang++
@@ -75,16 +75,16 @@ jobs:
             install_cmd: 'brew install'
             packages: ''
           
-          # macOS 12 with GCC
-          - os: macos-12
+          # macOS 15 with GCC
+          - os: macos-15
             compiler: gcc
             cc: gcc-12
             cxx: g++-12
             install_cmd: 'brew install'
             packages: 'gcc@12'
           
-          # macOS 12 with Clang
-          - os: macos-12
+          # macOS 15 with Clang
+          - os: macos-15
             compiler: clang
             cc: clang
             cxx: clang++
@@ -93,7 +93,7 @@ jobs:
         
         # Exclude problematic combinations
         exclude:
-          - os: macos-12
+          - os: macos-15
             compiler: gcc  # Can be problematic on older macOS
     
     with:

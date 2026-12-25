@@ -50,13 +50,10 @@ jobs:
     strategy:
       matrix:
         kernel_version:
-          - "5.4"   # LTS
           - "5.15"  # LTS
           - "6.1"   # LTS
           - "6.6"   # LTS
         include:
-          - kernel_version: "5.4"
-            ubuntu_version: "ubuntu-20.04"
           - kernel_version: "5.15"
             ubuntu_version: "ubuntu-22.04"
           - kernel_version: "6.1"

@@ -257,12 +257,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, ubuntu-20.04, macos-latest]
+        os: [ubuntu-latest, ubuntu-24.04, macos-latest]
         include:
           - os: ubuntu-latest
             install-cmd: 'sudo apt-get update && sudo apt-get install -y'
             deps: 'build-essential autoconf automake libtool pkg-config'
-          - os: ubuntu-20.04
+          - os: ubuntu-24.04
             install-cmd: 'sudo apt-get update && sudo apt-get install -y'
             deps: 'build-essential autoconf automake libtool pkg-config'
           - os: macos-latest
