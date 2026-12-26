@@ -619,8 +619,9 @@ jobs:
         shell: bash
         run: pip install -r tools/workflow-audit/requirements.txt
 
-      # The core, and one file per vendor
-      - name: "🧪 firmware: commands, vendor modules"
+      # The core, one file per vendor, and the contract that keeps the five workflows
+      # and their documentation together.
+      - name: "🧪 firmware: commands, vendor modules, contract"
         shell: bash
         run: |
           set -euo pipefail
