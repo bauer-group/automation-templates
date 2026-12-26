@@ -254,7 +254,7 @@ A new key needs a new bootloader, and an update does not replace the bootloader.
 
 | | |
 | --- | --- |
-| The signature is valid for the committed key, another key is refused | Checked in every run of the demo |
+| The signature is valid for `signing-public-key`, another key is refused | Checked in every run of the demo |
 | MCUboot starts the signed image for a new device | Checked in Renode in every run of the demo |
 | MCUboot does not start an application with another signature | Checked in Renode in every run of the demo |
 | An update that arrives over the air | **Not proven by us.** It depends on your application |

@@ -267,12 +267,12 @@ from the code, from unit tests, or from the documentation of the makers.
 | Callers | A call from another repository, public or private |
 | Examples | The files in `github/workflows/examples/` as they are. A tool compares their inputs and permissions with the templates |
 | Default branch | What happens only there: writing the caches and the numbers for *Change to main* (measured on a branch that was allowed to write them), the weekly runs |
-| Release | A public release, an immutable release, and semantic-release from the commit to the attached files. An upload that GitHub interrupted. The rehearsal uses drafts, the rest ran against a stand-in for `gh` |
+| Release | A public release, an immutable release, and semantic-release from the commit to the attached files. An upload that GitHub interrupted. The rehearsal uses drafts, the rest ran against a stand-in for `gh`. Signed firmware got only as far as a `dry-run` |
 | Proof of origin | No firmware has one. The command that checks it was tried with a program of another project |
-| Signing | A key from the secret of an environment, and an environment with approvals or other rules. The demos make a new key in each run and pass it on |
+| Signing | A key from the secret of an environment, and an environment with approvals or other rules. The demos make a new key in each run and pass it on. Signing for a public key that is a file: the ESP32 demo only builds with one, Zephyr was not tried |
 | Runners | A self-hosted runner |
 | Boards | Every command that flashes, the example `hardware-test.yml` and its variants, a device that refuses a wrong signature, an update over the air. For ESP32 also the [test on your desk](esp32-build.md#simulation) |
 | ESP32 | Other chips than ESP32-C3, S3 and C6 (C5: once), ESP-IDF v5.4 and v6.0, the start of a factory image with a P-384 key |
 | STM32 | A project that CubeMX itself generated, chips with two cores, other chips than the STM32F407 |
 | PlatformIO | Other platforms and boards than those in [its table](platformio-build.md), the stop for Secure Boot and flash encryption |
-| Zephyr | Boards that start through Trusted Firmware-M (`/ns`), a version of the SDK that is not in `tools.json`, the stop for options of MCUboot that the template does not sign, other boards than those on [its page](zephyr-build.md#what-it-does) |
+| Zephyr | Boards that start through Trusted Firmware-M (`/ns`), a version of the SDK that is not in `tools.json`, the stop for options of MCUboot that the template does not sign or that turn the signature off, other boards than those on [its page](zephyr-build.md#what-it-does) |

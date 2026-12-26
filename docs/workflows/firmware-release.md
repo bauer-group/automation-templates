@@ -183,6 +183,8 @@ public already.
 * [`demo-firmware-release.yml`](../../.github/workflows/demo-firmware-release.yml) builds the STM32 and the PlatformIO demo,
   attaches them to a real draft twice, downloads the files, compares names and checksums, and deletes the draft. It takes
   about 4 minutes; the release job itself 9 to 14 seconds.
+* [`demo-esp32.yml`](../../.github/workflows/demo-esp32.yml) and
+  [`demo-zephyr.yml`](../../.github/workflows/demo-zephyr.yml) do a `dry-run` with their signed builds.
 * [`firmware-release.test.sh`](../../.github/workflows/tests/firmware-release.test.sh) runs the steps that check and publish
   the release against a stand-in for `gh`, with all states of the table above and an upload that breaks off.
 

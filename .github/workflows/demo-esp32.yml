@@ -1,6 +1,8 @@
 # Tests esp32-build.yml with a real project, on every change of the template and once a week.
 #
-# main, other-chip, signed*     calls, as another repository would write them
+# main, other-chip, signed*, key-file
+#                               calls, as another repository would write them
+# release-dry-run               firmware-release.yml accepts what the job Sign made
 # signing-steps                 the signing steps, also on pull requests, where the job Sign never runs
 # expected-failures*            each gate really refuses what it should refuse
 # verify                        the artifacts contain what the documentation says
@@ -154,6 +156,41 @@ jobs:
       signing-public-key: ${{ needs.signing-key.outputs.ecdsa-public }}
     secrets:
       FIRMWARE_SIGNING_KEY_PEM: ${{ needs.signing-key.outputs.ecdsa-private }}
+
+  # The public key as a file of the repository. Nobody has its private half, so this must not be a release build:
+  # without a version, the job Sign does not run.
+  key-file:
+    name: "🎯 Key from a File"
+    permissions:
+      contents: read
+    uses: ./.github/workflows/esp32-build.yml
+    with:
+      idf-version: v6.1.1
+      targets: '["esp32c3"]'
+      configs: '["signed"]'
+      project-path: demos/esp32
+      project-name: demo-esp32-key-file
+      static-analysis: false
+      sbom: false
+      signing-public-key: ../../tools/tests/firmware-fixtures/keys/rsa-3072.pub.pem
+
+  # Makes the files of a release from two signed builds, but publishes nothing. The condition names the event and
+  # not the output release-build: if a push did not sign by mistake, this has to fail and not to be skipped.
+  release-dry-run:
+    name: "⚪ Release, Dry Run"
+    needs: [signed, signed-ecdsa]
+    if: github.event_name != 'pull_request'
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/firmware-release.yml
+    with:
+      tag: any-name
+      version: ${{ needs.signed.outputs.version }}
+      artifact-pattern: firmware-demo-esp32@*-signed
+      dry-run: true
+      attest: false
 
   # --- The real steps of the template, run one by one ----------------------------------------------
 
@@ -352,7 +389,7 @@ jobs:
 
   verify:
     name: "🔍 Verify Artifacts"
-    needs: [main, other-chip, signing-key, signed, signed-ecdsa]
+    needs: [main, other-chip, signing-key, signed, signed-ecdsa, key-file]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -373,6 +410,20 @@ jobs:
         with:
           pattern: '*firmware-demo-esp32@*'
           path: firmware-in
+
+      - name: "📥 Download Firmware of the Key File"
+        uses: actions/download-artifact@v8
+        with:
+          pattern: '*firmware-demo-esp32-key-file@*'
+          path: key-file
+          merge-multiple: true
+
+      - name: "🔍 Check the Key File"
+        run: |
+          set -euo pipefail
+          HASH="$(openssl pkey -pubin -in tools/tests/firmware-fixtures/keys/rsa-3072.pub.pem -outform DER | sha256sum | cut -d ' ' -f 1)"
+          jq --exit-status --arg hash "$HASH" \
+            '.signing.state == "unsigned" and .signing."public-key-sha256" == $hash' key-file/firmware.json
 
       - name: "🔍 Check Files and Metadata"
         run: |

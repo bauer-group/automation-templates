@@ -213,7 +213,7 @@ Only a **release build** is signed: a run on a tag, or with the input `version`.
 
 | | |
 | --- | --- |
-| The signature is valid for the committed key, another key is refused | Checked in every run of the demo |
+| The signature is valid for `signing-public-key`, another key is refused | Checked in every run of the demo |
 | The signed image for a new device starts | Checked in esp-emu in every run of the demo |
 | A device refuses an update with a wrong signature | **Not proven by us.** It needs a board |
 | A key from the secret of an environment | **Not proven by us.** The demo makes a new key in each run and passes it on. The way above is the one that GitHub documents |

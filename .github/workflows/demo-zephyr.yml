@@ -95,6 +95,23 @@ jobs:
     secrets:
       FIRMWARE_SIGNING_KEY_PEM: ${{ needs.signing-key.outputs.private-key }}
 
+  # Makes the files of a release from the signed build, but publishes nothing. The condition names the event and
+  # not the output release-build: if a push did not sign by mistake, this has to fail and not to be skipped.
+  release-dry-run:
+    needs: signed
+    if: github.event_name != 'pull_request'
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/firmware-release.yml
+    with:
+      tag: any-name
+      version: ${{ needs.signed.outputs.version }}
+      artifact-pattern: ${{ needs.signed.outputs.artifact-pattern }}
+      dry-run: true
+      attest: false
+
   # The same project with the older version of Zephyr
   zephyr-4-4:
     needs: signing-key
