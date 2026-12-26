@@ -65,14 +65,21 @@ runs:
   steps:
     - name: 🐷 Setup TruffleHog Scan
       shell: bash
+      env:
+        INPUT_TRUFFLEHOG_VERSION: ${{ inputs.trufflehog-version }}
+        INPUT_SCAN_MODE: ${{ inputs.scan-mode }}
+        INPUT_ONLY_VERIFIED: ${{ inputs.only-verified }}
+        INPUT_INCLUDE_UNVERIFIED: ${{ inputs.include-unverified }}
+        INPUT_FAIL_ON_FINDINGS: ${{ inputs.fail-on-findings }}
+        INPUT_EXCLUDE_PATHS: ${{ inputs.exclude-paths }}
       run: |
         echo "🐷 Initializing TruffleHog Secret Scan"
-        echo "Version: ${{ inputs.trufflehog-version }}"
-        echo "Scan Mode: ${{ inputs.scan-mode }}"
-        echo "Only Verified: ${{ inputs.only-verified }}"
-        echo "Include Unverified: ${{ inputs.include-unverified }}"
-        echo "Fail on Findings: ${{ inputs.fail-on-findings }}"
-        echo "Exclude Paths: ${{ inputs.exclude-paths }}"
+        echo "Version: $INPUT_TRUFFLEHOG_VERSION"
+        echo "Scan Mode: $INPUT_SCAN_MODE"
+        echo "Only Verified: $INPUT_ONLY_VERIFIED"
+        echo "Include Unverified: $INPUT_INCLUDE_UNVERIFIED"
+        echo "Fail on Findings: $INPUT_FAIL_ON_FINDINGS"
+        echo "Exclude Paths: $INPUT_EXCLUDE_PATHS"
 
         mkdir -p trufflehog-reports
 
@@ -80,8 +87,9 @@ runs:
       shell: bash
       env:
         GITHUB_TOKEN: ${{ inputs.github-token }}
+        INPUT_TRUFFLEHOG_VERSION: ${{ inputs.trufflehog-version }}
       run: |
-        echo "🔧 Installing TruffleHog v${{ inputs.trufflehog-version }}..."
+        echo "🔧 Installing TruffleHog v$INPUT_TRUFFLEHOG_VERSION..."
 
         INSTALL_DIR="$HOME/.local/bin"
         mkdir -p "$INSTALL_DIR"
@@ -92,7 +100,7 @@ runs:
         INSTALLED="false"
         for i in 1 2 3; do
           if curl -sSfL https://raw.githubusercontent.com/trufflesecurity/trufflehog/main/scripts/install.sh \
-            | sh -s -- -b "$INSTALL_DIR" "v${{ inputs.trufflehog-version }}"; then
+            | sh -s -- -b "$INSTALL_DIR" "v$INPUT_TRUFFLEHOG_VERSION"; then
             INSTALLED="true"
             echo "✅ Installer succeeded on attempt $i"
             break
@@ -111,7 +119,7 @@ runs:
             aarch64|arm64) ARCH="arm64" ;;
             *) echo "❌ Unsupported architecture: $ARCH"; exit 1 ;;
           esac
-          VER="${{ inputs.trufflehog-version }}"
+          VER="$INPUT_TRUFFLEHOG_VERSION"
           URL="https://github.com/trufflesecurity/trufflehog/releases/download/v${VER}/trufflehog_${VER}_${OS}_${ARCH}.tar.gz"
           echo "Downloading: $URL"
           if curl -fSL "$URL" -o th.tar.gz && tar -xzf th.tar.gz trufflehog; then
@@ -134,17 +142,20 @@ runs:
     - name: 📝 Configure Exclusions
       id: exclusions
       shell: bash
+      env:
+        INPUT_CONFIG_PATH: ${{ inputs.config-path }}
+        INPUT_EXCLUDE_PATHS: ${{ inputs.exclude-paths }}
       run: |
         echo "📝 Preparing exclude-paths file..."
         EXCLUDE_FILE=""
 
-        if [ -n "${{ inputs.config-path }}" ] && [ -f "${{ inputs.config-path }}" ]; then
-          EXCLUDE_FILE="${{ inputs.config-path }}"
+        if [ -n "$INPUT_CONFIG_PATH" ] && [ -f "$INPUT_CONFIG_PATH" ]; then
+          EXCLUDE_FILE="$INPUT_CONFIG_PATH"
           echo "ℹ️ Using custom exclude-paths file: $EXCLUDE_FILE"
-        elif [ -n "${{ inputs.exclude-paths }}" ]; then
+        elif [ -n "$INPUT_EXCLUDE_PATHS" ]; then
           EXCLUDE_FILE="trufflehog-reports/exclude-paths.txt"
           : > "$EXCLUDE_FILE"
-          IFS=',' read -ra ITEMS <<< "${{ inputs.exclude-paths }}"
+          IFS=',' read -ra ITEMS <<< "$INPUT_EXCLUDE_PATHS"
           for item in "${ITEMS[@]}"; do
             trimmed="$(echo "$item" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
             [ -n "$trimmed" ] && echo "$trimmed" >> "$EXCLUDE_FILE"
@@ -157,6 +168,12 @@ runs:
     - name: 🔍 Run TruffleHog Scan
       id: trufflehog-scan
       shell: bash
+      env:
+        INPUT_TRUFFLEHOG_VERSION: ${{ inputs.trufflehog-version }}
+        INPUT_INCLUDE_UNVERIFIED: ${{ inputs.include-unverified }}
+        INPUT_ONLY_VERIFIED: ${{ inputs.only-verified }}
+        STEP_EXCLUDE_FILE: ${{ steps.exclusions.outputs.exclude-file }}
+        INPUT_SCAN_MODE: ${{ inputs.scan-mode }}
       run: |
         echo "🔍 Running TruffleHog secret scan..."
 
@@ -164,9 +181,9 @@ runs:
         LOG_FILE="trufflehog-reports/trufflehog.log"
 
         # Determine results filter (verification level)
-        if [ "${{ inputs.include-unverified }}" == "true" ]; then
+        if [ "$INPUT_INCLUDE_UNVERIFIED" == "true" ]; then
           RESULTS_FLAG="--results=verified,unknown,unverified"
-        elif [ "${{ inputs.only-verified }}" == "true" ]; then
+        elif [ "$INPUT_ONLY_VERIFIED" == "true" ]; then
           RESULTS_FLAG="--results=verified"
         else
           RESULTS_FLAG="--results=verified,unknown"
@@ -174,12 +191,12 @@ runs:
 
         # Exclude paths flag (if any)
         EXCLUDE_FLAG=""
-        if [ -n "${{ steps.exclusions.outputs.exclude-file }}" ]; then
-          EXCLUDE_FLAG="--exclude-paths=${{ steps.exclusions.outputs.exclude-file }}"
+        if [ -n "$STEP_EXCLUDE_FILE" ]; then
+          EXCLUDE_FLAG="--exclude-paths=$STEP_EXCLUDE_FILE"
         fi
 
         # Build target by scan mode
-        case "${{ inputs.scan-mode }}" in
+        case "$INPUT_SCAN_MODE" in
           git-history)
             SCAN_CMD=(trufflehog git "file://$(pwd)")
             echo "🕒 Scanning full git history..."
@@ -236,14 +253,14 @@ runs:
         fi
 
         # Convert to SARIF 2.1.0 (TruffleHog has no native SARIF exporter)
-        jq -s '{
+        jq -s --arg version "$INPUT_TRUFFLEHOG_VERSION" '{
           "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
           version: "2.1.0",
           runs: [{
             tool: { driver: {
               name: "TruffleHog",
               informationUri: "https://github.com/trufflesecurity/trufflehog",
-              version: "${{ inputs.trufflehog-version }}",
+              version: $version,
               rules: []
             }},
             results: [ .[] | {
@@ -281,10 +298,20 @@ runs:
     - name: 📊 Generate Security Summary
       id: summary
       shell: bash
+      env:
+        SCAN_SECRETS_FOUND: ${{ steps.trufflehog-scan.outputs.secrets-found }}
+        SCAN_SECRETS_COUNT: ${{ steps.trufflehog-scan.outputs.secrets-count }}
+        SCAN_VERIFIED_COUNT: ${{ steps.trufflehog-scan.outputs.verified-count }}
+        INPUT_FAIL_ON_FINDINGS: ${{ inputs.fail-on-findings }}
+        INPUT_TRUFFLEHOG_VERSION: ${{ inputs.trufflehog-version }}
+        INPUT_SCAN_MODE: ${{ inputs.scan-mode }}
+        INPUT_ONLY_VERIFIED: ${{ inputs.only-verified }}
+        INPUT_INCLUDE_UNVERIFIED: ${{ inputs.include-unverified }}
+        INPUT_EXCLUDE_PATHS: ${{ inputs.exclude-paths }}
       run: |
-        SECRETS_FOUND="${{ steps.trufflehog-scan.outputs.secrets-found }}"
-        SECRETS_COUNT="${{ steps.trufflehog-scan.outputs.secrets-count }}"
-        VERIFIED_COUNT="${{ steps.trufflehog-scan.outputs.verified-count }}"
+        SECRETS_FOUND="$SCAN_SECRETS_FOUND"
+        SECRETS_COUNT="$SCAN_SECRETS_COUNT"
+        VERIFIED_COUNT="$SCAN_VERIFIED_COUNT"
 
         # Score: verified secrets are the real risk (heavier penalty than unverified)
         SECURITY_SCORE=100
@@ -300,7 +327,7 @@ runs:
         [ $SECURITY_SCORE -lt 0 ] && SECURITY_SCORE=0
 
         SCAN_STATUS="pass"
-        if [ "$SECRETS_FOUND" == "true" ] && [ "${{ inputs.fail-on-findings }}" == "true" ]; then
+        if [ "$SECRETS_FOUND" == "true" ] && [ "$INPUT_FAIL_ON_FINDINGS" == "true" ]; then
           SCAN_STATUS="fail"
         elif [ "$SECRETS_FOUND" == "true" ]; then
           SCAN_STATUS="warning"
@@ -326,11 +353,11 @@ runs:
 
         ## 🔧 Scan Configuration
 
-        - **TruffleHog Version:** ${{ inputs.trufflehog-version }}
-        - **Scan Mode:** ${{ inputs.scan-mode }}
-        - **Only Verified:** ${{ inputs.only-verified }}
-        - **Include Unverified:** ${{ inputs.include-unverified }}
-        - **Excluded Paths:** ${{ inputs.exclude-paths }}
+        - **TruffleHog Version:** $INPUT_TRUFFLEHOG_VERSION
+        - **Scan Mode:** $INPUT_SCAN_MODE
+        - **Only Verified:** $INPUT_ONLY_VERIFIED
+        - **Include Unverified:** $INPUT_INCLUDE_UNVERIFIED
+        - **Excluded Paths:** $INPUT_EXCLUDE_PATHS
 
         > TruffleHog's strength is **verification**: it actively confirms whether a detected
         > credential is live. Verified findings are confirmed exposures - rotate them now.
@@ -350,11 +377,15 @@ runs:
     - name: 🚨 Fail on Security Findings
       if: inputs.fail-on-findings == 'true' && steps.trufflehog-scan.outputs.secrets-found == 'true'
       shell: bash
+      env:
+        SCAN_SECRETS_COUNT: ${{ steps.trufflehog-scan.outputs.secrets-count }}
+        SCAN_VERIFIED_COUNT: ${{ steps.trufflehog-scan.outputs.verified-count }}
+        SUMMARY_SECURITY_SCORE: ${{ steps.summary.outputs.security-score }}
       run: |
         echo "❌ TruffleHog scan failed - secrets detected"
-        echo "  • Total: ${{ steps.trufflehog-scan.outputs.secrets-count }}"
-        echo "  • Verified/live: ${{ steps.trufflehog-scan.outputs.verified-count }}"
-        echo "  • Security Score: ${{ steps.summary.outputs.security-score }}/100"
+        echo "  • Total: $SCAN_SECRETS_COUNT"
+        echo "  • Verified/live: $SCAN_VERIFIED_COUNT"
+        echo "  • Security Score: $SUMMARY_SECURITY_SCORE/100"
         echo ""
         echo "⚡ Quick Actions:"
         echo "  1. Download the trufflehog-security-reports artifact"
