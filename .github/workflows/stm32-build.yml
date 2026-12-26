@@ -452,14 +452,14 @@ jobs:
 
       # Only the default branch writes caches. Every branch and every fork can read them.
       - name: "💾 Save Toolchain Archive"
-        if: steps.toolchain-cache.outputs.cache-hit != 'true' && github.ref_type == 'branch' && (github.event_name == 'schedule' || (contains(fromJSON('["push","workflow_dispatch"]'), github.event_name) && github.ref_name == github.event.repository.default_branch))
+        if: steps.toolchain-cache.outputs.cache-hit != 'true' && github.ref_type == 'branch' && (github.event_name == 'schedule' || (contains(fromJSON('["push","workflow_dispatch"]'), github.event_name) && startsWith(github.ref_name, 'embedded/')))
         uses: actions/cache/save@v6
         with:
           path: firmware-cache/dl
           key: ${{ steps.workspace.outputs.toolchain-key }}
 
       - name: "💾 Save Compiler Cache"
-        if: github.ref_type == 'branch' && (github.event_name == 'schedule' || (contains(fromJSON('["push","workflow_dispatch"]'), github.event_name) && github.ref_name == github.event.repository.default_branch))
+        if: github.ref_type == 'branch' && (github.event_name == 'schedule' || (contains(fromJSON('["push","workflow_dispatch"]'), github.event_name) && startsWith(github.ref_name, 'embedded/')))
         uses: actions/cache/save@v6
         with:
           path: firmware-cache/ccache
@@ -472,7 +472,7 @@ jobs:
           cp firmware-build/size.json firmware-baseline/size.json
 
       - name: "💾 Save Size Baseline"
-        if: github.ref_type == 'branch' && (github.event_name == 'schedule' || (contains(fromJSON('["push","workflow_dispatch"]'), github.event_name) && github.ref_name == github.event.repository.default_branch))
+        if: github.ref_type == 'branch' && (github.event_name == 'schedule' || (contains(fromJSON('["push","workflow_dispatch"]'), github.event_name) && startsWith(github.ref_name, 'embedded/')))
         uses: actions/cache/save@v6
         with:
           path: firmware-baseline
@@ -721,7 +721,7 @@ jobs:
           retention-days: ${{ inputs.artifact-retention-days }}
 
       - name: "💾 Save Renode Archive"
-        if: steps.renode-cache.outputs.cache-hit != 'true' && github.ref_type == 'branch' && (github.event_name == 'schedule' || (contains(fromJSON('["push","workflow_dispatch"]'), github.event_name) && github.ref_name == github.event.repository.default_branch))
+        if: steps.renode-cache.outputs.cache-hit != 'true' && github.ref_type == 'branch' && (github.event_name == 'schedule' || (contains(fromJSON('["push","workflow_dispatch"]'), github.event_name) && startsWith(github.ref_name, 'embedded/')))
         uses: actions/cache/save@v6
         with:
           path: firmware-cache/dl
