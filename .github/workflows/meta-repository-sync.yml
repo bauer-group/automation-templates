@@ -229,8 +229,10 @@ jobs:
 
       - name: 📋 Load Configuration
         id: load-config
+        env:
+          INPUT_CONFIG_FILE: ${{ inputs.config-file }}
         run: |
-          CONFIG_FILE="${{ inputs.config-file }}"
+          CONFIG_FILE="$INPUT_CONFIG_FILE"
 
           if [ ! -f "$CONFIG_FILE" ]; then
             echo "❌ Configuration file not found: $CONFIG_FILE"
@@ -290,10 +292,12 @@ jobs:
           # environment, and no longer interpolated into the script body either.
           HAS_GITHUB_PAT: ${{ secrets.GITHUB_PAT != '' }}
           INPUT_INCLUDE_PRIVATE: ${{ inputs.include-private }}
+          INPUT_CONFIG_FILE: ${{ inputs.config-file }}
+          INPUT_OUTPUT_DIRECTORY: ${{ inputs.output-directory }}
         run: |
-          CONFIG_FILE="${{ inputs.config-file }}"
+          CONFIG_FILE="$INPUT_CONFIG_FILE"
           ORG="${ORGANIZATION}"
-          OUTPUT_DIR="${{ inputs.output-directory }}"
+          OUTPUT_DIR="$INPUT_OUTPUT_DIRECTORY"
 
           mkdir -p "$OUTPUT_DIR"
 
@@ -398,9 +402,11 @@ jobs:
           # final "Scrub Git Credentials" step, not only when this step reaches its end.
           PAT_TOKEN: ${{ secrets.GITHUB_PAT }}
           WRITE_TOKEN: ${{ github.token }}
+          INPUT_CONFIG_FILE: ${{ inputs.config-file }}
+          INPUT_OUTPUT_DIRECTORY: ${{ inputs.output-directory }}
         run: |
-          CONFIG_FILE="${{ inputs.config-file }}"
-          OUTPUT_DIR="${{ inputs.output-directory }}"
+          CONFIG_FILE="$INPUT_CONFIG_FILE"
+          OUTPUT_DIR="$INPUT_OUTPUT_DIRECTORY"
 
           echo "🔄 Syncing submodules..."
           echo ""
@@ -626,10 +632,14 @@ jobs:
       - name: 📝 Generate README
         id: generate-readme
         if: inputs.generate-readme
+        env:
+          INPUT_CONFIG_FILE: ${{ inputs.config-file }}
+          INPUT_README_TEMPLATE: ${{ inputs.readme-template }}
+          INPUT_OUTPUT_DIRECTORY: ${{ inputs.output-directory }}
         run: |
-          CONFIG_FILE="${{ inputs.config-file }}"
-          TEMPLATE_FILE="${{ inputs.readme-template }}"
-          OUTPUT_DIR="${{ inputs.output-directory }}"
+          CONFIG_FILE="$INPUT_CONFIG_FILE"
+          TEMPLATE_FILE="$INPUT_README_TEMPLATE"
+          OUTPUT_DIR="$INPUT_OUTPUT_DIRECTORY"
           ORG="${ORGANIZATION}"
 
           # Get variables for template replacement
@@ -759,11 +769,18 @@ jobs:
 
       - name: 📊 Generate Summary
         id: summary
+        env:
+          STEP_FETCH_REPOS_TOTAL_REPOS: ${{ steps.fetch-repos.outputs.total-repos }}
+          STEP_SYNC_SUBMODULES_ADDED: ${{ steps.sync-submodules.outputs.added }}
+          STEP_SYNC_SUBMODULES_UPDATED: ${{ steps.sync-submodules.outputs.updated }}
+          STEP_SYNC_SUBMODULES_REMOVED: ${{ steps.sync-submodules.outputs.removed }}
+          STEP_LOAD_CONFIG_GROUP_COUNT: ${{ steps.load-config.outputs.group-count }}
+          INPUT_CONFIG_FILE: ${{ inputs.config-file }}
         run: |
-          TOTAL_REPOS="${{ steps.fetch-repos.outputs.total-repos }}"
-          ADDED="${{ steps.sync-submodules.outputs.added }}"
-          UPDATED="${{ steps.sync-submodules.outputs.updated }}"
-          REMOVED="${{ steps.sync-submodules.outputs.removed }}"
+          TOTAL_REPOS="$STEP_FETCH_REPOS_TOTAL_REPOS"
+          ADDED="$STEP_SYNC_SUBMODULES_ADDED"
+          UPDATED="$STEP_SYNC_SUBMODULES_UPDATED"
+          REMOVED="$STEP_SYNC_SUBMODULES_REMOVED"
 
           SUMMARY="Synced ${TOTAL_REPOS} repositories: ${ADDED} added, ${UPDATED} updated, ${REMOVED} removed"
           echo "result=${SUMMARY}" >> "$GITHUB_OUTPUT"
@@ -776,13 +793,13 @@ jobs:
           echo "| **Submodules Added** | ${ADDED} |" >> "$GITHUB_STEP_SUMMARY"
           echo "| **Submodules Updated** | ${UPDATED} |" >> "$GITHUB_STEP_SUMMARY"
           echo "| **Submodules Removed** | ${REMOVED} |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Topic Groups** | ${{ steps.load-config.outputs.group-count }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Topic Groups** | $STEP_LOAD_CONFIG_GROUP_COUNT |" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
 
           # List groups
           echo "#### 📋 Topic Groups" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
-          jq -r '.groups[] | "- **\(.name)** (`\(.topic)`) - \(.description)"' "${{ inputs.config-file }}" >> "$GITHUB_STEP_SUMMARY"
+          jq -r '.groups[] | "- **\(.name)** (`\(.topic)`) - \(.description)"' "$INPUT_CONFIG_FILE" >> "$GITHUB_STEP_SUMMARY"
 
       - name: 💾 Commit and Push Changes
         if: inputs.auto-commit
@@ -818,8 +835,10 @@ jobs:
 
       - name: 📊 Set Output Count
         id: count
+        env:
+          STEP_FETCH_REPOS_TOTAL_REPOS: ${{ steps.fetch-repos.outputs.total-repos }}
         run: |
-          echo "total=${{ steps.fetch-repos.outputs.total-repos }}" >> "$GITHUB_OUTPUT"
+          echo "total=$STEP_FETCH_REPOS_TOTAL_REPOS" >> "$GITHUB_OUTPUT"
 
       - name: 🔐 Scrub Git Credentials
         # SECURITY: the submodule step writes "AUTHORIZATION: basic <base64 of the PAT>" into

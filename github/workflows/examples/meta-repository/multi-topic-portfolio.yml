@@ -102,10 +102,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Report Results
+        env:
+          NEEDS_SYNC_PORTFOLIO_REPOSITORIES_SYNCED: ${{ needs.sync-portfolio.outputs.repositories-synced }}
+          NEEDS_SYNC_PORTFOLIO_SYNC_SUMMARY: ${{ needs.sync-portfolio.outputs.sync-summary }}
         run: |
           echo "Sync completed"
-          echo "Repositories synced: ${{ needs.sync-portfolio.outputs.repositories-synced }}"
-          echo "Summary: ${{ needs.sync-portfolio.outputs.sync-summary }}"
+          echo "Repositories synced: $NEEDS_SYNC_PORTFOLIO_REPOSITORIES_SYNCED"
+          echo "Summary: $NEEDS_SYNC_PORTFOLIO_SYNC_SUMMARY"
 
 # Example topics.json structure for this workflow:
 #
