@@ -118,13 +118,18 @@ jobs:
       - name: 📋 Find Shell Scripts
         id: find-scripts
         shell: bash
+        env:
+          INPUT_SCAN_PATHS: ${{ inputs.scan-paths }}
+          INPUT_EXCLUDE_PATTERNS: ${{ inputs.exclude-patterns }}
+          INPUT_ADDITIONAL_FILES: ${{ inputs.additional-files }}
+          INPUT_SCAN_DIRECTORY: ${{ inputs.scan-directory }}
         run: |
           echo "🔍 Searching for shell scripts..."
 
           # Prepare scan paths
-          SCAN_PATHS="${{ inputs.scan-directory }}"
-          if [ -n '${{ inputs.scan-paths }}' ] && [ '${{ inputs.scan-paths }}' != '' ]; then
-            SCAN_PATHS=$(echo '${{ inputs.scan-paths }}' | python3 -c "
+          SCAN_PATHS="$INPUT_SCAN_DIRECTORY"
+          if [ -n "$INPUT_SCAN_PATHS" ]; then
+            SCAN_PATHS=$(echo "$INPUT_SCAN_PATHS" | python3 -c "
           import sys, json
           paths = json.load(sys.stdin)
           print(' '.join(paths))
@@ -134,11 +139,11 @@ jobs:
           echo "📂 Scan paths: $SCAN_PATHS"
 
           # Prepare exclude patterns for find command
-          EXCLUDE_FIND=""
-          if [ -n '${{ inputs.exclude-patterns }}' ] && [ '${{ inputs.exclude-patterns }}' != '' ]; then
+          EXCLUDE_FIND=()
+          if [ -n "$INPUT_EXCLUDE_PATTERNS" ]; then
             while IFS= read -r pattern; do
-              EXCLUDE_FIND="$EXCLUDE_FIND -not -path '*${pattern}*'"
-            done < <(echo '${{ inputs.exclude-patterns }}' | python3 -c "
+              EXCLUDE_FIND+=(-not -path "*${pattern}*")
+            done < <(echo "$INPUT_EXCLUDE_PATTERNS" | python3 -c "
           import sys, json
           for p in json.load(sys.stdin):
               print(p)
@@ -146,7 +151,7 @@ jobs:
           fi
 
           # Always exclude common non-shell directories
-          EXCLUDE_FIND="$EXCLUDE_FIND -not -path '*/.git/*' -not -path '*/node_modules/*' -not -path '*/__pycache__/*'"
+          EXCLUDE_FIND+=(-not -path '*/.git/*' -not -path '*/node_modules/*' -not -path '*/__pycache__/*')
 
           # Find shell scripts - ONLY .sh files by default
           SCRIPT_FILES=""
@@ -156,23 +161,23 @@ jobs:
               # Find .sh files only
               while IFS= read -r file; do
                 [ -n "$file" ] && SCRIPT_FILES="$SCRIPT_FILES $file"
-              done < <(eval "find \"$path\" -type f -name '*.sh' $EXCLUDE_FIND 2>/dev/null")
+              done < <(find "$path" -type f -name '*.sh' "${EXCLUDE_FIND[@]}" 2>/dev/null)
             elif [ -f "$path" ]; then
               SCRIPT_FILES="$SCRIPT_FILES $path"
             fi
           done
 
           # Add additional file patterns if specified
-          if [ -n '${{ inputs.additional-files }}' ] && [ '${{ inputs.additional-files }}' != '' ]; then
+          if [ -n "$INPUT_ADDITIONAL_FILES" ]; then
             while IFS= read -r pattern; do
               for path in $SCAN_PATHS; do
                 if [ -d "$path" ]; then
                   while IFS= read -r file; do
                     [ -n "$file" ] && SCRIPT_FILES="$SCRIPT_FILES $file"
-                  done < <(eval "find \"$path\" -type f -name '$pattern' $EXCLUDE_FIND 2>/dev/null")
+                  done < <(find "$path" -type f -name "$pattern" "${EXCLUDE_FIND[@]}" 2>/dev/null)
                 fi
               done
-            done < <(echo '${{ inputs.additional-files }}' | python3 -c "
+            done < <(echo "$INPUT_ADDITIONAL_FILES" | python3 -c "
           import sys, json
           for p in json.load(sys.stdin):
               print(p)
@@ -211,15 +216,22 @@ jobs:
         id: shellcheck
         if: steps.find-scripts.outputs.no-files != 'true'
         shell: bash
+        env:
+          INPUT_EXCLUDE_CODES: ${{ inputs.exclude-codes }}
+          INPUT_ENABLE_OPTIONAL: ${{ inputs.enable-optional }}
+          SCAN_FILE_COUNT: ${{ steps.find-scripts.outputs.file-count }}
+          INPUT_FORMAT: ${{ inputs.format }}
+          INPUT_SEVERITY: ${{ inputs.severity }}
+          INPUT_SHELL_DIALECT: ${{ inputs.shell-dialect }}
         run: |
           echo "🔍 Running ShellCheck analysis..."
 
           # Build shellcheck arguments (without format - we'll add it per-use)
-          SHELLCHECK_ARGS="--severity=${{ inputs.severity }}"
+          SHELLCHECK_ARGS="--severity=$INPUT_SEVERITY"
 
           # Shell dialect
-          if [ "${{ inputs.shell-dialect }}" != "auto" ]; then
-            SHELLCHECK_ARGS="$SHELLCHECK_ARGS --shell=${{ inputs.shell-dialect }}"
+          if [ "$INPUT_SHELL_DIALECT" != "auto" ]; then
+            SHELLCHECK_ARGS="$SHELLCHECK_ARGS --shell=$INPUT_SHELL_DIALECT"
           fi
 
           # External sources
@@ -228,8 +240,8 @@ jobs:
           fi
 
           # Exclude codes
-          if [ -n '${{ inputs.exclude-codes }}' ] && [ '${{ inputs.exclude-codes }}' != '' ]; then
-            EXCLUDE_CODES=$(echo '${{ inputs.exclude-codes }}' | python3 -c "
+          if [ -n "$INPUT_EXCLUDE_CODES" ]; then
+            EXCLUDE_CODES=$(echo "$INPUT_EXCLUDE_CODES" | python3 -c "
           import sys, json
           codes = json.load(sys.stdin)
           print(','.join(codes))
@@ -238,8 +250,8 @@ jobs:
           fi
 
           # Enable optional checks
-          if [ -n '${{ inputs.enable-optional }}' ] && [ '${{ inputs.enable-optional }}' != '' ]; then
-            ENABLE_OPTS=$(echo '${{ inputs.enable-optional }}' | python3 -c "
+          if [ -n "$INPUT_ENABLE_OPTIONAL" ]; then
+            ENABLE_OPTS=$(echo "$INPUT_ENABLE_OPTIONAL" | python3 -c "
           import sys, json
           opts = json.load(sys.stdin)
           print(','.join(opts))
@@ -252,7 +264,7 @@ jobs:
 
           # Read script files
           SCRIPT_FILES=$(cat /tmp/script-files.txt | tr '\n' ' ')
-          FILE_COUNT=${{ steps.find-scripts.outputs.file-count }}
+          FILE_COUNT="$SCAN_FILE_COUNT"
 
           # Run shellcheck once with JSON format for counting.
           #
@@ -331,7 +343,7 @@ jobs:
           # Now run with TTY format for human-readable display
           echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
           # shellcheck disable=SC2086
-          shellcheck --format=${{ inputs.format }} $SHELLCHECK_ARGS $SCRIPT_FILES 2>&1 || true
+          shellcheck --format="$INPUT_FORMAT" $SHELLCHECK_ARGS $SCRIPT_FILES 2>&1 || true
           echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 
           # Summary
@@ -377,15 +389,24 @@ jobs:
       - name: 📊 Summary
         if: always()
         shell: bash
+        env:
+          SCAN_PASSED: ${{ steps.shellcheck.outputs.passed || steps.no-files.outputs.passed || 'true' }}
+          SCAN_FILES_CHECKED: ${{ steps.shellcheck.outputs.files-checked || steps.no-files.outputs.files-checked || '0' }}
+          SCAN_ISSUES_FOUND: ${{ steps.shellcheck.outputs.issues-found || steps.no-files.outputs.issues-found || '0' }}
+          SCAN_ERROR_COUNT: ${{ steps.shellcheck.outputs.error-count || steps.no-files.outputs.error-count || '0' }}
+          SCAN_WARNING_COUNT: ${{ steps.shellcheck.outputs.warning-count || steps.no-files.outputs.warning-count || '0' }}
+          INPUT_SEVERITY: ${{ inputs.severity }}
+          INPUT_SHELL_DIALECT: ${{ inputs.shell-dialect }}
+          INPUT_SCAN_DIRECTORY: ${{ inputs.scan-directory }}
         run: |
           echo "### 🐚 ShellCheck Validation Results" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
 
-          PASSED="${{ steps.shellcheck.outputs.passed || steps.no-files.outputs.passed || 'true' }}"
-          FILES="${{ steps.shellcheck.outputs.files-checked || steps.no-files.outputs.files-checked || '0' }}"
-          ISSUES="${{ steps.shellcheck.outputs.issues-found || steps.no-files.outputs.issues-found || '0' }}"
-          ERRORS="${{ steps.shellcheck.outputs.error-count || steps.no-files.outputs.error-count || '0' }}"
-          WARNINGS="${{ steps.shellcheck.outputs.warning-count || steps.no-files.outputs.warning-count || '0' }}"
+          PASSED="$SCAN_PASSED"
+          FILES="$SCAN_FILES_CHECKED"
+          ISSUES="$SCAN_ISSUES_FOUND"
+          ERRORS="$SCAN_ERROR_COUNT"
+          WARNINGS="$SCAN_WARNING_COUNT"
 
           if [ "$PASSED" = "true" ]; then
             echo "✅ **Validation Passed**" >> "$GITHUB_STEP_SUMMARY"
@@ -406,7 +427,7 @@ jobs:
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "| Setting | Value |" >> "$GITHUB_STEP_SUMMARY"
           echo "|---------|-------|" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Severity** | \`${{ inputs.severity }}\` |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Shell Dialect** | \`${{ inputs.shell-dialect }}\` |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Scan Directory** | \`${{ inputs.scan-directory }}\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Severity** | \`$INPUT_SEVERITY\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Shell Dialect** | \`$INPUT_SHELL_DIALECT\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Scan Directory** | \`$INPUT_SCAN_DIRECTORY\` |" >> "$GITHUB_STEP_SUMMARY"
           echo "| **Fail on Findings** | \`${{ inputs.fail-on-findings }}\` |" >> "$GITHUB_STEP_SUMMARY"
