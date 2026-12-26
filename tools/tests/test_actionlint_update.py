@@ -12,6 +12,7 @@ Run:  python3 -I tools/tests/test_actionlint_update.py   (Linux, needs PyYAML)
 from __future__ import annotations
 
 import contextlib
+import gzip
 import hashlib
 import importlib.util
 import io
@@ -125,7 +126,9 @@ class Run(unittest.TestCase):
             return "\n".join([tarball, sums] if self.assets is None else self.assets)
         if args[:2] == ("release", "download"):
             target = Path(args[args.index("-D") + 1])
-            with tarfile.open(target / tarball, "w:gz") as archive:
+            # Without mtime=0 the archive holds the current second, and so its checksum changes with every call
+            with gzip.GzipFile(target / tarball, "wb", mtime=0) as packed, \
+                    tarfile.open(fileobj=packed, mode="w") as archive:
                 member = tarfile.TarInfo("actionlint")
                 member.size = len(STANDIN)
                 archive.addfile(member, io.BytesIO(STANDIN.encode()))
