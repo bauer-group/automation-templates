@@ -315,6 +315,7 @@ def preprocess(args: argparse.Namespace) -> None:
     and it gives up at the macros of the devicetree. The compiler keeps the comments and the names of
     the files. So findings and "cppcheck-suppress" still belong to the right line.
     """
+    extra = ("-include", str(firmware.HERE / "zephyr-analysis.h"))
     for number, entry in enumerate(firmware.read_json(args.input, "Compilation database")):
         words, command = iter(shlex.split(entry["command"])), []
         for word in words:
@@ -324,7 +325,7 @@ def preprocess(args: argparse.Namespace) -> None:
                 command.append(word)
         target = args.out / str(number) / Path(entry["file"]).name
         target.parent.mkdir(parents=True)
-        done = subprocess.run([*command, "-E", "-C", "-o", str(target.resolve())], cwd=entry["directory"], capture_output=True,
+        done = subprocess.run([*command, *extra, "-E", "-C", "-o", str(target.resolve())], cwd=entry["directory"], capture_output=True,
                               text=True, encoding="utf-8", errors="replace", timeout=300)
         if done.returncode:
             raise Failure(f"{entry['file']} cannot be preprocessed: {done.stderr.strip()}", "Static analysis")

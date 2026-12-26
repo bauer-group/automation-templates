@@ -610,8 +610,10 @@ jobs:
           python3 -I "$FIRMWARE_TOOLS/firmware.py" zephyr-preprocess --in firmware-build/filtered.json --out firmware-build/preprocessed
           PLATFORM=unix32
           ! grep -q '^CONFIG_64BIT=y' "$FIRMWARE_APP_BUILD/zephyr/.config" || PLATFORM=unix64
-          cppcheck --enable=warning,performance,portability --inline-suppr --platform="$PLATFORM" \
-            --xml --output-file=firmware-reports/cppcheck.xml firmware-build/preprocessed
+          # cppcheck cannot read _Generic, and only one of its branches is code of the project
+          timeout 600 cppcheck --enable=warning,performance,portability --inline-suppr --platform="$PLATFORM" \
+            '-D_Generic(...)=generic_selection()' --xml --output-file=firmware-reports/cppcheck.xml firmware-build/preprocessed ||
+            { echo "::error title=Static analysis::cppcheck failed, or it needed more than 10 minutes. Leave the file out with static-analysis-exclude."; exit 1; }
           python3 -I "$FIRMWARE_TOOLS/firmware.py" findings --cppcheck-xml firmware-reports/cppcheck.xml
 
       - name: "📤 Upload Reports"

@@ -354,9 +354,11 @@ def preprocess(place):
     database = place.write("cc.json", json.dumps([
         {"directory": str(place.workspace), "command": command.format(name), "file": name} for name in ("src/main.c", "b/main.c")]))
     place.run("zephyr-preprocess", "--in", database, "--out", place.workspace / "out")
+    header = firmware.HERE / "zephyr-analysis.h"
+    assert header.is_file(), header
     for number, name in enumerate(("src/main.c", "b/main.c")):
         equal((place.workspace / f"out/{number}/main.c").read_text(),
-              f'-DNAME="a" -Iinclude -imacros autoconf.h {name} -E -C -o\n# 1 "a.h"\n# 7 "main.c"\n# 9 "main.c"')
+              f'-DNAME="a" -Iinclude -imacros autoconf.h {name} -include {header} -E -C -o\n# 1 "a.h"\n# 7 "main.c"\n# 9 "main.c"')
     compiler.write_text("import sys\nsys.exit('no such header')\n")
     place.run("zephyr-preprocess", "--in", database, "--out", place.workspace / "new", code=1,
               match="src/main.c cannot be preprocessed: no such header")
