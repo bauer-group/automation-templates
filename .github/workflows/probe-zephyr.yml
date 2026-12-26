@@ -10,12 +10,6 @@ on:
 permissions:
   contents: read
 
-env:
-  FIRMWARE_VERSION: 1.4.0
-  FIRMWARE_PROJECT: probe
-  FIRMWARE_BUILD: nucleo_f767zi-default
-  FIRMWARE_PUBLIC_KEY: ''
-
 jobs:
   cold:
     runs-on: ubuntu-24.04
@@ -35,9 +29,10 @@ jobs:
           set -euo pipefail
           bash repo/.github/firmware/apt-install.sh python3-yaml
           echo "FIRMWARE_TOOLS=$GITHUB_WORKSPACE/repo/.github/firmware" >> "$GITHUB_ENV"
-          echo "FIRMWARE_COMMIT=$GITHUB_SHA" >> "$GITHUB_ENV"
           cat > "$RUNNER_TEMP/step.sh" <<'BASH'
-          step() { /usr/bin/python3 -I repo/tools/run_workflow_step.py repo/.github/workflows/zephyr-build.yml build "$@"; }
+          step() { /usr/bin/python3 -I repo/tools/run_workflow_step.py repo/.github/workflows/zephyr-build.yml build "$1" \
+            --env FIRMWARE_VERSION=1.4.0 --env FIRMWARE_PROJECT=probe --env "FIRMWARE_COMMIT=$GITHUB_SHA" \
+            --env FIRMWARE_BUILD=nucleo_f767zi-default --env FIRMWARE_PUBLIC_KEY= "${@:2}"; }
           measure() { local T="$1" S="$SECONDS"; shift; "$@"; echo "::notice title=TIME $T::$((SECONDS - S)) s"; }
           clean() { rm -rf firmware-tools-checkout firmware-build firmware-out firmware-simulation firmware-reports \
             firmware-baseline firmware-cache firmware-in firmware-release; }
