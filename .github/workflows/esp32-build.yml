@@ -218,15 +218,19 @@ jobs:
       - name: Determine Build Matrix
         id: matrix
         shell: bash
+        env:
+          INPUT_TARGETS: ${{ inputs.targets }}
+          INPUT_TARGET: ${{ inputs.target }}
+          INPUT_BUILD_TYPES: ${{ inputs.build-types }}
         run: |
           # Use targets array if provided, otherwise use single target
-          if [[ -n "${{ inputs.targets }}" && "${{ inputs.targets }}" != "" ]]; then
-            TARGETS='${{ inputs.targets }}'
+          if [[ -n "$INPUT_TARGETS" ]]; then
+            TARGETS="$INPUT_TARGETS"
           else
-            TARGETS='["${{ inputs.target }}"]'
+            TARGETS=$(jq -cn --arg target "$INPUT_TARGET" '[$target]')
           fi
 
-          BUILD_TYPES='${{ inputs.build-types }}'
+          BUILD_TYPES="$INPUT_BUILD_TYPES"
 
           # Create matrix JSON
           MATRIX=$(jq -n \
@@ -251,7 +255,7 @@ jobs:
             VERSION="$GIT_REF_NAME"
             VERSION="${VERSION#v}"
             # A git tag may contain $ ` ; | & ( ), and this becomes a job output
-            # that later run: bodies interpolate.
+            # that later steps put into file and artifact names.
             if [[ ! "$VERSION" =~ ^[A-Za-z0-9._+-]+$ ]]; then
               echo "::error title=Invalid tag::Tag '$GIT_REF_NAME' is not a plain version string."
               exit 1
@@ -355,16 +359,20 @@ jobs:
           PROJECT_PATH: ${{ inputs.project-path }}
           # Same value behind a ternary: it still resolves to the branch/tag name.
           GIT_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+          PREPARED_VERSION: ${{ needs.prepare.outputs.version }}
+          MATRIX_TARGET: ${{ matrix.target }}
+          MATRIX_BUILD_TYPE: ${{ matrix.build_type }}
+          INPUT_IDF_VERSION: ${{ inputs.idf-version }}
         run: |
           # Create build info file
           mkdir -p "$PROJECT_PATH/build_info"
 
           cat > "$PROJECT_PATH/build_info/version.json" << EOF
           {
-            "version": "${{ needs.prepare.outputs.version }}",
-            "target": "${{ matrix.target }}",
-            "build_type": "${{ matrix.build_type }}",
-            "idf_version": "${{ inputs.idf-version }}",
+            "version": "$PREPARED_VERSION",
+            "target": "$MATRIX_TARGET",
+            "build_type": "$MATRIX_BUILD_TYPE",
+            "idf_version": "$INPUT_IDF_VERSION",
             "build_date": "$(date -u +"%Y-%m-%dT%H:%M:%SZ")",
             "git_commit": "${{ github.sha }}",
             "git_branch": "$GIT_REF_NAME",
@@ -375,13 +383,16 @@ jobs:
           EOF
 
           echo "Build info created"
-          cat ${{ inputs.project-path }}/build_info/version.json
+          cat "$PROJECT_PATH/build_info/version.json"
 
       - name: Configure Build Type
         id: config
         shell: bash
+        env:
+          INPUT_EXTRA_CMAKE_ARGS: ${{ inputs.extra-cmake-args }}
+          MATRIX_BUILD_TYPE: ${{ matrix.build_type }}
         run: |
-          BUILD_TYPE="${{ matrix.build_type }}"
+          BUILD_TYPE="$MATRIX_BUILD_TYPE"
           CMAKE_ARGS=""
 
           if [[ "$BUILD_TYPE" == "release" ]]; then
@@ -390,9 +401,11 @@ jobs:
             CMAKE_ARGS="-DCMAKE_BUILD_TYPE=Debug -DCONFIG_OPTIMIZATION_LEVEL_DEBUG=y"
           fi
 
-          # Add extra CMAKE args
-          if [[ -n "${{ inputs.extra-cmake-args }}" ]]; then
-            CMAKE_ARGS="$CMAKE_ARGS ${{ inputs.extra-cmake-args }}"
+          # Add extra CMAKE args, on one line because a step output ends at the newline
+          if [[ -n "$INPUT_EXTRA_CMAKE_ARGS" ]]; then
+            EXTRA_ARGS="${INPUT_EXTRA_CMAKE_ARGS//$'\\\n'/}"
+            EXTRA_ARGS="${EXTRA_ARGS%$'\n'}"
+            CMAKE_ARGS="$CMAKE_ARGS ${EXTRA_ARGS//$'\n'/ }"
           fi
 
           echo "cmake-args=$CMAKE_ARGS" >> "$GITHUB_OUTPUT"
@@ -607,11 +620,16 @@ jobs:
       - name: Prepare Artifacts
         id: artifacts
         shell: bash
+        env:
+          PREPARED_VERSION: ${{ needs.prepare.outputs.version }}
+          MATRIX_TARGET: ${{ matrix.target }}
+          MATRIX_BUILD_TYPE: ${{ matrix.build_type }}
+          INPUT_PROJECT_PATH: ${{ inputs.project-path }}
         run: |
-          VERSION="${{ needs.prepare.outputs.version }}"
-          TARGET="${{ matrix.target }}"
-          BUILD_TYPE="${{ matrix.build_type }}"
-          PROJECT_PATH="${{ inputs.project-path }}"
+          VERSION="$PREPARED_VERSION"
+          TARGET="$MATRIX_TARGET"
+          BUILD_TYPE="$MATRIX_BUILD_TYPE"
+          PROJECT_PATH="$INPUT_PROJECT_PATH"
 
           # Create artifact directory
           ARTIFACT_DIR="firmware-${TARGET}-${BUILD_TYPE}-${VERSION}"
@@ -677,8 +695,11 @@ jobs:
       - name: Prepare Release Assets
         id: release-assets
         shell: bash
+        env:
+          PREPARED_VERSION: ${{ needs.prepare.outputs.version }}
+          INPUT_IDF_VERSION: ${{ inputs.idf-version }}
         run: |
-          VERSION="${{ needs.prepare.outputs.version }}"
+          VERSION="$PREPARED_VERSION"
 
           # Create release directory
           mkdir -p release
@@ -715,7 +736,7 @@ jobs:
           echo "" >> release/RELEASE_NOTES.md
           echo "## Build Information" >> release/RELEASE_NOTES.md
           echo "" >> release/RELEASE_NOTES.md
-          echo "- **IDF Version**: ${{ inputs.idf-version }}" >> release/RELEASE_NOTES.md
+          echo "- **IDF Version**: $INPUT_IDF_VERSION" >> release/RELEASE_NOTES.md
           echo "- **Build Date**: $(date -u +"%Y-%m-%d %H:%M:%S UTC")" >> release/RELEASE_NOTES.md
           echo "- **Commit**: ${{ github.sha }}" >> release/RELEASE_NOTES.md
 
@@ -768,6 +789,11 @@ jobs:
         env:
           GITLEAKS_DISABLED: ${{ inputs.security-scan-engine == 'none' || inputs.security-scan-engine == '' }}
           SECURITY_RESULT: ${{ needs.security.result }}
+          BUILD_TARGETS: ${{ inputs.targets || inputs.target }}
+          INPUT_BUILD_TYPES: ${{ inputs.build-types }}
+          PREPARED_VERSION: ${{ needs.prepare.outputs.version }}
+          INPUT_IDF_VERSION: ${{ inputs.idf-version }}
+          RELEASE_PAGE_URL: ${{ needs.release.outputs.release-url }}
         run: |
           # Maps a job result to the repo-standard status icon (see
           # docs/workflow-icon-conventions.md).
@@ -798,17 +824,17 @@ jobs:
             echo ""
 
             echo "## Configuration"
-            echo "- **Firmware Version**: ${{ needs.prepare.outputs.version }}"
-            echo "- **IDF Version**: ${{ inputs.idf-version }}"
-            echo "- **Target(s)**: ${{ inputs.targets || inputs.target }}"
-            echo "- **Build Types**: ${{ inputs.build-types }}"
+            echo "- **Firmware Version**: $PREPARED_VERSION"
+            echo "- **IDF Version**: $INPUT_IDF_VERSION"
+            echo "- **Target(s)**: ${BUILD_TARGETS//\"/}"
+            echo "- **Build Types**: ${INPUT_BUILD_TYPES//\"/}"
             echo "- **Tests Enabled**: ${{ inputs.run-tests }}"
             echo "- **Secure Boot**: ${{ inputs.secure-boot }}"
             echo ""
 
             if [[ "${{ needs.release.result }}" == "success" ]]; then
               echo "## Release"
-              echo "🚀 Release created: ${{ needs.release.outputs.release-url }}"
+              echo "🚀 Release created: $RELEASE_PAGE_URL"
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 

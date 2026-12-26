@@ -99,7 +99,7 @@ runs:
           VERSION="$GIT_REF_NAME"
           VERSION="${VERSION#v}"
           # A git tag may contain $ ` ; | & ( ), and this becomes a step output
-          # that later run: bodies interpolate.
+          # that later steps put into file and artifact names.
           if [[ ! "$VERSION" =~ ^[A-Za-z0-9._+-]+$ ]]; then
             echo "::error title=Invalid tag::Tag '$GIT_REF_NAME' is not a plain version string."
             exit 1
@@ -133,14 +133,18 @@ runs:
         GIT_REF_NAME: ${{ github.ref_name }}
         # The path is used unquoted in mkdir/cat below; keep it out of the script body.
         PROJECT_PATH: ${{ inputs.project-path }}
+        PREPARED_VERSION: ${{ steps.version.outputs.version }}
+        INPUT_TARGET: ${{ inputs.target }}
+        INPUT_BUILD_TYPE: ${{ inputs.build-type }}
+        INPUT_IDF_VERSION: ${{ inputs.idf-version }}
       run: |
         mkdir -p "$PROJECT_PATH/build_info"
         cat > "$PROJECT_PATH/build_info/version.json" << EOF
         {
-          "version": "${{ steps.version.outputs.version }}",
-          "target": "${{ inputs.target }}",
-          "build_type": "${{ inputs.build-type }}",
-          "idf_version": "${{ inputs.idf-version }}",
+          "version": "$PREPARED_VERSION",
+          "target": "$INPUT_TARGET",
+          "build_type": "$INPUT_BUILD_TYPE",
+          "idf_version": "$INPUT_IDF_VERSION",
           "build_date": "$(date -u +"%Y-%m-%dT%H:%M:%SZ")",
           "git_commit": "${{ github.sha }}",
           "git_branch": "$GIT_REF_NAME"
@@ -150,16 +154,22 @@ runs:
     - name: Configure Build
       id: config
       shell: bash
+      env:
+        INPUT_EXTRA_CMAKE_ARGS: ${{ inputs.extra-cmake-args }}
+        INPUT_BUILD_TYPE: ${{ inputs.build-type }}
       run: |
         CMAKE_ARGS=""
-        if [[ "${{ inputs.build-type }}" == "release" ]]; then
+        if [[ "$INPUT_BUILD_TYPE" == "release" ]]; then
           CMAKE_ARGS="-DCMAKE_BUILD_TYPE=Release"
-        elif [[ "${{ inputs.build-type }}" == "debug" ]]; then
+        elif [[ "$INPUT_BUILD_TYPE" == "debug" ]]; then
           CMAKE_ARGS="-DCMAKE_BUILD_TYPE=Debug"
         fi
 
-        if [[ -n "${{ inputs.extra-cmake-args }}" ]]; then
-          CMAKE_ARGS="$CMAKE_ARGS ${{ inputs.extra-cmake-args }}"
+        # On one line, because a step output ends at the newline
+        if [[ -n "$INPUT_EXTRA_CMAKE_ARGS" ]]; then
+          EXTRA_ARGS="${INPUT_EXTRA_CMAKE_ARGS//$'\\\n'/}"
+          EXTRA_ARGS="${EXTRA_ARGS%$'\n'}"
+          CMAKE_ARGS="$CMAKE_ARGS ${EXTRA_ARGS//$'\n'/ }"
         fi
 
         echo "cmake-args=$CMAKE_ARGS" >> "$GITHUB_OUTPUT"
@@ -254,8 +264,10 @@ runs:
       id: artifacts
       if: inputs.generate-artifacts == 'true'
       shell: bash
+      env:
+        INPUT_PROJECT_PATH: ${{ inputs.project-path }}
       run: |
-        PROJECT_PATH="${{ inputs.project-path }}"
+        PROJECT_PATH="$INPUT_PROJECT_PATH"
         ARTIFACT_DIR="${PROJECT_PATH}/build/artifacts"
         mkdir -p "$ARTIFACT_DIR"
 
