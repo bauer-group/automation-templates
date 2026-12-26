@@ -121,20 +121,12 @@ runs:
         # Install syft for SBOM generation
         if ! command -v syft &> /dev/null; then
           echo "Installing syft for SBOM generation..."
-          # Download and install syft binary
-          if curl -sSfL https://raw.githubusercontent.com/anchore/syft/main/install.sh | sudo sh -s -- -b /usr/local/bin 2>/dev/null; then
+          # From the GitHub release, verified against its checksums file
+          if bash "$GITHUB_ACTION_PATH/../docker-build/install-tool.sh" syft "$HOME/.local/bin"; then
             echo "✅ Syft installed successfully"
+            echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           else
-            echo "⚠️ Failed to install syft, trying alternative method..."
-            # Fallback: install to user directory
-            mkdir -p "$HOME/.local/bin"
-            if curl -sSfL https://raw.githubusercontent.com/anchore/syft/main/install.sh | sh -s -- -b "$HOME/.local/bin" 2>/dev/null; then
-              echo "✅ Syft installed to user directory"
-              export PATH="$HOME/.local/bin:$PATH"
-              echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-            else
-              echo "⚠️ Syft installation failed, SBOM generation may be limited"
-            fi
+            echo "⚠️ Syft installation failed, SBOM generation may be limited"
           fi
         else
           echo "✅ Syft already available"
@@ -417,21 +409,19 @@ runs:
       run: |
         echo "🔬 Running FOSSA license analysis..."
         
-        # Install FOSSA CLI
-        curl -H 'Cache-Control: no-cache' https://raw.githubusercontent.com/fossas/fossa-cli/master/install-latest.sh | bash
+        # Install FOSSA CLI from the GitHub release, verified against the .sha256 file
+        # published next to the archive. A failed install fails the step.
+        bash "$GITHUB_ACTION_PATH/../docker-build/install-tool.sh" fossa "$HOME/.local/bin"
+        export PATH="$HOME/.local/bin:$PATH"
         
         # Run FOSSA analysis
-        if command -v fossa &> /dev/null; then
-          echo "Running FOSSA scan..."
-          fossa analyze 2>&1 | tee license-reports/fossa-analysis.log || echo "FOSSA analysis failed"
-          
-          # Get FOSSA report
-          fossa report attribution --format json > license-reports/fossa-report.json 2>/dev/null || echo "Could not generate FOSSA report"
-          
-          echo "✅ FOSSA analysis complete"
-        else
-          echo "❌ FOSSA CLI installation failed"
-        fi
+        echo "Running FOSSA scan..."
+        fossa analyze 2>&1 | tee license-reports/fossa-analysis.log || echo "FOSSA analysis failed"
+        
+        # Get FOSSA report
+        fossa report attribution --format json > license-reports/fossa-report.json 2>/dev/null || echo "Could not generate FOSSA report"
+        
+        echo "✅ FOSSA analysis complete"
 
     - name: 📋 Generate SBOM
       id: sbom-generation

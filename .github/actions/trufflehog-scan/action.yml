@@ -36,7 +36,7 @@ inputs:
     required: false
     default: '3.95.8'
   github-token:
-    description: 'GitHub Token (optional, raises API rate limits for the installer)'
+    description: 'Not used any more: the install needs no API call. Still accepted so that no caller breaks.'
     required: false
     default: ''
 
@@ -86,58 +86,11 @@ runs:
     - name: 🔧 Install TruffleHog
       shell: bash
       env:
-        GITHUB_TOKEN: ${{ inputs.github-token }}
         INPUT_TRUFFLEHOG_VERSION: ${{ inputs.trufflehog-version }}
       run: |
-        echo "🔧 Installing TruffleHog v$INPUT_TRUFFLEHOG_VERSION..."
-
-        INSTALL_DIR="$HOME/.local/bin"
-        mkdir -p "$INSTALL_DIR"
-        echo "$INSTALL_DIR" >> "$GITHUB_PATH"
-        export PATH="$INSTALL_DIR:$PATH"
-
-        # Primary: official pinned installer (retry x3)
-        INSTALLED="false"
-        for i in 1 2 3; do
-          if curl -sSfL https://raw.githubusercontent.com/trufflesecurity/trufflehog/main/scripts/install.sh \
-            | sh -s -- -b "$INSTALL_DIR" "v$INPUT_TRUFFLEHOG_VERSION"; then
-            INSTALLED="true"
-            echo "✅ Installer succeeded on attempt $i"
-            break
-          fi
-          echo "⚠️ Install attempt $i failed"
-          sleep 2
-        done
-
-        # Fallback: direct release binary download
-        if [ "$INSTALLED" != "true" ]; then
-          echo "↩️ Falling back to direct binary download..."
-          OS=$(uname -s | tr '[:upper:]' '[:lower:]')
-          ARCH=$(uname -m)
-          case "$ARCH" in
-            x86_64|amd64) ARCH="amd64" ;;
-            aarch64|arm64) ARCH="arm64" ;;
-            *) echo "❌ Unsupported architecture: $ARCH"; exit 1 ;;
-          esac
-          VER="$INPUT_TRUFFLEHOG_VERSION"
-          URL="https://github.com/trufflesecurity/trufflehog/releases/download/v${VER}/trufflehog_${VER}_${OS}_${ARCH}.tar.gz"
-          echo "Downloading: $URL"
-          if curl -fSL "$URL" -o th.tar.gz && tar -xzf th.tar.gz trufflehog; then
-            chmod +x trufflehog
-            mv trufflehog "$INSTALL_DIR/"
-            rm -f th.tar.gz
-          else
-            echo "❌ TruffleHog installation failed"
-            exit 1
-          fi
-        fi
-
-        if command -v trufflehog >/dev/null 2>&1; then
-          echo "✅ TruffleHog installed: $(trufflehog --version 2>&1 | head -1)"
-        else
-          echo "❌ TruffleHog not found on PATH after install"
-          exit 1
-        fi
+        # From the GitHub release, verified against its checksums file.
+        bash "$GITHUB_ACTION_PATH/../docker-build/install-tool.sh" trufflehog "$HOME/.local/bin" "$INPUT_TRUFFLEHOG_VERSION"
+        echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
     - name: 📝 Configure Exclusions
       id: exclusions

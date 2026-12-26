@@ -124,9 +124,11 @@ jobs:
         run: bash .github/actions/docker-build/tests/build-retry.test.sh
 
       # One connection reset while downloading Syft failed an already-pushed release
-      # and lost its SBOM (#101). Pins the whole-install retry for Trivy, Grype and
-      # Syft, fail-closed scan output, and that no raw `curl | sh` install is left.
-      - name: "🧪 docker-build: scanner installs survive a connection reset"
+      # and lost its SBOM (#101), get.trivy.dev stopped resolving and every image scan
+      # failed (#136), and the vendors' main-branch scripts were piped into a shell.
+      # Pins for all six tools: GitHub release assets only, installed only with a
+      # matching checksum, the whole install retried, and the scan output fail-closed.
+      - name: "🧪 docker-build: scanners are installed only with a matching checksum"
         shell: bash
         run: bash .github/actions/docker-build/tests/install-tool.test.sh
 
@@ -136,12 +138,11 @@ jobs:
         shell: bash
         run: bash .github/actions/docker-build/tests/scan-disk-space.test.sh
 
-      # get.trivy.dev stopped resolving and every image scan failed at the Trivy
-      # install (#136). Pins the install from the GitHub release: checksum
-      # verified, a mismatch never installed or retried, a transient failure retried.
-      - name: "🧪 docker-build: Trivy installs from the GitHub release"
+      # Syft and FOSSA were installed by piping scripts from the vendors' main
+      # branches into a shell. Pins that both run only with a matching checksum.
+      - name: "🧪 license-compliance: tools are installed and verified"
         shell: bash
-        run: bash .github/actions/docker-build/tests/install-trivy.test.sh
+        run: bash .github/actions/license-compliance/tests/install-tools.test.sh
 
       # LIB-Shared-NET stopped reaching nuget.org when its API key expired, and the
       # template's "trusted-publishing" branch only passed a placeholder key. Pins the
@@ -225,13 +226,7 @@ jobs:
       # what the test is asserting against.
       - name: "🔧 Install gitleaks"
         shell: bash
-        env:
-          GITLEAKS_VERSION: "8.24.3"
-        run: |
-          set -euo pipefail
-          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" | tar xz gitleaks
-          sudo mv gitleaks /usr/local/bin/
-          gitleaks version
+        run: bash .github/actions/docker-build/install-tool.sh gitleaks /usr/local/bin 8.24.3
 
       - name: "🧪 gitleaks: allowlist stays narrow"
         shell: bash

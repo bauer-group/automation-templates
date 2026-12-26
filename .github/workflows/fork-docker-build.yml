@@ -268,7 +268,7 @@ jobs:
           # Installed from the GitHub release and checked against its checksums
           # file, not through Trivy's install.sh, which fetches the tarball from
           # get.trivy.dev (down on 2026-11-03, issue #136). Same logic as
-          # .github/actions/docker-build/install-trivy.sh, for Linux amd64 and arm64.
+          # .github/actions/docker-build/install-tool.sh, for Linux amd64 and arm64.
           if ! command -v trivy >/dev/null 2>&1; then
             echo "::group::Installing Trivy"
             TRIVY_RELEASES=https://github.com/aquasecurity/trivy/releases
