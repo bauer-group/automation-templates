@@ -73,7 +73,7 @@ run_case() {
   local name="$1" exclude="$2" e_res="$3" e_fail="$4" e_files="$5" e_ann="$6"
   local dir="$WORK/repo-$name"
   : > "$dir.output"
-  ( cd "$dir" && PATH="$WORK/bin:$PATH" EXCLUDE_PATHS="$exclude" OUT_ROOT="security-reports/python-deps" \
+  ( cd "$dir" && PATH="${CASE_PATH:-$WORK/bin:$PATH}" EXCLUDE_PATHS="$exclude" OUT_ROOT="security-reports/python-deps" \
       RUNNER_TEMP="$WORK/tmp-$name" GITHUB_OUTPUT="$dir.output" bash -c "$STEP_BODY" ) > "$dir.log" 2>&1
   local rc=$?
 
@@ -139,6 +139,50 @@ run_case one-fails "" 1 1 "a/requirements.txt" warning
 # 8. No Python at all.
 mkdir -p "$WORK/repo-no-python/src"
 run_case no-python "" 0 0 "-" -
+
+# 9. Without uv, a working venv and pipx, uv comes from its GitHub release, and only if
+#    the archive matches the .sha256 file next to it. This archive used to be piped
+#    from curl into tar unchecked. $CASE_PATH holds nothing but stubs and basic tools.
+mkdir -p "$WORK/bare" "$WORK/uv-x86_64-unknown-linux-gnu"
+for tool in bash awk cat cut dirname find grep head mkdir rm sed sha256sum sort tail tar tr gzip; do
+  ln -s "$(command -v "$tool")" "$WORK/bare/$tool"
+done
+cp "$WORK/bin/uv" "$WORK/uv-x86_64-unknown-linux-gnu/uv"
+tar -czf "$WORK/uv-release.tar.gz" -C "$WORK" uv-x86_64-unknown-linux-gnu
+printf '#!/bin/sh\nexit 1\n' > "$WORK/bare/python3"
+printf '#!/bin/sh\ncase "$1" in -m) echo x86_64 ;; *) echo Linux ;; esac\n' > "$WORK/bare/uname"
+cat > "$WORK/bare/curl" << 'STUB'
+#!/usr/bin/env bash
+out="" url=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -o) out="$2"; shift ;;
+    --retry | --max-time) shift ;;
+    -*) ;;
+    *) url="$1" ;;
+  esac
+  shift
+done
+[ -n "$out" ] || out=/dev/stdout
+RELEASE=https://github.com/astral-sh/uv/releases/latest/download/uv-x86_64-unknown-linux-gnu.tar.gz
+case "$url" in
+  "$RELEASE") cat "$UV_ARCHIVE" > "$out" ;;
+  "$RELEASE.sha256") [ -n "$UV_SHA256" ] || exit 22; echo "$UV_SHA256  uv-x86_64-unknown-linux-gnu.tar.gz" > "$out" ;;
+  *) exit 6 ;;
+esac
+STUB
+chmod +x "$WORK/bare/python3" "$WORK/bare/uname" "$WORK/bare/curl"
+export UV_ARCHIVE="$WORK/uv-release.tar.gz"
+UV_SHA256="$(sha256sum "$UV_ARCHIVE" | cut -d' ' -f1)"
+export UV_SHA256
+CASE_PATH="$WORK/bare"
+R="$WORK/repo-uv-release"; project "$R"
+run_case uv-release "" 1 0 "requirements.txt" notice
+R="$WORK/repo-uv-wrong-checksum"; project "$R"
+UV_SHA256="$(printf '0%.0s' {1..64})" run_case uv-wrong-checksum "" 0 1 "-" warning
+R="$WORK/repo-uv-no-checksum"; project "$R"
+UV_SHA256="" run_case uv-no-checksum "" 0 1 "-" warning
+CASE_PATH=""
 
 # Optional: a real resolution against PyPI (needs network and uv on PATH).
 if [ "${REAL_UV:-0}" = "1" ] && command -v uv > /dev/null 2>&1; then

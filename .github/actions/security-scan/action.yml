@@ -456,9 +456,13 @@ runs:
             Linux-aarch64 | Linux-arm64) UV_ASSET="uv-aarch64-unknown-linux-gnu" ;;
             *)                           UV_ASSET="" ;;
           esac
+          # Unpacked only if it matches the .sha256 file published next to it.
+          UV_URL="https://github.com/astral-sh/uv/releases/latest/download/${UV_ASSET}.tar.gz"
           if [ -n "$UV_ASSET" ] && mkdir -p "$UV_DIR/bin" \
-            && curl -sSfL --max-time 120 "https://github.com/astral-sh/uv/releases/latest/download/${UV_ASSET}.tar.gz" \
-              | tar xz --strip-components=1 -C "$UV_DIR/bin"; then
+            && curl -sSfL --max-time 120 -o "$UV_DIR/${UV_ASSET}.tar.gz" "$UV_URL" \
+            && curl -sSfL --max-time 60 -o "$UV_DIR/uv.sha256" "$UV_URL.sha256" \
+            && ( cd "$UV_DIR" && awk -v f="${UV_ASSET}.tar.gz" '$2 == f || $2 == "*" f' uv.sha256 | sha256sum -c - ) \
+            && tar -xzf "$UV_DIR/${UV_ASSET}.tar.gz" --strip-components=1 -C "$UV_DIR/bin"; then
             UV=( "$UV_DIR/bin/uv" )
           fi
         fi
