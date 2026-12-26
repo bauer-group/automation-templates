@@ -1,0 +1,209 @@
+# Temporary: proves how the firmware templates will load their tools. Removed again on this branch.
+name: "🧪 Probe | Firmware Tools"
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  hosted:
+    name: "🧪 Hosted Runner"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      # What a self-hosted runner may still hold from the run before.
+      - name: "🧪 Leave Files of an Earlier Run"
+        shell: bash
+        run: mkdir -p firmware-out firmware-tools-checkout "$RUNNER_TEMP/firmware-tools" && touch firmware-out/old firmware-tools-checkout/old "$RUNNER_TEMP/firmware-tools/old"
+
+      - name: "🧹 Clean Working Directories"
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf firmware-tools-checkout firmware-build firmware-out firmware-simulation firmware-reports \
+            firmware-baseline firmware-cache firmware-in firmware-release
+
+      - name: "📥 Checkout Repository"
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: "🧰 Get Firmware Tools"
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: firmware-tools-checkout
+          sparse-checkout: .github/firmware
+          persist-credentials: false
+
+      - name: "🧰 Load Firmware Tools"
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf "$RUNNER_TEMP/firmware-tools"
+          mv firmware-tools-checkout "$RUNNER_TEMP/firmware-tools"
+          echo "FIRMWARE_TOOLS=$RUNNER_TEMP/firmware-tools/.github/firmware" >> "$GITHUB_ENV"
+
+      - name: "🔍 Check"
+        shell: bash
+        env:
+          WORKFLOW_REPOSITORY: ${{ job.workflow_repository }}
+          WORKFLOW_SHA: ${{ job.workflow_sha }}
+          WORKFLOW_REF: ${{ job.workflow_ref }}
+        run: |
+          set -euo pipefail
+          echo "event=$GITHUB_EVENT_NAME sha=$GITHUB_SHA repository=$WORKFLOW_REPOSITORY workflow_sha=$WORKFLOW_SHA ref=$WORKFLOW_REF"
+          [ "$WORKFLOW_SHA" = "$GITHUB_SHA" ] && [ "$WORKFLOW_REPOSITORY" = "$GITHUB_REPOSITORY" ]
+          python3 -I "$FIRMWARE_TOOLS/probe.py"
+          [ "$(cat "$FIRMWARE_TOOLS/../../.git/HEAD")" = "$WORKFLOW_SHA" ]
+          [ ! -e firmware-out ] && [ ! -e firmware-tools-checkout ] && [ ! -e "$FIRMWARE_TOOLS/../../README.MD.old" ]
+          ls -A "$RUNNER_TEMP/firmware-tools" "$FIRMWARE_TOOLS"
+          git status --porcelain
+          [ -z "$(git status --porcelain)" ]
+          echo "::notice title=Probe::written to stderr" >&2
+
+  container:
+    name: "🧪 ESP-IDF Container"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    container:
+      image: espressif/idf:v6.1.1
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: "🧹 Clean Working Directories"
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf firmware-tools-checkout firmware-build firmware-out firmware-simulation firmware-reports \
+            firmware-baseline firmware-cache firmware-in firmware-release
+
+      - name: "🧰 Get Firmware Tools"
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: firmware-tools-checkout
+          sparse-checkout: .github/firmware
+          persist-credentials: false
+
+      - name: "🧰 Load Firmware Tools"
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf "$RUNNER_TEMP/firmware-tools"
+          mv firmware-tools-checkout "$RUNNER_TEMP/firmware-tools"
+          echo "FIRMWARE_TOOLS=$RUNNER_TEMP/firmware-tools/.github/firmware" >> "$GITHUB_ENV"
+
+      # Real outputs of the vendor tools, for the unit tests of the shared tool.
+      - name: "🧪 Collect ESP-IDF Outputs"
+        run: |
+          set -euo pipefail
+          python3 -I "$FIRMWARE_TOOLS/probe.py"
+          df -h . | tail -1
+          . "$IDF_PATH/export.sh" > /dev/null
+          for KIND in plain signed; do
+            P="$PWD/firmware-build/project-$KIND" B="$PWD/firmware-build/$KIND" R="$PWD/firmware-reports/$KIND"
+            mkdir -p firmware-build "$R"
+            cp -r "$IDF_PATH/examples/get-started/hello_world" "$P"
+            printf '%s\n' CONFIG_PARTITION_TABLE_TWO_OTA=y CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y > "$P/sdkconfig.defaults"
+            [ "$KIND" = plain ] || printf '%s\n' CONFIG_SECURE_SIGNED_APPS_NO_SECURE_BOOT=y CONFIG_SECURE_BOOT_BUILD_SIGNED_BINARIES=n >> "$P/sdkconfig.defaults"
+            IDF_TARGET=esp32c3 idf.py -C "$P" -B "$B" -DSDKCONFIG="$B/sdkconfig" -DPROJECT_VER=1.4.0 build > "$R/build.log" 2>&1 || { tail -50 "$R/build.log"; exit 1; }
+            idf.py -C "$P" -B "$B" size --format json2 --output-file "$R/size-idf.json"
+            cp "$B/flasher_args.json" "$B/project_description.json" "$B/partition_table/partition-table.bin" "$B/sdkconfig" "$B/ota_data_initial.bin" "$R/"
+            find "$B" -maxdepth 3 \( -name '*.bin' -o -name '*.elf' -o -name '*.map' \) -printf '%P %s\n' | tee "$R/files.txt"
+          done
+          df -h . | tail -1
+
+      - name: "📤 Upload Outputs"
+        uses: actions/upload-artifact@v7
+        with:
+          name: probe-idf
+          path: firmware-reports
+          retention-days: 1
+
+  platformio:
+    name: "🧪 PlatformIO Outputs"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      PLATFORMIO_SETTING_ENABLE_TELEMETRY: 'no'
+      PLATFORMIO_DISABLE_PROGRESSBAR: 'true'
+    steps:
+      - name: "🐍 Setup Python"
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: "🧪 Collect PlatformIO Outputs"
+        shell: bash
+        run: |
+          set -euo pipefail
+          pip install -q platformio==6.2.0
+          R="$PWD/firmware-reports"; mkdir -p "$R" p/src p/test/test_a; cd p
+          printf '%s\n' '[env:uno]' 'platform = atmelavr@5.1.0' 'board = uno' 'framework = arduino' \
+            '[env:esp32c3]' 'platform = espressif32@9.0.0' 'board = esp32-c3-devkitm-1' 'framework = arduino' \
+            '[env:native]' 'platform = native' 'test_framework = unity' > platformio.ini
+          printf '%s\n' '#include <Arduino.h>' 'static int f(int i) { int a[2] = {1, 2}; return a[i]; }' \
+            'void setup() { Serial.begin(115200); Serial.println("demo " FIRMWARE_VERSION); Serial.println(f(2)); }' 'void loop() {}' > src/main.cpp
+          printf '%s\n' '#include <unity.h>' 'void setUp(void) {}' 'void tearDown(void) {}' \
+            'static void test_ok(void) { TEST_ASSERT_EQUAL(1, 1); }' 'static void test_bad(void) { TEST_ASSERT_EQUAL(1, 2); }' \
+            'int main(void) { UNITY_BEGIN(); RUN_TEST(test_ok); RUN_TEST(test_bad); return UNITY_END(); }' > test/test_a/test_main.c
+          export PLATFORMIO_BUILD_FLAGS='-DFIRMWARE_VERSION=\"1.4.0\"'
+          pio test -e native --junit-output-path "$R/native-failed.xml" > "$R/test.log" 2>&1 && exit 1
+          sed -i '/RUN_TEST(test_bad)/s/RUN_TEST(test_bad); //; /test_bad(void)/d' test/test_a/test_main.c
+          pio test -e native --junit-output-path "$R/native.xml"
+          for E in uno esp32c3; do
+            pio run -e "$E" > "$R/run-$E.log" 2>&1 || { tail -50 "$R/run-$E.log"; exit 1; }
+            pio project metadata -e "$E" --json-output-path "$R/meta-$E.json" > /dev/null
+            pio pkg install -e "$E" --no-save -t 'platformio/tool-cppcheck@~1.21100.0' > /dev/null
+            pio check -e "$E" --skip-packages --json-output > "$R/check-$E.json"
+            find .pio/build/$E -maxdepth 1 -type f -printf '%f %s\n' > "$R/files-$E.txt"
+          done
+          df -h . | tail -1
+
+      - name: "📤 Upload Outputs"
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: probe-pio
+          path: firmware-reports
+          retention-days: 1
+
+  arm:
+    name: "🧪 Arm and Host Outputs"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: "📥 Checkout Repository"
+        uses: actions/checkout@v7
+
+      - name: "🧪 Collect Arm and Host Outputs"
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends gcc-arm-none-eabi ccache cppcheck > /dev/null
+          pip install -q --break-system-packages gcovr==8.9
+          R="$PWD/firmware-reports"; mkdir -p "$R"
+          bash tools/tests/firmware-fixtures/make-arm.sh "$R"
+
+      - name: "📤 Upload Outputs"
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: probe-arm
+          path: firmware-reports
+          retention-days: 1

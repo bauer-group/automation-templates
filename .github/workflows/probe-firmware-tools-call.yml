@@ -1,0 +1,19 @@
+# Temporary: calls the probe the way a demo workflow will call a template.
+name: "🧪 Probe | Firmware Tools Call"
+
+on:
+  push:
+    branches: [embedded/core]
+    paths:
+      - '.github/workflows/probe-firmware-tools*.yml'
+      - '.github/firmware/probe*'
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: "🧪 Probe"
+    permissions:
+      contents: read
+    uses: ./.github/workflows/probe-firmware-tools.yml
