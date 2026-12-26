@@ -934,6 +934,7 @@ jobs:
         run: |
           set -euo pipefail
           cd firmware-out
+          # shellcheck disable=SC2016  # Markdown, not a command
           {
             printf '### 🔐 %s, signed\n\n```text\n' "$FIRMWARE_BUILD"
             cat SHA256SUMS
