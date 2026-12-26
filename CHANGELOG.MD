@@ -4,6 +4,31 @@ All notable changes to this project are documented here. This file is maintained
 automatically by [semantic-release](https://github.com/semantic-release/semantic-release)
 on every release to `main`.
 
+## [11.16.0](https://github.com/bauer-group/automation-templates/compare/v11.15.0...v11.16.0) (2026-12-26)
+
+### 🚀 Features
+
+* **ci:** raised the default actionlint version to 1.7.12 ([6448e1a](https://github.com/bauer-group/automation-templates/commit/6448e1a313f7cc0dba80a1049a3b04aa76fcca3b))
+
+### 🐛 Bug Fixes
+
+* **ci:** stopped teams-notifications from triggering itself ([f1eaf91](https://github.com/bauer-group/automation-templates/commit/f1eaf914fa111593253e1168dea6a2845fc39b5b))
+* **ci:** verified the checksum of the actionlint download ([08c5f6c](https://github.com/bauer-group/automation-templates/commit/08c5f6c21dd0b945ece24f2e1535a3d0378ed24c))
+* **documentation:** used tag-name only when it is an existing tag ([1aba4c2](https://github.com/bauer-group/automation-templates/commit/1aba4c2fffc4260cb13b7b5e6ffb2c4198df11d3))
+* **security-generate:** passed values via env, inserted them literally ([51be01c](https://github.com/bauer-group/automation-templates/commit/51be01c3656054611f65f9c047ccce3b0f34a7c2))
+* **security-management:** honoured runs-on and tag-name when called ([a45bd3f](https://github.com/bauer-group/automation-templates/commit/a45bd3f74095c1dbd94e28211c341bf6d6a556f8))
+* **teams:** repaired retries and custom facts of the notification ([9a1f176](https://github.com/bauer-group/automation-templates/commit/9a1f17686c7ced6c5ff5bff765e31ae78a269312))
+* **zephyr-build:** passed inputs and matrix values via env ([8caffc8](https://github.com/bauer-group/automation-templates/commit/8caffc835a3c9dace7f419d9f26c821471b7a056))
+
+### ♻️ Code Refactoring
+
+* **python-semantic-release:** dropped conditions that never apply ([47a0cf6](https://github.com/bauer-group/automation-templates/commit/47a0cf62f3bb3b78aca2e004d32d97bedf2ba8a0))
+* **zephyr-build:** removed the unread configuration files ([4e26044](https://github.com/bauer-group/automation-templates/commit/4e260441e0fd9f22c05d05945b3bda4ad0b624d5))
+
+### 💄 UI/UX Improvements
+
+* removed trailing whitespace from the changed scripts ([04a601b](https://github.com/bauer-group/automation-templates/commit/04a601b4ec5f34461d358cff4daf423e4185112c))
+
 ## [11.15.0](https://github.com/bauer-group/automation-templates/compare/v11.14.0...v11.15.0) (2026-12-25)
 
 ### 🚀 Features
