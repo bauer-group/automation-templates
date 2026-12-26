@@ -1,0 +1,164 @@
+# Firmware Release
+
+`firmware-release.yml` attaches the firmware of the same run to a GitHub release. It takes the artifacts of
+`esp32-build.yml`, `stm32-build.yml`, `platformio-build.yml` and `zephyr-build.yml`, of one or of several projects.
+
+Nothing is published before every package has passed these checks:
+
+* the checksums are right
+* the version is the version of the release
+* the firmware was built from the commit of this run
+* a firmware that has to be signed is signed, and not with a key that is public
+
+It is separate from the builds, because it needs write access. A build of a pull request should never have that.
+
+## Quick Start
+
+Push a tag such as `v1.4.0`:
+
+```yaml
+name: 🚀 Release
+
+on:
+  push:
+    tags: ['v*']
+
+jobs:
+  firmware:
+    permissions:
+      contents: read
+    uses: bauer-group/automation-templates/.github/workflows/platformio-build.yml@main
+
+  release:
+    needs: firmware
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    uses: bauer-group/automation-templates/.github/workflows/firmware-release.yml@main
+    with:
+      tag: ${{ github.ref_name }}
+```
+
+GitHub needs all three permissions even with `attest: false`, because the workflow declares them.
+
+## Which Way Fits?
+
+| | [semantic-release](../../github/workflows/examples/firmware-release/semantic-release.yml) | [Tag](../../github/workflows/examples/firmware-release/tag-release.yml) |
+| --- | --- | --- |
+| Who chooses the version | The commit messages | You, with the tag |
+| Order | find the version, build, publish, attach | build, then make the release with its files |
+| Who makes the release | `modules-semantic-release.yml` | `firmware-release.yml` |
+| The build fails | No release, and the number is not used up | No release |
+| Immutable releases | Not possible: the files come after the publication | Possible: the files come before it |
+
+Why the build comes before the publication: [Release Ordering](release-ordering.md#firmware).
+
+## Inputs
+
+| Input | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `tag` | string | **required** | Tag of the release. A release that does not exist is created; the tag must exist |
+| `version` | string | empty | Expected version of the firmware. Empty: the tag without `v`. Set it for tags such as `gateway-v1.4.0` |
+| `artifact-pattern` | string | `firmware-*@*` | Which artifacts to attach. The default takes all projects of the run. For one of them pass the output `artifact-pattern` of its build |
+| `attach-symbols` | boolean | `true` | Attach the ELF and map files. `false` for closed firmware in a public repository: they show how the program is built |
+| `attest` | boolean | `true` | Create a [proof of origin](#proof-of-origin) |
+| `dry-run` | boolean | `false` | Do all checks and list the files, but publish nothing |
+| `runs-on` | string | `ubuntu-24.04` | Runner label, or a JSON array of labels |
+| `timeout-minutes` | number | `15` | Time limit of the job |
+
+## Outputs
+
+| Output | Content |
+| --- | --- |
+| `release-url` | Address of the release. Empty in a dry run |
+| `assets` | JSON list of the attached files |
+| `attested` | `true` if a proof of origin was created |
+| `published` | `true` if the release is public, `false` for a draft and in a dry run |
+
+## Attached Files
+
+`B` is `<project>-<version>-<build>`, for example `gateway-1.4.0-esp32c3-release`:
+
+| File | For |
+| --- | --- |
+| `B.bin`, `B.hex` | An update |
+| `B-factory.bin`, `B-factory.hex` | A new device (ESP32, Zephyr with MCUboot) |
+| `B-sbom.…` | Software bill of materials (ESP32, Zephyr) |
+| `B.zip` | Everything for flashing, and `firmware.json` with the addresses |
+| `B-symbols.zip` | ELF, map and configuration, for [crash reports](#read-a-crash-report) |
+| `SHA256SUMS` | Checksums of all files above |
+
+Check a download:
+
+```bash
+sha256sum --check --ignore-missing SHA256SUMS
+```
+
+## What Happens to the Release
+
+| There is … | The workflow … |
+| --- | --- |
+| no release | creates a draft with generated notes, uploads, and publishes it last. Nobody sees a release without files |
+| its own draft of an interrupted run | uploads the files again and publishes it |
+| its own draft of another commit | stops. Delete the draft and run the job again |
+| a draft that somebody else made | uploads the files and leaves it a draft. Publish it by hand |
+| a public release | uploads the files. A file with the same name is replaced |
+
+A version with a suffix such as `1.4.0-rc.1` becomes a pre-release if the workflow creates it.
+
+**If the job fails, run it again** ("Re-run failed jobs"). Every way ends with the same files. The artifacts must still
+be there, see `artifact-retention-days` of the build.
+
+## Proof of Origin
+
+With `attest: true` GitHub signs a statement: this file was built by this workflow, from this commit. Anybody can check it:
+
+```bash
+gh attestation verify gateway-1.4.0-esp32c3-release.bin --repo owner/gateway
+```
+
+* **It cannot be deleted.** For a public repository, the statement is in the public log of Sigstore for ever, with the
+  name of the repository and the commit.
+* A private repository needs GitHub Enterprise Cloud for it.
+* It says nothing to the device. That a device takes only your updates is the job of the signature of the firmware.
+
+**Not proven yet:** our rehearsal does not create a statement. That step has not run.
+
+## Read a Crash Report
+
+An ESP32 prints addresses when it crashes. Unpack `B-symbols.zip` of exactly this version and use `addr2line` of the
+compiler that is named in `firmware.json`:
+
+```bash
+riscv32-esp-elf-addr2line -pfiaC -e gateway-1.4.0-esp32c3-release.elf 0x42001234
+```
+
+For an ESP32, S2 or S3 it is `xtensa-esp32-elf-addr2line` (`esp32s2`, `esp32s3`), for STM32 and most Zephyr boards
+`arm-none-eabi-addr2line` or `arm-zephyr-eabi-addr2line`.
+
+## Several Projects in One Release
+
+Build all of them in the same run with the same `version`. Each needs its own `project-name`. The default of
+`artifact-pattern` takes all. If signed and unsigned builds of one project are mixed, the workflow stops.
+
+## Error Messages
+
+| Message | Cause | What to do |
+| --- | --- | --- |
+| `No artifact of this run matches …` | The build is in another run, the job does not wait for it, or the firmware is not signed yet | Build in the same workflow and add `needs:` |
+| `… has no firmware.json` | The pattern also matches an artifact of something else | Set `artifact-pattern` to the output of the build |
+| `… has the version 1.3.0, the release 1.4.0` | The build got another version | Pass the same version to both |
+| `… is not a version like v1.4.0` | A tag with another form, such as `gateway-v1.4.0` | Set `version` |
+| `… was built from the commit …` | Artifacts of another commit | Run the whole workflow again |
+| `… waits for its signature` | The pattern takes `unsigned-firmware-…` | Use the default pattern |
+| `… accepts a key that is not secret` | MCUboot was built with its public example key | Set `signing-public-key` in the build |
+| `The draft … belongs to commit …` | An earlier run was interrupted, and the tag has moved | Delete the draft, run the job again |
+
+## How It Is Tested
+
+* [`demo-firmware-release.yml`](../../.github/workflows/demo-firmware-release.yml) builds a demo, attaches it to a real
+  draft twice, downloads the files, compares names and checksums, and deletes the draft. It takes about 4 minutes, of which the
+  release job is 9 to 14 seconds.
+* [`firmware-release.test.sh`](../../.github/workflows/tests/firmware-release.test.sh) runs the publishing step against a
+  stand-in for `gh`, with all states of the table above and an upload that breaks off.

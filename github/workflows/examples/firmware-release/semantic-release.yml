@@ -1,0 +1,58 @@
+# The commit messages decide the version: find it, build with it, publish the release, attach the files.
+#
+# The build comes before the publication. If it fails, there is no release and the number is still free.
+# The build is a PlatformIO project here. For another one, call esp32-build.yml, stm32-build.yml or zephyr-build.yml.
+name: 🚀 Release
+
+on:
+  push:
+    branches: [main]
+
+# Two runs at the same time could find the same version
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # Changes nothing. "ref" is the same in both calls, so a commit that arrives in between changes no number.
+  determine:
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    uses: bauer-group/automation-templates/.github/workflows/modules-semantic-release.yml@main
+    with:
+      dry-run: true
+      ref: ${{ github.sha }}
+
+  firmware:
+    needs: determine
+    if: needs.determine.outputs.will-release == 'true'
+    permissions:
+      contents: read
+    uses: bauer-group/automation-templates/.github/workflows/platformio-build.yml@main
+    with:
+      version: ${{ needs.determine.outputs.next-version }}
+      host-tests: '["native"]'
+
+  publish:
+    needs: [determine, firmware]
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    uses: bauer-group/automation-templates/.github/workflows/modules-semantic-release.yml@main
+    with:
+      ref: ${{ github.sha }}
+
+  # If this job fails, run it again
+  attach:
+    needs: publish
+    if: needs.publish.outputs.release-created == 'true'
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    uses: bauer-group/automation-templates/.github/workflows/firmware-release.yml@main
+    with:
+      tag: ${{ needs.publish.outputs.tag-name }}

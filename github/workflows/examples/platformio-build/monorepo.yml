@@ -1,0 +1,48 @@
+# Several PlatformIO projects in one repository: one call for each line of the matrix.
+#
+#   firmware/gateway/platformio.ini
+#   firmware/sensor/platformio.ini
+name: 🧩 Firmware
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  firmware:
+    name: "🧩 ${{ matrix.project }}"
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - project: gateway
+            tests: '["native"]'
+            budget: Flash=90%
+          - project: sensor
+            tests: ''                  # none
+            budget: |
+              Flash=28K
+              RAM=1500
+    permissions:
+      contents: read
+    uses: bauer-group/automation-templates/.github/workflows/platformio-build.yml@main
+    with:
+      project-path: firmware/${{ matrix.project }}
+      project-name: ${{ matrix.project }}
+      host-tests: ${{ matrix.tests }}
+      size-budget: ${{ matrix.budget }}
+
+  # One name for the branch protection, however many projects there are
+  all-firmware:
+    name: "✅ All Firmware"
+    needs: firmware
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: "✅ Check Result"
+        env:
+          RESULT: ${{ needs.firmware.result }}
+        run: '[ "$RESULT" = success ]'

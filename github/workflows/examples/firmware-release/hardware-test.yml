@@ -1,0 +1,77 @@
+# Not covered by our CI: needs a board.
+#
+# Writes the finished firmware to an ESP32 on your own runner and waits for a text on the serial port. Other boards:
+# README.md beside this file.
+#
+# The runner needs the label "firmware-lab", Python 3 with venv, and the right to use the serial port (on Ubuntu:
+# membership in the group dialout).
+name: 🔌 Hardware Test
+
+# No pull_request here. It would run the code of a stranger on a computer in your network.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  firmware:
+    permissions:
+      contents: read
+    uses: bauer-group/automation-templates/.github/workflows/platformio-build.yml@main
+    with:
+      project-name: gateway
+      environments: '["esp32c3"]'
+
+  board:
+    name: "🔌 Board"
+    needs: firmware
+    runs-on: [self-hosted, firmware-lab]
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    # One run at a time for this board. A test that is cut off can leave it without a working firmware.
+    concurrency:
+      group: board-esp32c3-1
+      cancel-in-progress: false
+    env:
+      PORT: /dev/ttyUSB0
+      VERSION_BUILT: ${{ needs.firmware.outputs.version }}
+    steps:
+      - name: "🧹 Clean"
+        run: rm -rf firmware
+
+      - name: "📥 Download Firmware"
+        uses: actions/download-artifact@v8
+        with:
+          name: firmware-gateway@esp32c3
+          path: firmware
+
+      - name: "📤 Flash"
+        run: |
+          set -euo pipefail
+          python3 -m venv --clear "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet esptool==5.7.0
+          cd firmware
+          sha256sum --check --strict SHA256SUMS
+          "$RUNNER_TEMP/venv/bin/esptool" --chip esp32c3 --port "$PORT" write-flash 0x0 \
+            "gateway-$VERSION_BUILT-esp32c3-factory.bin"
+
+      - name: "🧪 Wait for the Start Message"
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/venv/bin/python" - "$PORT" "gateway $VERSION_BUILT" <<'EOF_PYTHON'
+          import sys, time
+          import serial                                    # comes with esptool
+
+          port = serial.Serial(sys.argv[1], 115200, timeout=1)
+          port.dtr = False
+          port.rts = True                                  # the board resets when RTS goes off again
+          time.sleep(0.1)
+          port.rts = False
+          end, text = time.monotonic() + 30, ""
+          while sys.argv[2] not in text and time.monotonic() < end:
+              text += port.read(256).decode(errors="replace")
+          print(text)
+          if sys.argv[2] not in text:
+              sys.exit(f'"{sys.argv[2]}" did not come within 30 seconds')
+          EOF_PYTHON
