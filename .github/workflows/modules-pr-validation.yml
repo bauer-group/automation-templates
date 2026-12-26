@@ -261,6 +261,13 @@ jobs:
         uses: actions/github-script@v9
         env:
           STEP_SUMMARY_VALIDATION_PASSED: ${{ steps.summary.outputs.validation-passed }}
+          # The payload of the event holds neither inputs nor step results.
+          ENABLE_COMMIT_LINT: ${{ inputs.enable-commit-lint }}
+          ENABLE_SECURITY_SCAN: ${{ inputs.enable-security-scan && inputs.security-scan-engine != 'none' && inputs.security-scan-engine != '' }}
+          ENABLE_LICENSE_CHECK: ${{ inputs.enable-license-check }}
+          COMMITS_OUTCOME: ${{ steps.commits.outcome }}
+          SECURITY_OUTCOME: ${{ steps.security.outcome }}
+          LICENSE_OUTCOME: ${{ steps.license.outcome }}
           STEP_SECURITY_SECURITY_SCORE: ${{ steps.security.outputs.security-score }}
           STEP_LICENSE_COMPLIANCE_STATUS: ${{ steps.license.outputs.compliance-status }}
         with:
@@ -268,6 +275,13 @@ jobs:
             const validationPassed = process.env.STEP_SUMMARY_VALIDATION_PASSED;
             const securityScore = process.env.STEP_SECURITY_SECURITY_SCORE;
             const licenseCompliance = process.env.STEP_LICENSE_COMPLIANCE_STATUS;
+            
+            // One table row. An enabled check that did not run (an earlier step
+            // failed, or the run was cancelled) is neither passed nor failed.
+            const row = (name, enabled, outcome, details) => {
+              const status = { success: '✅ PASS', failure: '❌ FAIL' }[outcome] || '⏭️ SKIP';
+              return `| ${name} | ${status} | ${enabled === 'true' ? details || outcome : 'Disabled'} |`;
+            };
             
             const body = `
             ## 🔍 PR Validation Report
@@ -278,9 +292,9 @@ jobs:
             
             | Check | Status | Details |
             |-------|--------|---------|
-            | Conventional Commits | ${context.payload.inputs?.['enable-commit-lint'] === 'true' ? (context.payload.steps?.commits?.outcome === 'success' ? '✅ PASS' : '❌ FAIL') : '⏭️ SKIP'} | ${{ steps.commits.outcome || 'Disabled' }} |
-            | Security Scan | ${context.payload.inputs?.['enable-security-scan'] === 'true' ? (context.payload.steps?.security?.result === 'success' ? '✅ PASS' : '❌ FAIL') : '⏭️ SKIP'} | ${securityScore ? `Score: ${securityScore}/100` : 'Disabled'} |
-            | License Compliance | ${context.payload.inputs?.['enable-license-check'] === 'true' ? (context.payload.steps?.license?.result === 'success' ? '✅ PASS' : '❌ FAIL') : '⏭️ SKIP'} | ${licenseCompliance || 'Disabled'} |
+            ${row('Conventional Commits', process.env.ENABLE_COMMIT_LINT, process.env.COMMITS_OUTCOME)}
+            ${row('Security Scan', process.env.ENABLE_SECURITY_SCAN, process.env.SECURITY_OUTCOME, securityScore && `Score: ${securityScore}/100`)}
+            ${row('License Compliance', process.env.ENABLE_LICENSE_CHECK, process.env.LICENSE_OUTCOME, licenseCompliance)}
             
             ${validationPassed === 'true' 
               ? '🎉 **Great job!** All validation checks passed. This PR is ready for review.' 
