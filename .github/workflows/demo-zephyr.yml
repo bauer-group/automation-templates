@@ -1,0 +1,465 @@
+# Tests zephyr-build.yml with the project in demos/zephyr: builds, tests, simulates and signs
+# it, then shows that each check really fails when it should.
+name: "⚡ Demo Zephyr"
+
+on:
+  pull_request:
+    paths: &paths
+      - .github/workflows/zephyr-build.yml
+      - .github/workflows/demo-zephyr.yml
+      - .github/firmware/**
+      - demos/zephyr/**
+      - tools/run_workflow_step.py
+  push:
+    # Pull requests never sign, so signing is tested on embedded/** before a merge
+    branches: [main, embedded/**]
+    paths: *paths
+  schedule:
+    # Finds changes from outside, for example in the runner image or in a package index
+    - cron: '30 3 * * 0'
+  workflow_dispatch:
+    inputs:
+      break:
+        description: 'Break one check on purpose. Its job and the gate must turn red'
+        type: choice
+        options: [none, size-budget, host-tests]
+        default: none
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo-zephyr-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # What a normal project uses: several boards and configurations, unit tests, simulator
+  main:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/zephyr-build.yml
+    with:
+      project-path: demos/zephyr
+      project-name: demo-zephyr
+      boards: '["nucleo_f767zi", "qemu_cortex_m3"]'
+      configs: '["default", "release"]'
+      host-tests: tests
+      coverage-minimum: 80
+      simulation-tests: simulation/boot.robot
+      # Renode has no model of the serial port that qemu_cortex_m3 prints on
+      simulation-builds: '["nucleo_f767zi-default", "nucleo_f767zi-release"]'
+      size-budget: ${{ inputs.break == 'size-budget' && 'FLASH=1%' || 'FLASH=20%' }}
+      pre-build-command: ${{ inputs.break == 'host-tests' && 'bash break.sh' || '' }}
+
+  # A key pair for one run. It is worth nothing afterwards, so it may be a job output; a real key
+  # belongs into a secret and never into an output.
+  signing-key:
+    name: "🔐 Create Key Pair"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      private-key: ${{ steps.key.outputs.private-key }}
+      public-key: ${{ steps.key.outputs.public-key }}
+    steps:
+      - name: "🔐 Create Key Pair"
+        id: key
+        shell: bash
+        run: |
+          set -euo pipefail
+          openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out key.pem
+          {
+            printf 'private-key<<END-OF-KEY\n%s\nEND-OF-KEY\n' "$(cat key.pem)"
+            printf 'public-key<<END-OF-KEY\n%s\nEND-OF-KEY\n' "$(openssl pkey -in key.pem -pubout)"
+          } >> "$GITHUB_OUTPUT"
+
+  # A release build with bootloader. On a pull request the artifact stays unsigned
+  signed:
+    needs: signing-key
+    permissions:
+      contents: read
+    uses: ./.github/workflows/zephyr-build.yml
+    with:
+      project-path: demos/zephyr
+      project-name: demo-zephyr-signed
+      version: v2.0.1-rc.1
+      boards: '["nucleo_f767zi"]'
+      mcuboot: true
+      simulation-tests: simulation/boot.robot
+      size-budget: |
+        FLASH=20%
+        mcuboot:FLASH=90%      # the bootloader has a partition of its own
+      signing-public-key: ${{ needs.signing-key.outputs.public-key }}
+      signing-environment: firmware-demo
+    secrets:
+      FIRMWARE_SIGNING_KEY_PEM: ${{ needs.signing-key.outputs.private-key }}
+
+  # The same project with the older version of Zephyr
+  zephyr-4-4:
+    needs: signing-key
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/zephyr-build.yml
+    with:
+      project-path: demos/zephyr
+      project-name: demo-zephyr-4.4
+      west-manifest: west-4.4.yml
+      version: 2.0.1
+      boards: '["nucleo_f767zi"]'
+      configs: '["release"]'
+      mcuboot: true
+      host-tests: tests
+      simulation-tests: simulation/boot.robot
+      signing-public-key: ${{ needs.signing-key.outputs.public-key }}
+    secrets:
+      FIRMWARE_SIGNING_KEY_PEM: ${{ needs.signing-key.outputs.private-key }}
+
+  # The files that a user of the template downloads
+  verify:
+    name: "🔍 Verify Artifacts"
+    needs: [main, signed, signing-key]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      # The job sign does not run for a pull request
+      IS_SIGNED: ${{ github.event_name != 'pull_request' }}
+      PUBLIC_KEY: ${{ needs.signing-key.outputs.public-key }}
+    steps:
+      - name: "📥 Checkout Repository"
+        uses: actions/checkout@v7
+        with:
+          path: repo
+          persist-credentials: false
+
+      - name: "📥 Download Firmware"
+        uses: actions/download-artifact@v8
+        with:
+          pattern: '*firmware-demo-zephyr*'
+          path: artifacts
+
+      - name: "🔍 Check Names, Checksums and Metadata"
+        shell: bash
+        env:
+          MAIN_VERSION: ${{ needs.main.outputs.version }}
+          MAIN_BUILDS: ${{ needs.main.outputs.builds }}
+          SIGNED_VERSION: ${{ needs.signed.outputs.version }}
+          SIGNED_RELEASE: ${{ needs.signed.outputs.release-build }}
+        run: |
+          set -euo pipefail
+          cd artifacts
+          expect() { [ "$2" = "$3" ] || { echo "::error title=Artifacts::$1 is \"$2\", expected \"$3\"."; exit 1; }; }
+          # files DIR PROJECT-VERSION-BUILD ENDING...: exactly these files, and their checksums
+          files() {
+            local DIR="$1" BASE="$2"
+            shift 2
+            diff <(printf '%s\n' firmware.json SHA256SUMS "${@/#/$BASE}" | sort) \
+              <(find "$DIR" -type f -printf '%f\n' | sort) || { echo "::error title=Artifacts::$DIR has other files."; exit 1; }
+            (cd "$DIR" && sha256sum --check --strict SHA256SUMS)
+          }
+          value() { jq -r "$2" "$1/firmware.json"; }
+
+          expect "Version" "$MAIN_VERSION" "0.0.0-dev.g${MAIN_VERSION##*g}"
+          for BUILD in $(jq -r '.[]' <<< "$MAIN_BUILDS"); do
+            DIR="firmware-demo-zephyr@$BUILD"
+            HEX=(.hex)
+            [ -f "$DIR/demo-zephyr-$MAIN_VERSION-$BUILD.hex" ] || HEX=()       # not every board makes one
+            files "$DIR" "demo-zephyr-$MAIN_VERSION-$BUILD" .bin "${HEX[@]}" .elf .map .config -sbom.spdx.zip
+            expect "Version of $BUILD" "$(value "$DIR" .version)" "$MAIN_VERSION"
+            expect "Framework of $BUILD" "$(value "$DIR" .framework.version)" v4.5.1
+            expect "Signing of $BUILD" "$(value "$DIR" .signing.state)" none
+            expect "Regions of $BUILD" "$(value "$DIR" '[.size.regions[].name | select(. == "FLASH" or . == "RAM")] | sort | join(" ")')" "FLASH RAM"
+          done
+
+          expect "Release build" "$SIGNED_RELEASE" "$IS_SIGNED"
+          expect "Version" "$SIGNED_VERSION" 2.0.1-rc.1
+          BASE="demo-zephyr-signed-2.0.1-rc.1-nucleo_f767zi-default"
+          ENDINGS=(.bin .hex .elf .map .config -sbom.spdx.zip -mcuboot-bootloader.hex -mcuboot.elf -mcuboot.map -mcuboot.config)
+          DIR="unsigned-firmware-demo-zephyr-signed@nucleo_f767zi-default"
+          files "$DIR" "$BASE" "${ENDINGS[@]}"
+          expect "Signing state" "$(value "$DIR" .signing.state)" unsigned
+          expect "Image version" "$(value "$DIR" .signing.parameters.version)" 2.0.1+0
+          DIR="firmware-demo-zephyr-signed@nucleo_f767zi-default"
+          if [ "$IS_SIGNED" = true ]; then
+            files "$DIR" "$BASE" "${ENDINGS[@]}" -factory.hex
+            expect "Signing state" "$(value "$DIR" .signing.state)" signed
+            expect "Hash of the key" "$(value "$DIR" '.signing."public-key-sha256"')" \
+              "$(openssl pkey -pubin -in <(printf '%s\n' "$PUBLIC_KEY") -outform DER | sha256sum | cut -d ' ' -f 1)"
+          elif [ -d "$DIR" ]; then
+            echo "::error title=Artifacts::A pull request made a signed artifact."
+            exit 1
+          fi
+
+      - name: "🔧 Prepare Tools"
+        if: env.IS_SIGNED == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash repo/.github/firmware/apt-install.sh python3-yaml
+          echo "FIRMWARE_TOOLS=$GITHUB_WORKSPACE/repo/.github/firmware" >> "$GITHUB_ENV"
+
+      - name: "🔍 Check Signature with imgtool"
+        if: env.IS_SIGNED == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/check"
+          "$RUNNER_TEMP/check/bin/pip" install --quiet --require-hashes -r "$FIRMWARE_TOOLS/requirements/signing.txt"
+          printf '%s\n' "$PUBLIC_KEY" > "$RUNNER_TEMP/public.pem"
+          "$RUNNER_TEMP/check/bin/imgtool" verify -k "$RUNNER_TEMP/public.pem" \
+            artifacts/firmware-demo-zephyr-signed@*/demo-zephyr-signed-2.0.1-rc.1-nucleo_f767zi-default.bin
+
+      - name: "🧪 Boot the Signed Factory Image"
+        if: env.IS_SIGNED == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          STEP=(/usr/bin/python3 -I repo/tools/run_workflow_step.py repo/.github/workflows/zephyr-build.yml simulation)
+          mkdir -p firmware-simulation
+          cp artifacts/firmware-demo-zephyr-signed@*/*-default.elf firmware-simulation/app.elf
+          cp artifacts/firmware-demo-zephyr-signed@*/*-factory.hex firmware-simulation/factory.hex
+          "${STEP[@]}" renode --env INPUT_PROJECT_PATH=demos/zephyr
+          export FIRMWARE_PROJECT_DIR="$GITHUB_WORKSPACE/repo/demos/zephyr" PATH="$RUNNER_TEMP/simulation/bin:$PATH"
+          "${STEP[@]}" simulation --env INPUT_SIMULATION_TESTS=simulation/boot.robot --env FIRMWARE_VERSION=2.0.1-rc.1 \
+            --env FIRMWARE_BUILD=signed --env MATRIX_TARGET=nucleo_f767zi
+
+  # The job sign never runs for a pull request. Its steps do, here, so that a pull request cannot
+  # break them, for example with an update of imgtool.
+  signing-steps:
+    name: "🔐 Signing Steps"
+    needs: [signed, signing-key]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      PUBLIC_KEY: ${{ needs.signing-key.outputs.public-key }}
+      PRIVATE_KEY: ${{ needs.signing-key.outputs.private-key }}
+    steps:
+      - name: "📥 Checkout Repository"
+        uses: actions/checkout@v7
+        with:
+          path: repo
+          persist-credentials: false
+
+      - name: "📥 Download Unsigned Firmware"
+        uses: actions/download-artifact@v8
+        with:
+          name: unsigned-firmware-demo-zephyr-signed@nucleo_f767zi-default
+          path: firmware-in
+
+      - name: "🔧 Prepare Steps"
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash repo/.github/firmware/apt-install.sh python3-yaml
+          echo "FIRMWARE_TOOLS=$GITHUB_WORKSPACE/repo/.github/firmware" >> "$GITHUB_ENV"
+          cat > "$RUNNER_TEMP/step.sh" <<'BASH'
+          # step ID [OPTIONS]: a step of the job sign of the template
+          step() {
+            /usr/bin/python3 -I repo/tools/run_workflow_step.py repo/.github/workflows/zephyr-build.yml sign "$1" \
+              --env "FIRMWARE_PUBLIC_KEY=$PUBLIC_KEY" "${@:2}"
+          }
+          # sign_with PEM [OPTIONS]
+          sign_with() {
+            local PARAMETERS
+            PARAMETERS="$(jq -r '.signing.parameters | "--env SIGN_VERSION=\(.version) --env SIGN_HEADER_SIZE=\(."header-size") --env SIGN_SLOT_SIZE=\(."slot-size") --env SIGN_ALIGN=\(.align)"' firmware-in/firmware.json)"
+            # shellcheck disable=SC2086 # several options without blanks
+            step sign $PARAMETERS --env "FIRMWARE_SIGNING_KEY_PEM=$1" "${@:2}"
+          }
+          BASH
+
+      - name: "🔐 Sign with the Steps of the Template"
+        shell: bash
+        run: |
+          set -euo pipefail
+          # shellcheck source=/dev/null
+          . "$RUNNER_TEMP/step.sh"
+          step signing-tools
+          export PATH="$RUNNER_TEMP/signing/bin:$PATH"
+          step parameters
+          sign_with "$PRIVATE_KEY"
+          step verify-signature
+          step resign
+          [ "$(jq -r .signing.state firmware-out/firmware.json)" = signed ]
+
+      - name: "🔐 Refuse Wrong Keys"
+        shell: bash
+        run: |
+          set -euo pipefail
+          # shellcheck source=/dev/null
+          . "$RUNNER_TEMP/step.sh"
+          OTHER="$(openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256)"
+          sign_with "$OTHER" --expect-failure 'does not belong to signing-public-key'
+          sign_with "" --expect-failure 'FIRMWARE_SIGNING_KEY_PEM is empty'
+          sign_with "no key" --expect-failure 'is not a private key in PEM format'
+          printf '%s\n' "$OTHER" > "$RUNNER_TEMP/other.pem"
+
+      # The last link of the chain: MCUboot itself refuses an application with another signature
+      - name: "🧪 Boot Both Images in the Simulator"
+        shell: bash
+        run: |
+          set -euo pipefail
+          sign() {
+            "$RUNNER_TEMP/signing/bin/imgtool" sign --key "$RUNNER_TEMP/other.pem" --version 2.0.1+0 \
+              --header-size "$(jq -r '.signing.parameters."header-size"' firmware-in/firmware.json)" \
+              --slot-size "$(jq -r '.signing.parameters."slot-size"' firmware-in/firmware.json)" \
+              --align "$(jq -r .signing.parameters.align firmware-in/firmware.json)" "$1" "$2"
+          }
+          BASE=firmware-in/demo-zephyr-signed-2.0.1-rc.1-nucleo_f767zi-default
+          sign "$BASE.hex" "$RUNNER_TEMP/other.hex"
+          "$RUNNER_TEMP/signing/bin/python" "$RUNNER_TEMP/signing/bin/hexmerge.py" --overlap=error -o "$RUNNER_TEMP/wrong.hex" \
+            "$BASE-mcuboot-bootloader.hex" "$RUNNER_TEMP/other.hex"
+          /usr/bin/python3 -I repo/tools/run_workflow_step.py repo/.github/workflows/zephyr-build.yml simulation renode \
+            --env INPUT_PROJECT_PATH=demos/zephyr
+          export PATH="$RUNNER_TEMP/simulation/bin:$PATH"
+          "$RUNNER_TEMP/renode/renode-test" --variable "HEX:$(realpath firmware-out/*-factory.hex)" \
+            --variable "HEX_WRONG:$RUNNER_TEMP/wrong.hex" --variable VERSION:2.0.1-rc.1 \
+            repo/demos/zephyr/simulation/signed_chain.robot
+
+  # A green run says little about a check that never fails. So each one gets an error here, and the
+  # real step of the template has to report it. No step is allowed to fail: the job is red if a
+  # step passes that should not.
+  expected-failures:
+    name: "🧪 Expected Failures"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - name: "📥 Checkout Repository"
+        uses: actions/checkout@v7
+        with:
+          path: repo
+          persist-credentials: false
+
+      - name: "🔧 Prepare Steps"
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash repo/.github/firmware/apt-install.sh python3-yaml
+          echo "FIRMWARE_TOOLS=$GITHUB_WORKSPACE/repo/.github/firmware" >> "$GITHUB_ENV"
+          mkdir -p firmware-reports
+          cat > "$RUNNER_TEMP/step.sh" <<'BASH'
+          # step JOB ID [OPTIONS]: a step of the template
+          step() { /usr/bin/python3 -I repo/tools/run_workflow_step.py repo/.github/workflows/zephyr-build.yml "$@"; }
+          # build_step ID [OPTIONS]: a step of the job build, for one board
+          build_step() {
+            step build "$1" --env "FIRMWARE_VERSION=${WRONG_VERSION:-1.4.0}" --env FIRMWARE_PROJECT=demo-zephyr \
+              --env "FIRMWARE_COMMIT=$GITHUB_SHA" --env FIRMWARE_BUILD=nucleo_f767zi-default --env FIRMWARE_PUBLIC_KEY= "${@:2}"
+          }
+          BASH
+
+      - name: "🧰 Set Up Zephyr Workspace"
+        shell: bash
+        run: |
+          set -euo pipefail
+          # shellcheck source=/dev/null
+          . "$RUNNER_TEMP/step.sh"
+          step host-tests west --env INPUT_PROJECT_PATH=demos/zephyr --env INPUT_WEST_MANIFEST=west.yml \
+            --env 'INPUT_TOOLCHAINS=["arm-zephyr-eabi"]' --env INPUT_MCUBOOT=true
+
+      - name: "🧰 Install Zephyr SDK"
+        shell: bash
+        run: |
+          set -euo pipefail
+          # shellcheck source=/dev/null
+          . "$RUNNER_TEMP/step.sh"
+          step host-tests sdk --env 'INPUT_TOOLCHAINS=["arm-zephyr-eabi"]' --env "WEST_SDK_VERSION=$(cat zephyr/SDK_VERSION)"
+
+      - name: "🧪 Coverage below the Minimum"
+        shell: bash
+        run: |
+          set -euo pipefail
+          # shellcheck source=/dev/null
+          . "$RUNNER_TEMP/step.sh"
+          step host-tests host-tests --env INPUT_HOST_TESTS=tests
+          step host-tests coverage --env INPUT_COVERAGE_MINIMUM=100 --expect-failure 'Line coverage .* minimum 100 %'
+
+      - name: "🧪 Failing Unit Test"
+        shell: bash
+        run: |
+          set -euo pipefail
+          # shellcheck source=/dev/null
+          . "$RUNNER_TEMP/step.sh"
+          step host-tests pre-build --env 'INPUT_PRE_BUILD_COMMAND=bash break.sh'
+          step host-tests host-tests --env INPUT_HOST_TESTS=tests --expect-failure 'a full buffer accepted another byte'
+          git -C repo checkout -- demos/zephyr/lib/ringbuf.c
+
+      # Green for Zephyr: a bootloader with the development key of MCUboot, whose private key is public
+      - name: "🏗️ Build with a Bootloader that Nobody Asked for"
+        shell: bash
+        run: |
+          set -euo pipefail
+          # shellcheck source=/dev/null
+          . "$RUNNER_TEMP/step.sh"
+          build_step write-version --env INPUT_APPLICATION_PATH=app
+          set -a
+          # shellcheck source=/dev/null
+          . "$GITHUB_ENV"
+          set +a
+          build_step build --env INPUT_MCUBOOT=false --env MATRIX_TARGET=nucleo_f767zi --env MATRIX_CONFIG=default \
+            --env 'INPUT_BUILD_ARGS=-DSB_CONFIG_BOOTLOADER_MCUBOOT=y -DSB_CONFIG_MERGED_HEX_FILES=y'
+
+      - name: "🔍 MCUboot without mcuboot: true, and a Wrong Version"
+        shell: bash
+        run: |
+          set -euo pipefail
+          # shellcheck source=/dev/null
+          . "$RUNNER_TEMP/step.sh"
+          build_step verify --env INPUT_MCUBOOT=false --expect-failure 'contains MCUboot, but the input mcuboot is false'
+          WRONG_VERSION=9.9.9 build_step verify --env INPUT_MCUBOOT=true \
+            --expect-failure 'reports the version 1\.4\.0, expected 9\.9\.9'
+
+      - name: "📊 Size Budget"
+        shell: bash
+        run: |
+          set -euo pipefail
+          # shellcheck source=/dev/null
+          . "$RUNNER_TEMP/step.sh"
+          build_step size
+          build_step size-budget --env INPUT_SIZE_BUDGET=FLASH=1% --expect-failure 'FLASH .* over budget'
+          build_step size-budget --env INPUT_SIZE_BUDGET=FLSH=90% --expect-failure 'has no region "FLSH"'
+
+      - name: "🔍 Defect in the Code"
+        shell: bash
+        run: |
+          set -euo pipefail
+          # shellcheck source=/dev/null
+          . "$RUNNER_TEMP/step.sh"
+          build_step static-analysis --env INPUT_STATIC_ANALYSIS_EXCLUDE=
+          printf '\nint planted(void);\nint planted(void)\n{\n    int values[2] = {1, 2};\n\n    return values[2];\n}\n' \
+            >> repo/demos/zephyr/app/src/main.c
+          build_step static-analysis --env INPUT_STATIC_ANALYSIS_EXCLUDE= --expect-failure 'arrayIndexOutOfBounds'
+          git -C repo checkout -- demos/zephyr/app/src/main.c
+
+      - name: "🧪 Wrong Version in the Simulator"
+        shell: bash
+        run: |
+          set -euo pipefail
+          # shellcheck source=/dev/null
+          . "$RUNNER_TEMP/step.sh"
+          cp firmware-build/main/merged_*.hex firmware-build/factory.hex
+          build_step prepare-simulation
+          step simulation renode --env INPUT_PROJECT_PATH=demos/zephyr
+          export PATH="$RUNNER_TEMP/simulation/bin:$PATH"
+          simulate() {
+            step simulation simulation --env INPUT_SIMULATION_TESTS=simulation/boot.robot --env "FIRMWARE_VERSION=$1" \
+              --env FIRMWARE_BUILD=nucleo_f767zi-default --env MATRIX_TARGET=nucleo_f767zi "${@:2}"
+          }
+          simulate 1.4.0
+          simulate 9.9.9 --expect-failure 'demo 9\.9\.9'
+
+      - name: "📦 Development Key in a Release"
+        shell: bash
+        run: |
+          set -euo pipefail
+          # shellcheck source=/dev/null
+          . "$RUNNER_TEMP/step.sh"
+          build_step verify --env INPUT_MCUBOOT=true
+          build_step package --env MATRIX_TARGET=nucleo_f767zi --env MATRIX_CONFIG=default --env WEST_ZEPHYR_VERSION=v4.5.1 \
+            --env VERIFY_STATE=dev
+          [ "$(jq -r .signing.state firmware-out/firmware.json)" = dev ]
