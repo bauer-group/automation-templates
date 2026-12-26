@@ -46,7 +46,9 @@ add_executable(demo
   Core/Src/main.c
   Lib/ringbuf.c)
 target_include_directories(demo PRIVATE Lib)
-target_compile_definitions(demo PRIVATE FIRMWARE_VERSION="${FIRMWARE_VERSION}")
+# Only for the file that uses it: a new version then recompiles one file and not all of them
+set_source_files_properties(Core/Src/main.c PROPERTIES
+  COMPILE_DEFINITIONS FIRMWARE_VERSION="${FIRMWARE_VERSION}")
 target_link_libraries(demo PRIVATE drivers)
 
 # The map file is where the template reads the memory regions from
