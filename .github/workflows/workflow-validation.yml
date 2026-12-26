@@ -215,6 +215,12 @@ jobs:
         shell: bash
         run: bash .github/workflows/tests/python-build-test-frameworks.test.sh
 
+      # Poetry was installed by piping a script from the network into Python. Pins the pip
+      # install in an environment of its own, and that its python and pip stay off the PATH.
+      - name: "🧪 python-build: Poetry is installed from the package index"
+        shell: bash
+        run: bash .github/workflows/tests/python-build-poetry-install.test.sh
+
       # The merge must cover exactly the commit whose checks and reviews were read,
       # and an approval that was withdrawn, given to an older commit or made without
       # write access must not count. Also: required labels and the branch cleanup.

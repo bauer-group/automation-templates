@@ -465,8 +465,16 @@ jobs:
           INPUT_PACKAGE_MANAGER: ${{ inputs.package-manager }}
         run: |
           if [ "$INPUT_PACKAGE_MANAGER" = "poetry" ]; then
-            curl -sSL https://install.python-poetry.org | python3 -
-            echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+            # From the package index, where pip checks the hash of every download, into an
+            # environment of its own. Only the poetry command goes on the PATH: python and
+            # pip of that environment would shadow those of the project.
+            python -m venv "$RUNNER_TEMP/poetry"
+            POETRY_BIN="$RUNNER_TEMP/poetry/bin"
+            [ "$RUNNER_OS" != "Windows" ] || POETRY_BIN="$RUNNER_TEMP/poetry/Scripts"
+            "$POETRY_BIN/python" -m pip install --quiet poetry
+            mkdir -p "$RUNNER_TEMP/poetry-bin"
+            cp "$POETRY_BIN"/poetry* "$RUNNER_TEMP/poetry-bin/"
+            echo "$RUNNER_TEMP/poetry-bin" >> "$GITHUB_PATH"
           elif [ "$INPUT_PACKAGE_MANAGER" = "pipenv" ]; then
             pip install pipenv
           fi
