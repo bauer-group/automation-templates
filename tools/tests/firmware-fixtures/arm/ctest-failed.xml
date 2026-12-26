@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="(empty)"
+	tests="3"
+	failures="1"
+	disabled="1"
+	skipped="0"
+	hostname=""
+	time="0"
+	timestamp="2026-12-26T16:50:03"
+	>
+	<testcase name="adds" classname="adds" time="0.00263322" status="run">
+		<properties/>
+		<system-out></system-out>
+	</testcase>
+	<testcase name="refuses" classname="refuses" time="0.00268772" status="fail">
+		<failure message="Failed"/>
+		<properties/>
+		<system-out>expected &lt;1&gt;, got 0
+</system-out>
+	</testcase>
+	<testcase name="later" classname="later" time="0" status="disabled">
+		<properties/>
+		<system-out>Disabled</system-out>
+	</testcase>
+</testsuite>

@@ -1,0 +1,423 @@
+{
+  "arm-gnu-toolchain": {
+    "repository": "tooling/gnu-toolchains-for-arm",
+    "url": "https://gitlab.arm.com/api/v4/projects/tooling%2Fgnu-toolchains-for-arm/packages/generic/gnu-toolchain/{version}/arm-gnu-toolchain-{version}-x86_64-arm-none-eabi.tar.xz",
+    "versions": {
+      "16.2.rel1": {
+        "url": "https://gitlab.arm.com/api/v4/projects/tooling%2Fgnu-toolchains-for-arm/packages/generic/gnu-toolchain/16.2.rel1/arm-gnu-toolchain-16.2.rel1-x86_64-arm-none-eabi.tar.xz",
+        "sha256": "1d5335acd8f4174f7bade99840a136b6996e5c6156147d41356939dc4d13c2d2",
+        "file": "arm-gnu-toolchain-16.2.rel1-x86_64-arm-none-eabi.tar.xz"
+      },
+      "15.2.rel1": {
+        "url": "https://gitlab.arm.com/api/v4/projects/tooling%2Fgnu-toolchains-for-arm/packages/generic/gnu-toolchain/15.2.rel1/arm-gnu-toolchain-15.2.rel1-x86_64-arm-none-eabi.tar.xz",
+        "sha256": "597893282ac8c6ab1a4073977f2362990184599643b4c5ee34870a8215783a16",
+        "file": "arm-gnu-toolchain-15.2.rel1-x86_64-arm-none-eabi.tar.xz"
+      },
+      "14.3.rel1": {
+        "url": "https://gitlab.arm.com/api/v4/projects/tooling%2Fgnu-toolchains-for-arm/packages/generic/gnu-toolchain/14.3.rel1/arm-gnu-toolchain-14.3.rel1-x86_64-arm-none-eabi.tar.xz",
+        "sha256": "8f6903f8ceb084d9227b9ef991490413014d991874a1e34074443c2a72b14dbd",
+        "file": "arm-gnu-toolchain-14.3.rel1-x86_64-arm-none-eabi.tar.xz"
+      }
+    }
+  },
+  "esp-emu": {
+    "repository": "espressif/esp-emulator",
+    "versions": {
+      "1.6.0": {
+        "url": "https://github.com/espressif/esp-emulator/releases/download/v1.6.0/esp-emu-1.6.0-x86_64-unknown-linux-gnu.tar.gz",
+        "sha256": "702c6b3e10eeca2634c4a760cb7f03997a47cbf30c58fc155c95f7b610402dec",
+        "file": "esp-emu-1.6.0-x86_64-unknown-linux-gnu.tar.gz"
+      }
+    }
+  },
+  "esp-qemu-riscv32": {
+    "repository": "espressif/qemu",
+    "versions": {
+      "9.2.2-20261109": {
+        "url": "https://github.com/espressif/qemu/releases/download/esp-develop-9.2.2-20261109/qemu-riscv32-softmmu-esp_develop_9.2.2_20261109-x86_64-linux-gnu.tar.xz",
+        "sha256": "afa59465495295b8aa4f804768983fa30b0bbf33d0f68a047f9caa436b9164c0",
+        "file": "qemu-riscv32-softmmu-esp_develop_9.2.2_20261109-x86_64-linux-gnu.tar.xz"
+      }
+    }
+  },
+  "esp-qemu-xtensa": {
+    "repository": "espressif/qemu",
+    "versions": {
+      "9.2.2-20261109": {
+        "url": "https://github.com/espressif/qemu/releases/download/esp-develop-9.2.2-20261109/qemu-xtensa-softmmu-esp_develop_9.2.2_20261109-x86_64-linux-gnu.tar.xz",
+        "sha256": "fbc3bffa9fa71192847969a627a584aabe2e86d85bed4902a096ff06c2b8a815",
+        "file": "qemu-xtensa-softmmu-esp_develop_9.2.2_20261109-x86_64-linux-gnu.tar.xz"
+      }
+    }
+  },
+  "renode": {
+    "repository": "renode/renode",
+    "versions": {
+      "1.17.1": {
+        "url": "https://github.com/renode/renode/releases/download/v1.17.1/renode-1.17.1.linux-portable.tar.gz",
+        "sha256": "ac94177678f0ad8f76f0a95bb1b8ad666b448d9a71545b1a06c80b3a847f8d9c",
+        "file": "renode-1.17.1.linux-portable.tar.gz"
+      }
+    }
+  },
+  "zephyr-sdk": {
+    "repository": "zephyrproject-rtos/sdk-ng",
+    "versions": {
+      "1.0.1": {
+        "url": "https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v1.0.1/zephyr-sdk-1.0.1_linux-x86_64_minimal.tar.xz",
+        "sha256": "ca9bc0ff66fafca1dac9d592a36d953cf16d096a9d09b1c0357f021cf9f6a7eb",
+        "file": "zephyr-sdk-1.0.1_linux-x86_64_minimal.tar.xz"
+      }
+    }
+  },
+  "zephyr-toolchain-aarch64-zephyr-elf": {
+    "repository": "zephyrproject-rtos/sdk-ng",
+    "versions": {
+      "1.0.1": {
+        "url": "https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v1.0.1/toolchain_gnu_linux-x86_64_aarch64-zephyr-elf.tar.xz",
+        "sha256": "01c0cfe1daaab2d2a0f71165f11a066d983ef97e51c4a3753186afa6ae55c24b",
+        "file": "toolchain_gnu_linux-x86_64_aarch64-zephyr-elf.tar.xz"
+      }
+    }
+  },
+  "zephyr-toolchain-arc-zephyr-elf": {
+    "repository": "zephyrproject-rtos/sdk-ng",
+    "versions": {
+      "1.0.1": {
+        "url": "https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v1.0.1/toolchain_gnu_linux-x86_64_arc-zephyr-elf.tar.xz",
+        "sha256": "3b2c499772a6a56d8e72fda4db35d3f3443a75f287968fcf6e80657f3b4f48ca",
+        "file": "toolchain_gnu_linux-x86_64_arc-zephyr-elf.tar.xz"
+      }
+    }
+  },
+  "zephyr-toolchain-arc64-zephyr-elf": {
+    "repository": "zephyrproject-rtos/sdk-ng",
+    "versions": {
+      "1.0.1": {
+        "url": "https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v1.0.1/toolchain_gnu_linux-x86_64_arc64-zephyr-elf.tar.xz",
+        "sha256": "e5247c0b9bc741782be373a6e60d2f7d81bced8ce0d68cc65c1e7e161e5cf05e",
+        "file": "toolchain_gnu_linux-x86_64_arc64-zephyr-elf.tar.xz"
+      }
+    }
+  },
+  "zephyr-toolchain-arm-zephyr-eabi": {
+    "repository": "zephyrproject-rtos/sdk-ng",
+    "versions": {
+      "1.0.1": {
+        "url": "https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v1.0.1/toolchain_gnu_linux-x86_64_arm-zephyr-eabi.tar.xz",
+        "sha256": "21b85981cb5a1818d9bc53d82af80f208946ec038b982ff1907287572ed3a634",
+        "file": "toolchain_gnu_linux-x86_64_arm-zephyr-eabi.tar.xz"
+      }
+    }
+  },
+  "zephyr-toolchain-microblazeel-zephyr-elf": {
+    "repository": "zephyrproject-rtos/sdk-ng",
+    "versions": {
+      "1.0.1": {
+        "url": "https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v1.0.1/toolchain_gnu_linux-x86_64_microblazeel-zephyr-elf.tar.xz",
+        "sha256": "b7d09ab56ad141f43c0b9b835e1449ce4d0afeb645ec2d93a77bfaa30b30f48b",
+        "file": "toolchain_gnu_linux-x86_64_microblazeel-zephyr-elf.tar.xz"
+      }
+    }
+  },
+  "zephyr-toolchain-mips-zephyr-elf": {
+    "repository": "zephyrproject-rtos/sdk-ng",
+    "versions": {
+      "1.0.1": {
+        "url": "https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v1.0.1/toolchain_gnu_linux-x86_64_mips-zephyr-elf.tar.xz",
+        "sha256": "6b0ee0f71bd1f2fd15d91950fced546b9542ba81dbcceff1456530ab95dac0bc",
+        "file": "toolchain_gnu_linux-x86_64_mips-zephyr-elf.tar.xz"
+      }
+    }
+  },
+  "zephyr-toolchain-or1k-zephyr-elf": {
+    "repository": "zephyrproject-rtos/sdk-ng",
+    "versions": {
+      "1.0.1": {
+        "url": "https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v1.0.1/toolchain_gnu_linux-x86_64_or1k-zephyr-elf.tar.xz",
+        "sha256": "b64ab85519bd53a08f87811040267883dba94ea59ca7b9b8f622ac43729cd2ea",
+        "file": "toolchain_gnu_linux-x86_64_or1k-zephyr-elf.tar.xz"
+      }
+    }
+  },
+  "zephyr-toolchain-riscv64-zephyr-elf": {
+    "repository": "zephyrproject-rtos/sdk-ng",
+    "versions": {
+      "1.0.1": {
+        "url": "https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v1.0.1/toolchain_gnu_linux-x86_64_riscv64-zephyr-elf.tar.xz",
+        "sha256": "01750834c471fbdb335c1b8b8aee17010a1968938957db85640c366235771a38",
+        "file": "toolchain_gnu_linux-x86_64_riscv64-zephyr-elf.tar.xz"
+      }
+    }
+  },
+  "zephyr-toolchain-rx-zephyr-elf": {
+    "repository": "zephyrproject-rtos/sdk-ng",
+    "versions": {
+      "1.0.1": {
+        "url": "https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v1.0.1/toolchain_gnu_linux-x86_64_rx-zephyr-elf.tar.xz",
+        "sha256": "d3200cde7ab547094024900a6d289a62f0be05958d89131704d03e3e9499112d",
+        "file": "toolchain_gnu_linux-x86_64_rx-zephyr-elf.tar.xz"
+      }
+    }
+  },
+  "zephyr-toolchain-sparc-zephyr-elf": {
+    "repository": "zephyrproject-rtos/sdk-ng",
+    "versions": {
+      "1.0.1": {
+        "url": "https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v1.0.1/toolchain_gnu_linux-x86_64_sparc-zephyr-elf.tar.xz",
+        "sha256": "d11759fbe6accf4106601c79864270494ab6b1e6539fd29e8223e8e124fa609e",
+        "file": "toolchain_gnu_linux-x86_64_sparc-zephyr-elf.tar.xz"
+      }
+    }
+  },
+  "zephyr-toolchain-x86_64-zephyr-elf": {
+    "repository": "zephyrproject-rtos/sdk-ng",
+    "versions": {
+      "1.0.1": {
+        "url": "https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v1.0.1/toolchain_gnu_linux-x86_64_x86_64-zephyr-elf.tar.xz",
+        "sha256": "960fd8d8690ce130b141736e494a7bae7da1f96956f8da405de66429670b62e9",
+        "file": "toolchain_gnu_linux-x86_64_x86_64-zephyr-elf.tar.xz"
+      }
+    }
+  },
+  "zephyr-toolchain-xtensa-amd_acp_6_0_adsp_zephyr-elf": {
+    "repository": "zephyrproject-rtos/sdk-ng",
+    "versions": {
+      "1.0.1": {
+        "url": "https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v1.0.1/toolchain_gnu_linux-x86_64_xtensa-amd_acp_6_0_adsp_zephyr-elf.tar.xz",
+        "sha256": "7baca1968f500dcdb9c94f70057824c0985315ef334a51e68b3edcb9a5c284ba",
+        "file": "toolchain_gnu_linux-x86_64_xtensa-amd_acp_6_0_adsp_zephyr-elf.tar.xz"
+      }
+    }
+  },
+  "zephyr-toolchain-xtensa-amd_acp_7_0_adsp_zephyr-elf": {
+    "repository": "zephyrproject-rtos/sdk-ng",
+    "versions": {
+      "1.0.1": {
+        "url": "https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v1.0.1/toolchain_gnu_linux-x86_64_xtensa-amd_acp_7_0_adsp_zephyr-elf.tar.xz",
+        "sha256": "b5cbcf04e5cf022d1b09a009c2c673c3c792be4443a944caae3fd447698c0024",
+        "file": "toolchain_gnu_linux-x86_64_xtensa-amd_acp_7_0_adsp_zephyr-elf.tar.xz"
+      }
+    }
+  },
+  "zephyr-toolchain-xtensa-amd_acp_7_3_adsp_zephyr-elf": {
+    "repository": "zephyrproject-rtos/sdk-ng",
+    "versions": {
+      "1.0.1": {
+        "url": "https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v1.0.1/toolchain_gnu_linux-x86_64_xtensa-amd_acp_7_3_adsp_zephyr-elf.tar.xz",
+        "sha256": "00053d7ce3eba5de278e7decf243f2357e0b367881cef3016f3d0f7d2434c70b",
+        "file": "toolchain_gnu_linux-x86_64_xtensa-amd_acp_7_3_adsp_zephyr-elf.tar.xz"
+      }
+    }
+  },
+  "zephyr-toolchain-xtensa-dc233c_zephyr-elf": {
+    "repository": "zephyrproject-rtos/sdk-ng",
+    "versions": {
+      "1.0.1": {
+        "url": "https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v1.0.1/toolchain_gnu_linux-x86_64_xtensa-dc233c_zephyr-elf.tar.xz",
+        "sha256": "d5dcce629d7cc24b1d0a367447340c1d9fbcedc0a6ed99ee105c8f1fe87060b2",
+        "file": "toolchain_gnu_linux-x86_64_xtensa-dc233c_zephyr-elf.tar.xz"
+      }
+    }
+  },
+  "zephyr-toolchain-xtensa-espressif_esp32_zephyr-elf": {
+    "repository": "zephyrproject-rtos/sdk-ng",
+    "versions": {
+      "1.0.1": {
+        "url": "https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v1.0.1/toolchain_gnu_linux-x86_64_xtensa-espressif_esp32_zephyr-elf.tar.xz",
+        "sha256": "39f6bc4cd6d542b41a5189fb71869eea19bd54e73733d16f58d6615f3f7d66ae",
+        "file": "toolchain_gnu_linux-x86_64_xtensa-espressif_esp32_zephyr-elf.tar.xz"
+      }
+    }
+  },
+  "zephyr-toolchain-xtensa-espressif_esp32s2_zephyr-elf": {
+    "repository": "zephyrproject-rtos/sdk-ng",
+    "versions": {
+      "1.0.1": {
+        "url": "https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v1.0.1/toolchain_gnu_linux-x86_64_xtensa-espressif_esp32s2_zephyr-elf.tar.xz",
+        "sha256": "816cef42c9ff6548e2c4efd526969610ba8e853c26978f0288b0ea83b4467d42",
+        "file": "toolchain_gnu_linux-x86_64_xtensa-espressif_esp32s2_zephyr-elf.tar.xz"
+      }
+    }
+  },
+  "zephyr-toolchain-xtensa-espressif_esp32s3_zephyr-elf": {
+    "repository": "zephyrproject-rtos/sdk-ng",
+    "versions": {
+      "1.0.1": {
+        "url": "https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v1.0.1/toolchain_gnu_linux-x86_64_xtensa-espressif_esp32s3_zephyr-elf.tar.xz",
+        "sha256": "904d42b75e4d819c58b0db640783911e508b9ee2a627eb5daffb907465a34be1",
+        "file": "toolchain_gnu_linux-x86_64_xtensa-espressif_esp32s3_zephyr-elf.tar.xz"
+      }
+    }
+  },
+  "zephyr-toolchain-xtensa-intel_ace15_mtpm_zephyr-elf": {
+    "repository": "zephyrproject-rtos/sdk-ng",
+    "versions": {
+      "1.0.1": {
+        "url": "https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v1.0.1/toolchain_gnu_linux-x86_64_xtensa-intel_ace15_mtpm_zephyr-elf.tar.xz",
+        "sha256": "f5a6c5b9e9f90a694277100fae2e7fbaa4fbafb7e3db96ed070ffb6551b9cc37",
+        "file": "toolchain_gnu_linux-x86_64_xtensa-intel_ace15_mtpm_zephyr-elf.tar.xz"
+      }
+    }
+  },
+  "zephyr-toolchain-xtensa-intel_ace30_ptl_zephyr-elf": {
+    "repository": "zephyrproject-rtos/sdk-ng",
+    "versions": {
+      "1.0.1": {
+        "url": "https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v1.0.1/toolchain_gnu_linux-x86_64_xtensa-intel_ace30_ptl_zephyr-elf.tar.xz",
+        "sha256": "98a4416e9ec43483fca2c3810d1554da7fd4aa01fd84fa7da86883db4c3463d3",
+        "file": "toolchain_gnu_linux-x86_64_xtensa-intel_ace30_ptl_zephyr-elf.tar.xz"
+      }
+    }
+  },
+  "zephyr-toolchain-xtensa-intel_ace40_zephyr-elf": {
+    "repository": "zephyrproject-rtos/sdk-ng",
+    "versions": {
+      "1.0.1": {
+        "url": "https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v1.0.1/toolchain_gnu_linux-x86_64_xtensa-intel_ace40_zephyr-elf.tar.xz",
+        "sha256": "12725f49207bdd69f813362137de2f961bdb320dcec739de089aa2bee42cf436",
+        "file": "toolchain_gnu_linux-x86_64_xtensa-intel_ace40_zephyr-elf.tar.xz"
+      }
+    }
+  },
+  "zephyr-toolchain-xtensa-intel_tgl_adsp_zephyr-elf": {
+    "repository": "zephyrproject-rtos/sdk-ng",
+    "versions": {
+      "1.0.1": {
+        "url": "https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v1.0.1/toolchain_gnu_linux-x86_64_xtensa-intel_tgl_adsp_zephyr-elf.tar.xz",
+        "sha256": "3a69c82e1efbdf158b5a57cba633bff398c561fbbf1473138ed51e8ab27bbc6c",
+        "file": "toolchain_gnu_linux-x86_64_xtensa-intel_tgl_adsp_zephyr-elf.tar.xz"
+      }
+    }
+  },
+  "zephyr-toolchain-xtensa-mtk_mt818x_adsp_zephyr-elf": {
+    "repository": "zephyrproject-rtos/sdk-ng",
+    "versions": {
+      "1.0.1": {
+        "url": "https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v1.0.1/toolchain_gnu_linux-x86_64_xtensa-mtk_mt818x_adsp_zephyr-elf.tar.xz",
+        "sha256": "f20089e7d324e017c930e37e66082e70771b85b52e5ba1183dd3bfe35ef649b9",
+        "file": "toolchain_gnu_linux-x86_64_xtensa-mtk_mt818x_adsp_zephyr-elf.tar.xz"
+      }
+    }
+  },
+  "zephyr-toolchain-xtensa-mtk_mt8195_adsp_zephyr-elf": {
+    "repository": "zephyrproject-rtos/sdk-ng",
+    "versions": {
+      "1.0.1": {
+        "url": "https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v1.0.1/toolchain_gnu_linux-x86_64_xtensa-mtk_mt8195_adsp_zephyr-elf.tar.xz",
+        "sha256": "b60f15fb92b4ecbe0124b82906b368a36d68ff79c26ce2a89198e3f1d2763e77",
+        "file": "toolchain_gnu_linux-x86_64_xtensa-mtk_mt8195_adsp_zephyr-elf.tar.xz"
+      }
+    }
+  },
+  "zephyr-toolchain-xtensa-mtk_mt8196_adsp_zephyr-elf": {
+    "repository": "zephyrproject-rtos/sdk-ng",
+    "versions": {
+      "1.0.1": {
+        "url": "https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v1.0.1/toolchain_gnu_linux-x86_64_xtensa-mtk_mt8196_adsp_zephyr-elf.tar.xz",
+        "sha256": "cc13f05236de66cbdbbd317bed72d116edb3ecfcf6febf1c59bd5546f7b32a3f",
+        "file": "toolchain_gnu_linux-x86_64_xtensa-mtk_mt8196_adsp_zephyr-elf.tar.xz"
+      }
+    }
+  },
+  "zephyr-toolchain-xtensa-mtk_mt8365_adsp_zephyr-elf": {
+    "repository": "zephyrproject-rtos/sdk-ng",
+    "versions": {
+      "1.0.1": {
+        "url": "https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v1.0.1/toolchain_gnu_linux-x86_64_xtensa-mtk_mt8365_adsp_zephyr-elf.tar.xz",
+        "sha256": "ac6461fb35693391abc5370f7de9f0f1b77b8de850b04e0730efba8c1dfff13b",
+        "file": "toolchain_gnu_linux-x86_64_xtensa-mtk_mt8365_adsp_zephyr-elf.tar.xz"
+      }
+    }
+  },
+  "zephyr-toolchain-xtensa-nxp_imx8m_adsp_zephyr-elf": {
+    "repository": "zephyrproject-rtos/sdk-ng",
+    "versions": {
+      "1.0.1": {
+        "url": "https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v1.0.1/toolchain_gnu_linux-x86_64_xtensa-nxp_imx8m_adsp_zephyr-elf.tar.xz",
+        "sha256": "289ae3a30ab054d58cec15a0f6c87ac8e1884fb22967d1214fc4058c8281fde2",
+        "file": "toolchain_gnu_linux-x86_64_xtensa-nxp_imx8m_adsp_zephyr-elf.tar.xz"
+      }
+    }
+  },
+  "zephyr-toolchain-xtensa-nxp_imx8ulp_adsp_zephyr-elf": {
+    "repository": "zephyrproject-rtos/sdk-ng",
+    "versions": {
+      "1.0.1": {
+        "url": "https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v1.0.1/toolchain_gnu_linux-x86_64_xtensa-nxp_imx8ulp_adsp_zephyr-elf.tar.xz",
+        "sha256": "8831e43ba4f035931e7542573fdf56cb10d273bc607d28e3c6032049f20c8e87",
+        "file": "toolchain_gnu_linux-x86_64_xtensa-nxp_imx8ulp_adsp_zephyr-elf.tar.xz"
+      }
+    }
+  },
+  "zephyr-toolchain-xtensa-nxp_imx_adsp_zephyr-elf": {
+    "repository": "zephyrproject-rtos/sdk-ng",
+    "versions": {
+      "1.0.1": {
+        "url": "https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v1.0.1/toolchain_gnu_linux-x86_64_xtensa-nxp_imx_adsp_zephyr-elf.tar.xz",
+        "sha256": "ff4b9c29bab945de4b71c4f073b11a90e1c346f8932770a0422edc71915c0e9c",
+        "file": "toolchain_gnu_linux-x86_64_xtensa-nxp_imx_adsp_zephyr-elf.tar.xz"
+      }
+    }
+  },
+  "zephyr-toolchain-xtensa-nxp_rt500_adsp_zephyr-elf": {
+    "repository": "zephyrproject-rtos/sdk-ng",
+    "versions": {
+      "1.0.1": {
+        "url": "https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v1.0.1/toolchain_gnu_linux-x86_64_xtensa-nxp_rt500_adsp_zephyr-elf.tar.xz",
+        "sha256": "d988e30c1cd0ffc930dcf4f2fb71dd2de2d4800bc3b519097be2f09ec4f4b3ca",
+        "file": "toolchain_gnu_linux-x86_64_xtensa-nxp_rt500_adsp_zephyr-elf.tar.xz"
+      }
+    }
+  },
+  "zephyr-toolchain-xtensa-nxp_rt600_adsp_zephyr-elf": {
+    "repository": "zephyrproject-rtos/sdk-ng",
+    "versions": {
+      "1.0.1": {
+        "url": "https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v1.0.1/toolchain_gnu_linux-x86_64_xtensa-nxp_rt600_adsp_zephyr-elf.tar.xz",
+        "sha256": "8ee35aad43b9e511b217009b3574bd8d7b759127e2c3543ca9871c96f5150904",
+        "file": "toolchain_gnu_linux-x86_64_xtensa-nxp_rt600_adsp_zephyr-elf.tar.xz"
+      }
+    }
+  },
+  "zephyr-toolchain-xtensa-nxp_rt700_hifi1_zephyr-elf": {
+    "repository": "zephyrproject-rtos/sdk-ng",
+    "versions": {
+      "1.0.1": {
+        "url": "https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v1.0.1/toolchain_gnu_linux-x86_64_xtensa-nxp_rt700_hifi1_zephyr-elf.tar.xz",
+        "sha256": "3232278453632546dcb558501bb9b9e32b9b172d9d7e6e1d8013bea7c9ac9413",
+        "file": "toolchain_gnu_linux-x86_64_xtensa-nxp_rt700_hifi1_zephyr-elf.tar.xz"
+      }
+    }
+  },
+  "zephyr-toolchain-xtensa-nxp_rt700_hifi4_zephyr-elf": {
+    "repository": "zephyrproject-rtos/sdk-ng",
+    "versions": {
+      "1.0.1": {
+        "url": "https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v1.0.1/toolchain_gnu_linux-x86_64_xtensa-nxp_rt700_hifi4_zephyr-elf.tar.xz",
+        "sha256": "780019acad7bbff994bf3f10ffe1b393cccbecbbc10f315e63709f31886feb5e",
+        "file": "toolchain_gnu_linux-x86_64_xtensa-nxp_rt700_hifi4_zephyr-elf.tar.xz"
+      }
+    }
+  },
+  "zephyr-toolchain-xtensa-sample_controller32_zephyr-elf": {
+    "repository": "zephyrproject-rtos/sdk-ng",
+    "versions": {
+      "1.0.1": {
+        "url": "https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v1.0.1/toolchain_gnu_linux-x86_64_xtensa-sample_controller32_zephyr-elf.tar.xz",
+        "sha256": "bf8fb58e4a7a7898bc612f4c10612e6637a1fe8e45f127a5192021ff8f88b856",
+        "file": "toolchain_gnu_linux-x86_64_xtensa-sample_controller32_zephyr-elf.tar.xz"
+      }
+    }
+  },
+  "zephyr-toolchain-xtensa-sample_controller_zephyr-elf": {
+    "repository": "zephyrproject-rtos/sdk-ng",
+    "versions": {
+      "1.0.1": {
+        "url": "https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v1.0.1/toolchain_gnu_linux-x86_64_xtensa-sample_controller_zephyr-elf.tar.xz",
+        "sha256": "2342c6e1f572d0b6ba6c50b8bbb332592a78ecfb132f0579858f5ca0a11b650f",
+        "file": "toolchain_gnu_linux-x86_64_xtensa-sample_controller_zephyr-elf.tar.xz"
+      }
+    }
+  }
+}

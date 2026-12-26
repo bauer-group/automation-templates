@@ -1,0 +1,11 @@
+{
+  "uno": {
+    "build_type": "release",
+    "env_name": "uno",
+    "cc_path": "/pio/packages/toolchain-atmelavr/bin/avr-gcc",
+    "prog_path": "/work/.pio/build/uno/firmware.elf",
+    "extra": {
+      "flash_images": []
+    }
+  }
+}

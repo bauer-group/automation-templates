@@ -1,0 +1,105 @@
+
+Discarded input sections
+
+ .group         0x00000000        0xc /tmp/cczHzSaD.o
+ .comment       0x00000000       0x27 /tmp/cczHzSaD.o
+
+Memory Configuration
+
+Name             Origin             Length             Attributes
+FLASH            0x08000000         0x00010000         xr
+RAM              0x20000000         0x00002000         xrw
+CCMRAM           0x10000000         0x00001000         rw
+IDT_LIST         0xfffff7ff         0x00000800         xw
+*default*        0x00000000         0xffffffff
+
+Linker script and memory map
+
+LOAD /tmp/cczHzSaD.o
+
+.text           0x08000000       0x48
+ *(.vectors)
+ .vectors       0x08000000        0xc /tmp/cczHzSaD.o
+                0x08000000                start_message
+ *(.text*)
+ .text          0x0800000c       0x16 /tmp/cczHzSaD.o
+                0x0800000c                sum
+ *fill*         0x08000022        0x2 
+ .text.startup  0x08000024       0x24 /tmp/cczHzSaD.o
+                0x08000024                main
+ *(.rodata*)
+
+.glue_7         0x08000048        0x0
+ .glue_7        0x08000048        0x0 linker stubs
+
+.glue_7t        0x08000048        0x0
+ .glue_7t       0x08000048        0x0 linker stubs
+
+.vfp11_veneer   0x08000048        0x0
+ .vfp11_veneer  0x08000048        0x0 linker stubs
+
+.v4_bx          0x08000048        0x0
+ .v4_bx         0x08000048        0x0 linker stubs
+
+.iplt           0x08000048        0x0
+ .iplt          0x08000048        0x0 /tmp/cczHzSaD.o
+
+.rel.dyn        0x08000048        0x0
+ .rel.iplt      0x08000048        0x0 /tmp/cczHzSaD.o
+
+.data           0x20000000       0x20 load address 0x08000048
+ *(.data*)
+ .data          0x20000000       0x20 /tmp/cczHzSaD.o
+
+.igot.plt       0x20000020        0x0 load address 0x08000068
+ .igot.plt      0x20000020        0x0 /tmp/cczHzSaD.o
+
+.bss            0x20000020      0x100 load address 0x08000068
+ *(.bss*)
+ .bss           0x20000020      0x100 /tmp/cczHzSaD.o
+ *(COMMON)
+
+/DISCARD/
+ *(.ARM.exidx*)
+ *(.comment)
+OUTPUT(/out/version-used.elf elf32-littlearm)
+LOAD linker stubs
+
+.ARM.attributes
+                0x00000000       0x2e
+ .ARM.attributes
+                0x00000000       0x2e /tmp/cczHzSaD.o
+
+.debug_info     0x00000000      0x160
+ .debug_info    0x00000000      0x160 /tmp/cczHzSaD.o
+
+.debug_abbrev   0x00000000      0x104
+ .debug_abbrev  0x00000000      0x104 /tmp/cczHzSaD.o
+
+.debug_loclists
+                0x00000000       0x67
+ .debug_loclists
+                0x00000000       0x67 /tmp/cczHzSaD.o
+
+.debug_aranges  0x00000000       0x28
+ .debug_aranges
+                0x00000000       0x28 /tmp/cczHzSaD.o
+
+.debug_rnglists
+                0x00000000       0x28
+ .debug_rnglists
+                0x00000000       0x28 /tmp/cczHzSaD.o
+
+.debug_macro    0x00000000      0xadd
+ .debug_macro   0x00000000       0x11 /tmp/cczHzSaD.o
+ .debug_macro   0x00000011      0xacc /tmp/cczHzSaD.o
+
+.debug_line     0x00000000       0xba
+ .debug_line    0x00000000       0xba /tmp/cczHzSaD.o
+
+.debug_str      0x00000000     0x2de2
+ .debug_str     0x00000000     0x2de2 /tmp/cczHzSaD.o
+                               0x2e19 (size before relaxing)
+
+.debug_frame    0x00000000       0x38
+ .debug_frame   0x00000000       0x38 /tmp/cczHzSaD.o

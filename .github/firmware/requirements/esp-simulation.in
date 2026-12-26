@@ -1,0 +1,5 @@
+pytest-embedded==2.12.0
+pytest-embedded-idf[serial]==2.12.0
+pytest-embedded-qemu==2.12.0
+pytest-embedded-espemu==2.12.0
+esptool==5.7.0

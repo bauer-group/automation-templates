@@ -1,0 +1,13 @@
+{
+  "version": "1.3",
+  "project_name": "hello_world",
+  "project_version": "1.4.0",
+  "project_path": "/work/firmware-build/project-plain",
+  "build_dir": "/work/firmware-build/plain",
+  "config_file": "/work/firmware-build/plain/sdkconfig",
+  "app_elf": "hello_world.elf",
+  "app_bin": "hello_world.bin",
+  "target": "esp32c3",
+  "git_revision": "v6.1.1",
+  "c_compiler": "/opt/esp/tools/riscv32-esp-elf/esp-15.2.0_20251204/riscv32-esp-elf/bin/riscv32-esp-elf-gcc"
+}

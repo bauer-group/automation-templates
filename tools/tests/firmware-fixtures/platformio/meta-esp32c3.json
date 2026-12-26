@@ -1,0 +1,25 @@
+{
+  "esp32c3": {
+    "build_type": "release",
+    "env_name": "esp32c3",
+    "cc_path": "/pio/packages/toolchain-riscv32-esp/bin/riscv32-esp-elf-gcc",
+    "prog_path": "/work/.pio/build/esp32c3/firmware.elf",
+    "extra": {
+      "flash_images": [
+        {
+          "offset": "0x0",
+          "path": "/work/.pio/build/esp32c3/bootloader.bin"
+        },
+        {
+          "offset": "0x8000",
+          "path": "/work/.pio/build/esp32c3/partitions.bin"
+        },
+        {
+          "offset": "0xe000",
+          "path": "/pio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin"
+        }
+      ],
+      "application_offset": "0x10000"
+    }
+  }
+}

@@ -1,0 +1,3 @@
+# Installed into Zephyr's own environment, so only what Zephyr's list does not have (--no-deps)
+imgtool==2.5.2
+cbor2==6.3.0
