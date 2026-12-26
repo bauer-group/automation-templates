@@ -2,6 +2,9 @@
 
 Comprehensive Microsoft Teams notification system providing rich, interactive Adaptive Card notifications for all GitHub repository events. This system enables real-time communication and monitoring of your development workflow directly in Microsoft Teams channels.
 
+> **Status:** kept functional, but not in use: Teams notifications were removed from all repositories on
+> 2026-07-21. As no real run exercises the template any more, a regression test covers every event type.
+
 ## 📋 Table of Contents
 
 - [Overview](#-overview)
@@ -39,7 +42,11 @@ The Microsoft Teams Notifications System is an enterprise-grade solution that br
 
 | Input | Description | Default | Options |
 |-------|-------------|---------|---------|
+| `notification-level` | Which events send a card | `errors-only` | `errors-only` (failed workflows), `all` |
 | `runs-on` | Runner to use | `ubuntu-latest` | String or JSON array (see below) |
+
+Without the `notification-level` input, the repository or organization variable `TEAMS_NOTIFICATION_LEVEL`
+is used, and `errors-only` if that is not set either.
 
 #### Self-Hosted Runner Support
 
@@ -146,12 +153,14 @@ name: 🔔 Teams Notifications
 
 on:
   workflow_run:
-    workflows: ["*"]
+    # The workflows to report on, by name. Not "*" and not this workflow: it would
+    # start again whenever one of its own runs completes.
+    workflows: ["CI", "Release"]
     types: [completed]
   issues:
     types: [opened, closed]
   pull_request:
-    types: [opened, closed]
+    types: [opened, closed, ready_for_review]
   push:
     branches: [main, develop]
   release:
@@ -167,13 +176,32 @@ permissions:
 jobs:
   notifications:
     uses: bauer-group/automation-templates/.github/workflows/teams-notifications.yml@main
+    with:
+      # The default, errors-only, sends a card for failed workflows only.
+      notification-level: 'all'
     secrets:
       TEAMS_WEBHOOK_URL: ${{ secrets.TEAMS_WEBHOOK_URL }}
 ```
 
+`teams-notifications.yml` is a reusable workflow and has no event triggers of its own. **The calling
+workflow must declare every event it wants reported**; an event missing under its `on:` sends nothing.
+The called workflow sees the caller's event and picks the matching job:
+
+| Caller's event | Card sent for | With `errors-only` |
+|----------------|---------------|--------------------|
+| `workflow_run` (`completed`) | successful and failed runs | failed runs |
+| `issues` | `opened`, `closed` | - |
+| `pull_request` | `opened`, `ready_for_review`, `closed` (merged or not) | - |
+| `push` | each push to the listed branches | - |
+| `release` | `published` | - |
+| `workflow_dispatch` | each manual run, as a test card | the same |
+
+Other event types start a run that sends nothing. Pull requests from forks and from Dependabot get no
+repository secrets, so their notification is skipped with a warning.
+
 #### 4. Test the Setup
 
-1. **Trigger a test event** (e.g., create an issue, push code, or manually run a workflow)
+1. **Trigger a test event** the calling workflow declares (e.g., create an issue or push code)
 2. **Check your Teams channel** for the notification
 3. **Verify the card appearance** and interactive elements work
 
@@ -306,6 +334,20 @@ content:
   title_max_length: 150       # Longer titles for production context
 ```
 
+### What the Action Reads
+
+Of a configuration file only `features.facts` changes the card. The other settings above, `extends` included,
+are not evaluated, and neither are the inputs `mention-users` and `theme-color`: the card contains no mentions,
+and Adaptive Cards have no free choice of colour.
+
+`custom-facts` must be a JSON array of `{"title": ..., "value": ...}` objects. Anything else is dropped with a
+warning and the card is sent without it, so insert values that may contain quotes with `toJSON()`:
+
+```yaml
+custom-facts: >-
+  [{"title": "Branch", "value": ${{ toJSON(github.ref_name) }}}]
+```
+
 ## 📝 Event Types
 
 ### Workflow Events
@@ -314,7 +356,6 @@ content:
 |-------|---------|-------------|---------------|
 | `workflow_success` | Workflow completes successfully | Build success, tests pass | 🟢 Green |
 | `workflow_failure` | Workflow fails | Build errors, test failures | 🔴 Red |
-| `workflow_started` | Workflow begins | CI/CD pipeline starts | 🔵 Blue |
 
 ### Issue Events
 
@@ -322,17 +363,14 @@ content:
 |-------|---------|-------------|---------------|
 | `issue_opened` | New issue created | Bug reports, feature requests | 🟠 Orange |
 | `issue_closed` | Issue closed | Issue resolved | 🟢 Green |
-| `issue_assigned` | Issue assigned to user | Task assignment | 🔵 Blue |
-| `issue_labeled` | Label added to issue | Issue categorization | 🟣 Purple |
 
 ### Pull Request Events
 
 | Event | Trigger | Description | Default Color |
 |-------|---------|-------------|---------------|
-| `pr_opened` | PR created | Code review requested | 🔵 Blue |
+| `pr_opened` | PR created or draft marked ready for review | Code review requested | 🔵 Blue |
 | `pr_closed` | PR closed without merge | PR rejected or withdrawn | ⚫ Gray |
 | `pr_merged` | PR merged | Code integrated | 🟢 Green |
-| `pr_ready_for_review` | Draft PR ready | Review requested | 🟦 Light Blue |
 
 ### Repository Events
 
@@ -340,7 +378,6 @@ content:
 |-------|---------|-------------|---------------|
 | `push` | Code pushed | Commits added | 🟣 Purple |
 | `release` | Release published | Version release | 🟦 Teal |
-| `security_alert` | Security vulnerability | Security issue found | 🔴 Red |
 
 ### Custom Events
 
@@ -623,14 +660,15 @@ content:
 **Diagnostics:**
 ```yaml
 - name: 🔍 Test Webhook Connectivity
+  env:
+    TEAMS_WEBHOOK_URL: ${{ secrets.TEAMS_WEBHOOK_URL }}
   run: |
     echo "Testing webhook connectivity..."
     curl -X POST \
       -H "Content-Type: application/json" \
       -d '{"text": "Connectivity test"}' \
-      "${{ secrets.TEAMS_WEBHOOK_URL }}" \
-      --max-time 30 \
-      -v
+      "$TEAMS_WEBHOOK_URL" \
+      --max-time 30
 ```
 
 **Solutions:**

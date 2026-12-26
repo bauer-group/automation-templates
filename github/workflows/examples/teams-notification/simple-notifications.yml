@@ -10,7 +10,9 @@ name: Simple Teams Notifications
 on:
   # Workflow completion events
   workflow_run:
-    workflows: ["*"]
+    # The workflows to report on, by name. Not "*" and not this workflow: it would
+    # start again whenever one of its own runs completes.
+    workflows: ["CI", "Release"]
     types: [completed]
 
   # Issue events

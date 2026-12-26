@@ -83,9 +83,9 @@ the webhook via the **Workflows** app instead:
 | `summary` | Event summary text | ❌ | - |
 | `details` | Additional event details | ❌ | - |
 | `config-file` | Configuration file name | ❌ | 'default' |
-| `theme-color` | Custom theme color (hex) | ❌ | Auto-determined |
-| `custom-facts` | Additional facts as JSON array | ❌ | - |
-| `mention-users` | Users to mention (comma-separated) | ❌ | - |
+| `theme-color` | Accepted, but has no effect on the card | ❌ | - |
+| `custom-facts` | Additional facts as JSON array of `{"title", "value"}` objects; anything else is dropped with a warning | ❌ | - |
+| `mention-users` | Accepted, but not implemented: the card contains no mentions | ❌ | - |
 | `enable-retry` | Enable retry on failure | ❌ | 'true' |
 | `retry-count` | Number of retry attempts | ❌ | '3' |
 | `timeout` | Request timeout in seconds | ❌ | '30' |
@@ -427,8 +427,10 @@ The action generates sophisticated Adaptive Cards with the following structure:
 
 ```yaml
 - name: 🔍 Validate Webhook
+  env:
+    TEAMS_WEBHOOK_URL: ${{ secrets.TEAMS_WEBHOOK_URL }}
   run: |
-    if [[ -z "${{ secrets.TEAMS_WEBHOOK_URL }}" ]]; then
+    if [[ -z "$TEAMS_WEBHOOK_URL" ]]; then
       echo "❌ TEAMS_WEBHOOK_URL secret is not set"
       exit 1
     fi

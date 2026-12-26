@@ -14,7 +14,9 @@ name: Comprehensive Teams Notifications
 on:
   # All workflow events
   workflow_run:
-    workflows: ["*"]
+    # The workflows to report on, by name. Not "*" and not this workflow: it would
+    # start again whenever one of its own runs completes.
+    workflows: ["CI", "Release"]
     types: [completed, requested]
   
   # Comprehensive issue events
@@ -84,11 +86,11 @@ jobs:
 
       - name: 📊 Calculate Performance Metrics
         id: metrics
+        env:
+          START_TIME: ${{ github.event.workflow_run.created_at }}
+          END_TIME: ${{ github.event.workflow_run.updated_at }}
         run: |
           # Calculate workflow duration
-          START_TIME="${{ github.event.workflow_run.created_at }}"
-          END_TIME="${{ github.event.workflow_run.updated_at }}"
-          
           START_EPOCH=$(date -d "$START_TIME" +%s)
           END_EPOCH=$(date -d "$END_TIME" +%s)
           DURATION=$((END_EPOCH - START_EPOCH))
@@ -136,7 +138,7 @@ jobs:
             [
               {"title": "Performance", "value": "${{ steps.metrics.outputs.performance }}"},
               {"title": "Duration", "value": "${{ steps.metrics.outputs.duration }}"},
-              {"title": "Branch", "value": "${{ github.event.workflow_run.head_branch }}"},
+              {"title": "Branch", "value": ${{ toJSON(github.event.workflow_run.head_branch) }}},
               {"title": "Run Number", "value": "#${{ github.event.workflow_run.run_number }}"},
               {"title": "Event", "value": "${{ github.event.workflow_run.event }}"},
               {"title": "Commit SHA", "value": "${{ github.event.workflow_run.head_sha }}"}
@@ -177,7 +179,7 @@ jobs:
             [
               {"title": "❌ Status", "value": "FAILED"},
               {"title": "⏱️ Duration", "value": "${{ steps.metrics.outputs.duration }}"},
-              {"title": "🌿 Branch", "value": "${{ github.event.workflow_run.head_branch }}"},
+              {"title": "🌿 Branch", "value": ${{ toJSON(github.event.workflow_run.head_branch) }}},
               {"title": "🔢 Run #", "value": "${{ github.event.workflow_run.run_number }}"},
               {"title": "📅 Failed At", "value": "${{ github.event.workflow_run.updated_at }}"},
               {"title": "🔗 Commit", "value": "${{ github.event.workflow_run.head_sha }}"}
@@ -196,20 +198,20 @@ jobs:
 
       - name: 🏷️ Analyze Issue Priority
         id: priority
+        env:
+          LABELS: ${{ join(github.event.issue.labels.*.name, ',') }}
         run: |
-          LABELS="${{ join(github.event.issue.labels.*.name, ',') }}"
-          
           if [[ "$LABELS" == *"priority:critical"* ]] || [[ "$LABELS" == *"security"* ]]; then
             echo "level=critical" >> "$GITHUB_OUTPUT"
-            echo "webhook=${{ env.SECURITY_TEAMS_WEBHOOK }}" >> "$GITHUB_OUTPUT"
+            echo "webhook=$SECURITY_TEAMS_WEBHOOK" >> "$GITHUB_OUTPUT"
             echo "mentions=security-team,team-leads,maintainers" >> "$GITHUB_OUTPUT"
           elif [[ "$LABELS" == *"priority:high"* ]] || [[ "$LABELS" == *"bug"* ]]; then
             echo "level=high" >> "$GITHUB_OUTPUT"
-            echo "webhook=${{ env.PROD_TEAMS_WEBHOOK }}" >> "$GITHUB_OUTPUT"
+            echo "webhook=$PROD_TEAMS_WEBHOOK" >> "$GITHUB_OUTPUT"
             echo "mentions=maintainers,qa-team" >> "$GITHUB_OUTPUT"
           else
             echo "level=normal" >> "$GITHUB_OUTPUT"
-            echo "webhook=${{ env.DEV_TEAMS_WEBHOOK }}" >> "$GITHUB_OUTPUT"
+            echo "webhook=$DEV_TEAMS_WEBHOOK" >> "$GITHUB_OUTPUT"
             echo "mentions=" >> "$GITHUB_OUTPUT"
           fi
 
@@ -245,9 +247,9 @@ jobs:
               {"title": "🆔 Issue #", "value": "${{ github.event.issue.number }}"},
               {"title": "📈 Priority", "value": "${{ steps.priority.outputs.level }}"},
               {"title": "👤 Reporter", "value": "${{ github.event.issue.user.login }}"},
-              {"title": "🏷️ Labels", "value": "${{ join(github.event.issue.labels.*.name, ', ') || 'None' }}"},
+              {"title": "🏷️ Labels", "value": ${{ toJSON(join(github.event.issue.labels.*.name, ', ') || 'None') }}},
               {"title": "👥 Assignees", "value": "${{ join(github.event.issue.assignees.*.login, ', ') || 'Unassigned' }}"},
-              {"title": "🎯 Milestone", "value": "${{ github.event.issue.milestone.title || 'None' }}"}
+              {"title": "🎯 Milestone", "value": ${{ toJSON(github.event.issue.milestone.title || 'None') }}}
             ]
           mention-users: ${{ steps.priority.outputs.mentions }}
           issue-number: ${{ github.event.issue.number }}
@@ -265,9 +267,11 @@ jobs:
 
       - name: 📊 Analyze PR Changes
         id: changes
+        env:
+          ADDITIONS: ${{ github.event.pull_request.additions }}
+          DELETIONS: ${{ github.event.pull_request.deletions }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: |
-          ADDITIONS=${{ github.event.pull_request.additions }}
-          DELETIONS=${{ github.event.pull_request.deletions }}
           TOTAL_CHANGES=$((ADDITIONS + DELETIONS))
           echo "total-changes=$TOTAL_CHANGES" >> "$GITHUB_OUTPUT"
 
@@ -286,12 +290,12 @@ jobs:
           fi
           
           # Determine if targeting protected branch
-          if [[ "${{ github.event.pull_request.base.ref }}" == "main" ]] || [[ "${{ github.event.pull_request.base.ref }}" == "master" ]]; then
+          if [[ "$BASE_REF" == "main" ]] || [[ "$BASE_REF" == "master" ]]; then
             echo "protected=true" >> "$GITHUB_OUTPUT"
-            echo "webhook=${{ env.PROD_TEAMS_WEBHOOK }}" >> "$GITHUB_OUTPUT"
+            echo "webhook=$PROD_TEAMS_WEBHOOK" >> "$GITHUB_OUTPUT"
           else
             echo "protected=false" >> "$GITHUB_OUTPUT"
-            echo "webhook=${{ env.DEV_TEAMS_WEBHOOK }}" >> "$GITHUB_OUTPUT"
+            echo "webhook=$DEV_TEAMS_WEBHOOK" >> "$GITHUB_OUTPUT"
           fi
 
       - name: 🔔 Advanced PR Opened
@@ -333,8 +337,8 @@ jobs:
               {"title": "🆔 PR #", "value": "${{ github.event.pull_request.number }}"},
               {"title": "📊 Size", "value": "${{ steps.changes.outputs.size }}"},
               {"title": "👤 Author", "value": "${{ github.event.pull_request.user.login }}"},
-              {"title": "🎯 Target", "value": "${{ github.event.pull_request.base.ref }}"},
-              {"title": "🌿 Source", "value": "${{ github.event.pull_request.head.ref }}"},
+              {"title": "🎯 Target", "value": ${{ toJSON(github.event.pull_request.base.ref) }}},
+              {"title": "🌿 Source", "value": ${{ toJSON(github.event.pull_request.head.ref) }}},
               {"title": "📝 Changes", "value": "+${{ github.event.pull_request.additions }} -${{ github.event.pull_request.deletions }}"},
               {"title": "📁 Files", "value": "${{ github.event.pull_request.changed_files }}"},
               {"title": "💾 Commits", "value": "${{ github.event.pull_request.commits }}"}

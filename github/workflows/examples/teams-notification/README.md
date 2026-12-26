@@ -16,13 +16,14 @@ This directory contains comprehensive examples for implementing Microsoft Teams 
 ### 1. Setup Teams Webhook
 
 1. In Microsoft Teams, go to your target channel
-2. Click **⋯** → **Connectors** → **Incoming Webhook**
-3. Configure the webhook and copy the URL
+2. Click **⋯** → **Workflows** → **Post to a channel when a webhook request is received**
+3. Confirm the channel and copy the URL
 4. Add the webhook URL as a GitHub secret: `TEAMS_WEBHOOK_URL`
 
 ### 2. Use the Complete Notification System
 
-The easiest way to get comprehensive Teams notifications:
+The easiest way to get comprehensive Teams notifications. The called workflow has no triggers of its own:
+your workflow declares the events, and only those are reported.
 
 ```yaml
 # .github/workflows/teams-notifications.yml
@@ -30,12 +31,14 @@ name: 🔔 Teams Notifications
 
 on:
   workflow_run:
-    workflows: ["*"]
+    # The workflows to report on, by name. Not "*" and not this workflow: it would
+    # start again whenever one of its own runs completes.
+    workflows: ["CI", "Release"]
     types: [completed]
   issues:
-    types: [opened, closed, reopened]
+    types: [opened, closed]
   pull_request:
-    types: [opened, closed, synchronize]
+    types: [opened, closed, ready_for_review]
   push:
     branches: [main, develop]
   release:
@@ -51,6 +54,9 @@ permissions:
 jobs:
   notifications:
     uses: bauer-group/automation-templates/.github/workflows/teams-notifications.yml@main
+    with:
+      # The default, errors-only, sends a card for failed workflows only.
+      notification-level: 'all'
     secrets:
       TEAMS_WEBHOOK_URL: ${{ secrets.TEAMS_WEBHOOK_URL }}
 ```
@@ -156,8 +162,8 @@ jobs:
           issue-url: ${{ github.event.issue.html_url }}
           custom-facts: |
             [
-              {"title": "Labels", "value": "${{ join(github.event.issue.labels.*.name, ', ') }}"},
-              {"title": "Assignees", "value": "${{ join(github.event.issue.assignees.*.login, ', ') }}"}
+              {"title": "Labels", "value": ${{ toJSON(join(github.event.issue.labels.*.name, ', ')) }}},
+              {"title": "Assignees", "value": ${{ toJSON(join(github.event.issue.assignees.*.login, ', ')) }}}
             ]
           config-file: 'issue'
 ```
@@ -220,9 +226,8 @@ jobs:
           details: ${{ github.event.release.body }}
           custom-facts: |
             [
-              {"title": "Tag", "value": "${{ github.event.release.tag_name }}"},
-              {"title": "Prerelease", "value": "${{ github.event.release.prerelease }}"},
-              {"title": "Assets", "value": "${{ github.event.release.assets | length }}"}
+              {"title": "Tag", "value": ${{ toJSON(github.event.release.tag_name) }}},
+              {"title": "Prerelease", "value": "${{ github.event.release.prerelease }}"}
             ]
           mention-users: 'stakeholders,product-team'
           config-file: 'release'
@@ -292,13 +297,15 @@ Use the custom configuration:
 
 ```yaml
 - name: 🔍 Validate Webhook
+  env:
+    TEAMS_WEBHOOK_URL: ${{ secrets.TEAMS_WEBHOOK_URL }}
   run: |
-    if [[ -z "${{ secrets.TEAMS_WEBHOOK_URL }}" ]]; then
+    if [[ -z "$TEAMS_WEBHOOK_URL" ]]; then
       echo "❌ TEAMS_WEBHOOK_URL secret is not set"
       exit 1
     fi
     
-    if [[ "${{ secrets.TEAMS_WEBHOOK_URL }}" != *"webhook.office.com"* ]]; then
+    if [[ "$TEAMS_WEBHOOK_URL" != https://* ]]; then
       echo "⚠️ Webhook URL format may be invalid"
     fi
     

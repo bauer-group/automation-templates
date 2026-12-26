@@ -651,7 +651,7 @@ jobs:
 |--------|--------|-------------|-------|
 | **🟢 Claude Code** | Available | AI-powered code assistant | `uses: {{REPO_FULL_NAME}}/.github/workflows/claude-code.yml@main` |
 | **🟢 Meta Repository Sync** | Available | Automated submodule sync by topics | `uses: {{REPO_FULL_NAME}}/.github/workflows/meta-repository-sync.yml@main` |
-| **🟢 Teams Notifications** | Available | Microsoft Teams integration | `uses: {{REPO_FULL_NAME}}/.github/workflows/teams-notifications.yml@main` |
+| **🟢 Teams Notifications** | Available | Microsoft Teams integration (the caller declares the events; not in use at the moment) | `uses: {{REPO_FULL_NAME}}/.github/workflows/teams-notifications.yml@main` |
 | **🟢 Repository Cleanup** | Available | Automated repository maintenance | `uses: {{REPO_FULL_NAME}}/.github/workflows/repository-cleanup.yml@main` |
 | **🟢 Coolify Deploy** | Available | Coolify deployment automation | `uses: {{REPO_FULL_NAME}}/.github/workflows/coolify-deploy.yml@main` |
 | **🟡 AI Issue Summary** | Paused - being reworked, see [#105](https://github.com/bauer-group/automation-templates/issues/105) | AI-powered issue summarization | - |
