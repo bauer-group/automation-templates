@@ -1,0 +1,446 @@
+# Tests esp32-build.yml with a real project, on every change of the template and once a week.
+#
+# main, other-chip, signed*     calls, as another repository would write them
+# signing-steps                 the signing steps, also on pull requests, where the job Sign never runs
+# expected-failures*            each gate really refuses what it should refuse
+# verify                        the artifacts contain what the documentation says
+name: "🧪 Demo ESP32"
+
+on:
+  pull_request:
+    paths: &paths
+      - '.github/workflows/esp32-build.yml'
+      - '.github/workflows/demo-esp32.yml'
+      - '.github/workflows/tests/run-esp32-step.sh'
+      - '.github/firmware/**'
+      - 'demos/esp32/**'
+      - 'tools/run_workflow_step.py'
+  push:
+    branches: [main, 'embedded/**']
+    paths: *paths
+  schedule:
+    # Finds changes from outside: images, packages, runners. It also keeps the size baseline alive.
+    - cron: '0 2 * * 0'
+  workflow_dispatch:
+    inputs:
+      break:
+        description: 'Makes the named check fail, to see that the build and the gate turn red'
+        type: choice
+        options: [none, size-budget, host-tests]
+        default: none
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo-esp32-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # --- Calls of the template ---------------------------------------------------------------------
+
+  main:
+    name: "🎯 v6.1.1"
+    permissions:
+      contents: read
+    uses: ./.github/workflows/esp32-build.yml
+    with:
+      idf-version: v6.1.1
+      targets: '["esp32c3", "esp32s3"]'
+      configs: '["default", "release"]'
+      project-path: demos/esp32
+      project-name: demo-esp32
+      host-tests: host_test
+      simulation-tests: test_boot.py
+      size-budget: |
+        APP=${{ inputs.break == 'size-budget' && '1%' || '80%' }}
+        esp32c3-*/DRAM=80%
+        esp32s3-*/DIRAM=80%
+      pre-build-command: ${{ inputs.break == 'host-tests' && 'bash break.sh' || '' }}
+
+  # An older version, an image named by its digest, and a chip that only esp-emu knows
+  other-chip:
+    name: "🎯 v5.5.7"
+    permissions:
+      contents: read
+    uses: ./.github/workflows/esp32-build.yml
+    with:
+      idf-version: v5.5.7@sha256:aa17bee083eb2dddc80b9e42303da1b37c2339cec539fcb38ebf32c5c3e5cafe
+      targets: '["esp32c6"]'
+      project-path: demos/esp32
+      project-name: demo-esp32
+      simulation-tests: test_boot.py
+      pre-build-command: idf.py --version
+
+  # The keys are made here, handed to the other jobs as plain text, and worthless after the run.
+  # Never do this with a real key: store it as a secret, see docs/workflows/esp32-build.md.
+  signing-key:
+    name: "🔐 Demo Keys"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      rsa-private: ${{ steps.keys.outputs.rsa-private }}
+      rsa-public: ${{ steps.keys.outputs.rsa-public }}
+      ecdsa-private: ${{ steps.keys.outputs.ecdsa-private }}
+      ecdsa-public: ${{ steps.keys.outputs.ecdsa-public }}
+      other-private: ${{ steps.keys.outputs.other-private }}
+      other-public: ${{ steps.keys.outputs.other-public }}
+    steps:
+      - name: "🔐 Create Key Pairs"
+        id: keys
+        run: |
+          set -euo pipefail
+          make_key() {
+            local NAME="$1"
+            shift
+            openssl genpkey -quiet -out key.pem "$@"
+            {
+              echo "$NAME-private<<END"
+              cat key.pem
+              echo END
+              echo "$NAME-public<<END"
+              openssl pkey -in key.pem -pubout
+              echo END
+            } >> "$GITHUB_OUTPUT"
+            rm key.pem
+          }
+          make_key rsa -algorithm RSA -pkeyopt rsa_keygen_bits:3072
+          make_key other -algorithm RSA -pkeyopt rsa_keygen_bits:3072
+          make_key ecdsa -algorithm EC -pkeyopt ec_paramgen_curve:P-256
+
+  # On a pull request the result is an unsigned artifact, and the job Sign is skipped
+  signed:
+    name: "🎯 Signed, RSA"
+    needs: signing-key
+    permissions:
+      contents: read
+    uses: ./.github/workflows/esp32-build.yml
+    with:
+      idf-version: v6.1.1
+      targets: '["esp32c3"]'
+      configs: '["signed"]'
+      project-path: demos/esp32
+      project-name: demo-esp32
+      version: 0.0.0-demo.${{ github.run_number }}
+      simulation-tests: test_boot.py
+      signing-public-key: ${{ needs.signing-key.outputs.rsa-public }}
+      signing-environment: firmware-demo
+    secrets:
+      FIRMWARE_SIGNING_KEY_PEM: ${{ needs.signing-key.outputs.rsa-private }}
+
+  # The other type of key, with the older version, and without an environment
+  signed-ecdsa:
+    name: "🎯 Signed, ECDSA"
+    needs: signing-key
+    permissions:
+      contents: read
+    uses: ./.github/workflows/esp32-build.yml
+    with:
+      idf-version: v5.5.7
+      targets: '["esp32c6"]'
+      configs: '["signed"]'
+      project-path: demos/esp32
+      project-name: demo-esp32
+      version: 0.0.0-demo.${{ github.run_number }}
+      static-analysis: false
+      sbom: false
+      signing-public-key: ${{ needs.signing-key.outputs.ecdsa-public }}
+    secrets:
+      FIRMWARE_SIGNING_KEY_PEM: ${{ needs.signing-key.outputs.ecdsa-private }}
+
+  # --- The real steps of the template, run one by one ----------------------------------------------
+
+  signing-steps:
+    name: "🔐 Signing Steps"
+    needs: [signing-key, signed]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      DEMO_PUBLIC_KEY: ${{ needs.signing-key.outputs.rsa-public }}
+      DEMO_PRIVATE_KEY: ${{ needs.signing-key.outputs.rsa-private }}
+      DEMO_OTHER_PRIVATE_KEY: ${{ needs.signing-key.outputs.other-private }}
+      RUN_STEP: .github/workflows/tests/run-esp32-step.sh
+    steps:
+      - name: "📥 Checkout Repository"
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: "🧰 Prepare"
+        run: |
+          set -euo pipefail
+          bash .github/firmware/apt-install.sh python3-yaml
+          echo "FIRMWARE_TOOLS=$GITHUB_WORKSPACE/.github/firmware" >> "$GITHUB_ENV"
+
+      - name: "📥 Download Unsigned Firmware"
+        uses: actions/download-artifact@v8
+        with:
+          name: unsigned-firmware-demo-esp32@esp32c3-signed
+          path: firmware-in
+
+      - name: "🧰 Install Signing Tools"
+        run: bash "$RUN_STEP" sign signing-tools
+
+      - name: "🔐 Sign, Verify, Package"
+        run: |
+          set -euo pipefail
+          bash "$RUN_STEP" sign sign "FIRMWARE_PUBLIC_KEY=$DEMO_PUBLIC_KEY" "FIRMWARE_SIGNING_KEY_PEM=$DEMO_PRIVATE_KEY"
+          bash "$RUN_STEP" sign verify-signature "FIRMWARE_PUBLIC_KEY=$DEMO_PUBLIC_KEY"
+          bash "$RUN_STEP" sign resign
+          (cd firmware-out && sha256sum --check --strict SHA256SUMS)
+          jq --exit-status '.signing.state == "signed" and .signing.scheme == "esp-v2-rsa3072"' firmware-out/firmware.json
+
+      - name: "❌ Expected Failure: Key Does Not Fit"
+        run: |
+          set -euo pipefail
+          bash "$RUN_STEP" sign sign "FIRMWARE_PUBLIC_KEY=$DEMO_PUBLIC_KEY" \
+            "FIRMWARE_SIGNING_KEY_PEM=$DEMO_OTHER_PRIVATE_KEY" --expect-failure 'does not belong to signing-public-key'
+
+      - name: "❌ Expected Failure: No Key"
+        run: |
+          set -euo pipefail
+          bash "$RUN_STEP" sign sign "FIRMWARE_PUBLIC_KEY=$DEMO_PUBLIC_KEY" FIRMWARE_SIGNING_KEY_PEM= \
+            --expect-failure 'FIRMWARE_SIGNING_KEY_PEM is empty'
+
+      - name: "❌ Expected Failure: Signed App Larger Than Its Partition"
+        run: |
+          set -euo pipefail
+          # 0x180000 is the size of an app partition in demos/esp32/partitions.csv
+          truncate --size=$((0x180000 + 4096)) firmware-build/signed.bin
+          rm -r firmware-out
+          bash "$RUN_STEP" sign resign --expect-failure 'smallest app partition 1572864'
+
+  expected-failures:
+    name: "❌ Expected Failures"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    container:
+      image: espressif/idf:v6.1.1
+    env:
+      RUN_STEP: .github/workflows/tests/run-esp32-step.sh
+    steps:
+      - name: "📥 Checkout Repository"
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: "🧰 Prepare"
+        run: |
+          set -euo pipefail
+          bash .github/firmware/apt-install.sh python3-yaml
+          echo "FIRMWARE_TOOLS=$GITHUB_WORKSPACE/.github/firmware" >> "$GITHUB_ENV"
+          bash "$RUN_STEP" build container INPUT_PROJECT_PATH=demos/esp32
+
+      - name: "🏗️ Build Without a Fault"
+        run: |
+          set -euo pipefail
+          bash "$RUN_STEP" build build INPUT_BUILD_ARGS=
+          bash "$RUN_STEP" build verify
+          bash "$RUN_STEP" build size
+
+      - name: "❌ Size Budget Exceeded"
+        run: bash "$RUN_STEP" build size-budget INPUT_SIZE_BUDGET=APP=1% --expect-failure 'APP .*over budget'
+
+      - name: "❌ Unknown Region in the Size Budget"
+        run: bash "$RUN_STEP" build size-budget INPUT_SIZE_BUDGET=FLSH=90% --expect-failure 'FLSH'
+
+      - name: "❌ Wrong Version in the Image"
+        run: bash "$RUN_STEP" build verify FIRMWARE_VERSION=9.9.9 --expect-failure 'reports version 0\.0\.0-demo\.1, expected 9\.9\.9'
+
+      - name: "❌ Key Type Does Not Fit the Configuration"
+        run: bash "$RUN_STEP" build verify FIRMWARE_KEY_TYPE=ecdsa-p256 --expect-failure 'the firmware expects rsa-3072'
+
+      - name: "❌ Release Without the Signature That the Firmware Expects"
+        run: bash "$RUN_STEP" build verify FIRMWARE_KEY_TYPE= --expect-failure 'signing-public-key is empty'
+
+      - name: "❌ Configuration Without a File"
+        run: |
+          set -euo pipefail
+          bash "$RUN_STEP" build build INPUT_BUILD_ARGS= FIRMWARE_CONFIG=missing \
+            --expect-failure 'no file sdkconfig\.missing'
+
+      - name: "❌ Defect in the Source Code"
+        run: |
+          set -euo pipefail
+          printf '%s\n' '' 'int ringbuf_defect(void)' '{' '    int values[2] = {1, 2};' '    return values[2];' '}' \
+            >> demos/esp32/components/ringbuf/ringbuf.c
+          bash "$RUN_STEP" build static-analysis INPUT_STATIC_ANALYSIS_EXCLUDE= --expect-failure 'arrayIndexOutOfBounds'
+          git checkout --quiet -- demos/esp32
+
+      - name: "❌ Failing Host Test"
+        run: |
+          set -euo pipefail
+          rm -rf firmware-build/*
+          bash demos/esp32/break.sh
+          bash "$RUN_STEP" host-tests host-tests INPUT_HOST_TESTS=host_test --expect-failure 'a full buffer refuses a byte.*FAIL'
+          git checkout --quiet -- demos/esp32
+
+      - name: "❌ The Project Chooses Another Chip"
+        run: |
+          set -euo pipefail
+          rm -rf firmware-build/*
+          sed -i '1i set(IDF_TARGET esp32c3)' demos/esp32/CMakeLists.txt
+          bash "$RUN_STEP" build build INPUT_BUILD_ARGS= FIRMWARE_TARGET=esp32s3
+          bash "$RUN_STEP" build verify FIRMWARE_TARGET=esp32s3 \
+            --expect-failure 'Requested esp32s3, but the project built esp32c3'
+          git checkout --quiet -- demos/esp32
+
+  expected-failures-simulation:
+    name: "❌ Expected Failures, Simulation"
+    needs: main
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      RUN_STEP: .github/workflows/tests/run-esp32-step.sh
+    steps:
+      - name: "📥 Checkout Repository"
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: "🧰 Prepare"
+        id: emulator
+        run: |
+          set -euo pipefail
+          bash .github/firmware/apt-install.sh python3-yaml
+          export FIRMWARE_TOOLS="$GITHUB_WORKSPACE/.github/firmware"
+          echo "FIRMWARE_TOOLS=$FIRMWARE_TOOLS" >> "$GITHUB_ENV"
+          bash "$RUN_STEP" simulation emulator INPUT_PROJECT_PATH=demos/esp32
+
+      - name: "🧰 Install Emulator"
+        env:
+          DEMO_TOOL: ${{ steps.emulator.outputs.tool }}
+        run: bash "$RUN_STEP" simulation install-emulator "FIRMWARE_TOOL=$DEMO_TOOL"
+
+      - name: "📥 Download Files for Simulation"
+        uses: actions/download-artifact@v8
+        with:
+          name: simulation-demo-esp32@esp32c3-default
+          path: firmware-simulation
+
+      - name: "❌ Wrong Version in the Simulator"
+        run: |
+          set -euo pipefail
+          bash "$RUN_STEP" simulation simulation INPUT_SIMULATION_TESTS=test_boot.py FIRMWARE_VERSION=9.9.9 \
+            --expect-failure 'test_boot.*(FAIL|fail)'
+
+  # --- Results ------------------------------------------------------------------------------------------
+
+  verify:
+    name: "🔍 Verify Artifacts"
+    needs: [main, other-chip, signing-key, signed, signed-ecdsa]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      DEMO_VERSION: ${{ needs.main.outputs.version }}
+      DEMO_SIGNED_VERSION: ${{ needs.signed.outputs.version }}
+      # false on a pull request
+      DEMO_IS_SIGNED: ${{ needs.signed.outputs.release-build }}
+    steps:
+      - name: "📥 Checkout Repository"
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: "📥 Download Firmware"
+        uses: actions/download-artifact@v8
+        with:
+          pattern: '*firmware-demo-esp32@*'
+          path: firmware-in
+
+      - name: "🔍 Check Files and Metadata"
+        run: |
+          set -euo pipefail
+          EXPECTED=()
+
+          # check ARTIFACT VERSION BUILD STATE [ENDING]...   the endings that differ between the builds
+          check() {
+            local DIR="firmware-in/$1" BASE="demo-esp32-$2-$3" BUILD="$3" STATE="$4"
+            shift 4
+            echo "$DIR"
+            EXPECTED+=("${DIR#firmware-in/}")
+            (cd "$DIR" && sha256sum --check --strict --quiet SHA256SUMS)
+            diff <(printf '%s\n' firmware.json SHA256SUMS \
+              "$BASE"{.bin,-bootloader.bin,-partition-table.bin,-ota-data.bin,.elf,.map,.config} "${@/#/$BASE}" | sort) \
+              <(cd "$DIR" && printf '%s\n' * | sort)
+            jq --exit-status --arg version "${BASE#demo-esp32-}" --arg build "$BUILD" --arg state "$STATE" '
+              .schema == 1 and .project == "demo-esp32" and .platform == "esp-idf" and
+              .version + "-" + .build == $version and .build == $build and .signing.state == $state and
+              .flash.chip == .target and .target + "-" + .config == .build and
+              ([.files[] | select(.role == "app")][0].offset == "0x20000") and
+              ([.size.regions[].name] | index("APP") != null)' "$DIR/firmware.json" > /dev/null ||
+              { cat "$DIR/firmware.json"; exit 1; }
+            jq --raw-output '"  regions: " + ([.size.regions[] | "\(.name) \(.used)/\(.total)"] | join(", "))' "$DIR/firmware.json"
+          }
+
+          for BUILD in esp32c3-default esp32c3-release esp32s3-default esp32s3-release; do
+            check "firmware-demo-esp32@$BUILD" "$DEMO_VERSION" "$BUILD" none -factory.bin -sbom.cdx.json
+          done
+          check firmware-demo-esp32@esp32c6-default "$DEMO_VERSION" esp32c6-default none -factory.bin -sbom.cdx.json
+          check unsigned-firmware-demo-esp32@esp32c3-signed "$DEMO_SIGNED_VERSION" esp32c3-signed unsigned -sbom.cdx.json
+          check unsigned-firmware-demo-esp32@esp32c6-signed "$DEMO_SIGNED_VERSION" esp32c6-signed unsigned
+          if [ "$DEMO_IS_SIGNED" = true ]; then
+            check firmware-demo-esp32@esp32c3-signed "$DEMO_SIGNED_VERSION" esp32c3-signed signed -factory.bin -sbom.cdx.json
+            check firmware-demo-esp32@esp32c6-signed "$DEMO_SIGNED_VERSION" esp32c6-signed signed -factory.bin
+          fi
+          diff <(printf '%s\n' "${EXPECTED[@]}" | sort) <(cd firmware-in && printf '%s\n' * | sort)
+
+          jq --exit-status '.framework.version | startswith("v5.5.7@sha256:")' \
+            firmware-in/firmware-demo-esp32@esp32c6-default/firmware.json > /dev/null
+          # The size of the flash chip in the bootloader header: 4 MB, as in sdkconfig.defaults
+          for FACTORY in firmware-in/*/*-factory.bin; do
+            [ "$(od -An -tx1 -j3 -N1 "$FACTORY" | tr -d ' ' | cut -c 1)" = 2 ] ||
+              { echo "::error title=Factory Image::$FACTORY has another flash size than 4 MB."; exit 1; }
+          done
+
+      - name: "🔐 Check Signatures"
+        if: needs.signed.outputs.release-build == 'true'
+        env:
+          DEMO_RSA_KEY: ${{ needs.signing-key.outputs.rsa-public }}
+          DEMO_ECDSA_KEY: ${{ needs.signing-key.outputs.ecdsa-public }}
+          DEMO_OTHER_KEY: ${{ needs.signing-key.outputs.other-public }}
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/signing"
+          "$RUNNER_TEMP/signing/bin/pip" install --quiet --disable-pip-version-check --require-hashes \
+            -r .github/firmware/requirements/signing.txt
+          export PATH="$RUNNER_TEMP/signing/bin:$PATH"
+          app() { python3 -I .github/firmware/firmware.py file --dir "firmware-in/firmware-demo-esp32@$1" --role app; }
+          verify() { espsecure verify-signature --version 2 --keyfile <(printf '%s\n' "$1") "$2"; }
+          verify "$DEMO_RSA_KEY" "$(app esp32c3-signed)"
+          verify "$DEMO_ECDSA_KEY" "$(app esp32c6-signed)"
+          if verify "$DEMO_OTHER_KEY" "$(app esp32c3-signed)"; then
+            echo "::error title=Signing::The signature was accepted with another key."
+            exit 1
+          fi
+
+      - name: "🧪 Boot Factory Images"
+        run: |
+          set -euo pipefail
+          read -r -a TOOL <<< "esp-emu 1.6.0"
+          python3 -I .github/firmware/firmware.py fetch "${TOOL[@]}" --dest firmware-cache/tools
+          mkdir -p "$RUNNER_TEMP/esp-emu"
+          tar -xf firmware-cache/tools/* -C "$RUNNER_TEMP/esp-emu" --strip-components 1
+          for FACTORY in firmware-in/*/*-factory.bin; do
+            CHIP="$(jq --raw-output .target "${FACTORY%/*}/firmware.json")"
+            VERSION="$(jq --raw-output .version "${FACTORY%/*}/firmware.json")"
+            # The emulator also returns 0 when the text never comes, so read its output
+            timeout 60 "$RUNNER_TEMP/esp-emu/esp-emu" --chip "$CHIP" --firmware "$FACTORY" \
+              --exit-on DEMO_READY --timeout 30s < /dev/null > boot.log 2>&1 || cat boot.log
+            grep -F "demo $VERSION" boot.log
+            grep -F 'DEMO_READY count=5' boot.log
+          done
