@@ -190,11 +190,16 @@ jobs:
       
       - name: 🔍 Validate Configuration
         id: validation
+        env:
+          INPUT_TARGET_REPOSITORY: ${{ inputs.target-repository }}
+          INPUT_INCLUDE_PATTERNS: ${{ inputs.include-patterns }}
+          INPUT_EXCLUDE_PATTERNS: ${{ inputs.exclude-patterns }}
+          INPUT_CONFIG_PROFILE: ${{ inputs.config-profile }}
         run: |
           echo "🔍 Validating cleanup configuration..."
           
           # Validate target repository format
-          TARGET_REPO="${{ inputs.target-repository }}"
+          TARGET_REPO="$INPUT_TARGET_REPOSITORY"
           if [[ -n "$TARGET_REPO" ]]; then
             if [[ ! "$TARGET_REPO" =~ ^[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+$ ]]; then
               echo "❌ Invalid target repository format: $TARGET_REPO"
@@ -226,8 +231,8 @@ jobs:
           fi
           
           # Validate JSON patterns
-          INCLUDE_PATTERNS='${{ inputs.include-patterns }}'
-          EXCLUDE_PATTERNS='${{ inputs.exclude-patterns }}'
+          INCLUDE_PATTERNS="$INPUT_INCLUDE_PATTERNS"
+          EXCLUDE_PATTERNS="$INPUT_EXCLUDE_PATTERNS"
           
           echo "$INCLUDE_PATTERNS" | python3 -m json.tool > /dev/null || {
             echo "❌ Invalid include-patterns JSON format"
@@ -258,7 +263,7 @@ jobs:
           fi
           
           # Validate configuration profile
-          CONFIG_PROFILE="${{ inputs.config-profile }}"
+          CONFIG_PROFILE="$INPUT_CONFIG_PROFILE"
           case "$CONFIG_PROFILE" in
             aggressive|conservative|custom)
               echo "✅ Valid configuration profile: $CONFIG_PROFILE"
@@ -275,10 +280,15 @@ jobs:
       
       - name: ⚙️ Load Configuration Profile
         id: config-loader
+        env:
+          INPUT_CONFIG_PROFILE: ${{ inputs.config-profile }}
+          INPUT_PROTECTED_BRANCHES: ${{ inputs.protected-branches }}
+          INPUT_INCLUDE_PATTERNS: ${{ inputs.include-patterns }}
+          INPUT_EXCLUDE_PATTERNS: ${{ inputs.exclude-patterns }}
         run: |
           echo "⚙️ Loading configuration profile..."
           
-          CONFIG_PROFILE="${{ inputs.config-profile }}"
+          CONFIG_PROFILE="$INPUT_CONFIG_PROFILE"
           
           # Load configuration based on profile
           case "$CONFIG_PROFILE" in
@@ -311,9 +321,9 @@ jobs:
             },
             "filters": {
               "max_age_days": ${{ inputs.max-age-days }},
-              "protected_branches": "${{ inputs.protected-branches }}",
-              "include_patterns": ${{ inputs.include-patterns }},
-              "exclude_patterns": ${{ inputs.exclude-patterns }}
+              "protected_branches": "$INPUT_PROTECTED_BRANCHES",
+              "include_patterns": $INPUT_INCLUDE_PATTERNS,
+              "exclude_patterns": $INPUT_EXCLUDE_PATTERNS
             },
             "execution": {
               "dry_run": ${{ inputs.dry-run }},
@@ -384,6 +394,19 @@ jobs:
     
     steps:
       - name: 📊 Generate Comprehensive Report
+        env:
+          INPUT_TARGET_REPOSITORY: ${{ inputs.target-repository || github.repository }}
+          INPUT_CONFIG_PROFILE: ${{ inputs.config-profile }}
+          NEEDS_REPOSITORY_CLEANUP_ITEMS_PROCESSED: ${{ needs.repository-cleanup.outputs.items-processed || '0' }}
+          NEEDS_REPOSITORY_CLEANUP_ITEMS_DELETED: ${{ needs.repository-cleanup.outputs.items-deleted || '0' }}
+          NEEDS_REPOSITORY_CLEANUP_ITEMS_SKIPPED: ${{ needs.repository-cleanup.outputs.items-skipped || '0' }}
+          NEEDS_REPOSITORY_CLEANUP_ERRORS_COUNT: ${{ needs.repository-cleanup.outputs.errors-count || '0' }}
+          NEEDS_REPOSITORY_CLEANUP_EXECUTION_TIME: ${{ needs.repository-cleanup.outputs.execution-time || '0' }}
+          NEEDS_PRE_FLIGHT_CHECK_EFFECTIVE_CONFIG: ${{ needs.pre-flight-check.outputs.effective-config }}
+          INPUT_PROTECTED_BRANCHES: ${{ inputs.protected-branches }}
+          INPUT_INCLUDE_PATTERNS: ${{ inputs.include-patterns }}
+          INPUT_EXCLUDE_PATTERNS: ${{ inputs.exclude-patterns }}
+          CLEANUP_RESULT: ${{ needs.repository-cleanup.outputs.cleanup-success == 'true' && '✅ **Cleanup completed successfully**' || '❌ **Cleanup completed with errors**' }}
         run: |
           echo "📊 Generating comprehensive cleanup report..."
           
@@ -393,9 +416,9 @@ jobs:
           
           ## 📋 Execution Summary
           
-          - **Repository:** ${{ inputs.target-repository || github.repository }}
+          - **Repository:** $INPUT_TARGET_REPOSITORY
           - **Execution Mode:** ${{ inputs.dry-run == true && '🔍 Dry Run' || '🔧 Live Execution' }}
-          - **Configuration Profile:** ${{ inputs.config-profile }}
+          - **Configuration Profile:** $INPUT_CONFIG_PROFILE
           - **Timestamp:** $(date -u '+%Y-%m-%d %H:%M:%S UTC')
           - **Workflow Run:** [${{ github.run_id }}](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})
           
@@ -403,37 +426,37 @@ jobs:
           
           | Operation | Enabled | Items Processed | Items Deleted | Items Skipped | Errors |
           |-----------|---------|-----------------|---------------|---------------|---------|
-          | 🚀 **Releases** | ${{ inputs.cleanup-releases && '✅' || '❌' }} | ${{ needs.repository-cleanup.outputs.items-processed || '0' }} | ${{ needs.repository-cleanup.outputs.items-deleted || '0' }} | ${{ needs.repository-cleanup.outputs.items-skipped || '0' }} | ${{ needs.repository-cleanup.outputs.errors-count || '0' }} |
-          | 🏷️ **Tags** | ${{ inputs.cleanup-tags && '✅' || '❌' }} | ${{ needs.repository-cleanup.outputs.items-processed || '0' }} | ${{ needs.repository-cleanup.outputs.items-deleted || '0' }} | ${{ needs.repository-cleanup.outputs.items-skipped || '0' }} | ${{ needs.repository-cleanup.outputs.errors-count || '0' }} |
-          | 🌿 **Branches** | ${{ inputs.cleanup-branches && '✅' || '❌' }} | ${{ needs.repository-cleanup.outputs.items-processed || '0' }} | ${{ needs.repository-cleanup.outputs.items-deleted || '0' }} | ${{ needs.repository-cleanup.outputs.items-skipped || '0' }} | ${{ needs.repository-cleanup.outputs.errors-count || '0' }} |
-          | 🔀 **Pull Requests** | ${{ inputs.cleanup-pull-requests && '✅' || '❌' }} | ${{ needs.repository-cleanup.outputs.items-processed || '0' }} | ${{ needs.repository-cleanup.outputs.items-deleted || '0' }} | ${{ needs.repository-cleanup.outputs.items-skipped || '0' }} | ${{ needs.repository-cleanup.outputs.errors-count || '0' }} |
-          | ⚙️ **Workflow Runs** | ${{ inputs.cleanup-workflow-runs && '✅' || '❌' }} | ${{ needs.repository-cleanup.outputs.items-processed || '0' }} | ${{ needs.repository-cleanup.outputs.items-deleted || '0' }} | ${{ needs.repository-cleanup.outputs.items-skipped || '0' }} | ${{ needs.repository-cleanup.outputs.errors-count || '0' }} |
-          | 🐛 **Issues** | ${{ inputs.cleanup-issues && '✅' || '❌' }} | ${{ needs.repository-cleanup.outputs.items-processed || '0' }} | ${{ needs.repository-cleanup.outputs.items-deleted || '0' }} | ${{ needs.repository-cleanup.outputs.items-skipped || '0' }} | ${{ needs.repository-cleanup.outputs.errors-count || '0' }} |
+          | 🚀 **Releases** | ${{ inputs.cleanup-releases && '✅' || '❌' }} | $NEEDS_REPOSITORY_CLEANUP_ITEMS_PROCESSED | $NEEDS_REPOSITORY_CLEANUP_ITEMS_DELETED | $NEEDS_REPOSITORY_CLEANUP_ITEMS_SKIPPED | $NEEDS_REPOSITORY_CLEANUP_ERRORS_COUNT |
+          | 🏷️ **Tags** | ${{ inputs.cleanup-tags && '✅' || '❌' }} | $NEEDS_REPOSITORY_CLEANUP_ITEMS_PROCESSED | $NEEDS_REPOSITORY_CLEANUP_ITEMS_DELETED | $NEEDS_REPOSITORY_CLEANUP_ITEMS_SKIPPED | $NEEDS_REPOSITORY_CLEANUP_ERRORS_COUNT |
+          | 🌿 **Branches** | ${{ inputs.cleanup-branches && '✅' || '❌' }} | $NEEDS_REPOSITORY_CLEANUP_ITEMS_PROCESSED | $NEEDS_REPOSITORY_CLEANUP_ITEMS_DELETED | $NEEDS_REPOSITORY_CLEANUP_ITEMS_SKIPPED | $NEEDS_REPOSITORY_CLEANUP_ERRORS_COUNT |
+          | 🔀 **Pull Requests** | ${{ inputs.cleanup-pull-requests && '✅' || '❌' }} | $NEEDS_REPOSITORY_CLEANUP_ITEMS_PROCESSED | $NEEDS_REPOSITORY_CLEANUP_ITEMS_DELETED | $NEEDS_REPOSITORY_CLEANUP_ITEMS_SKIPPED | $NEEDS_REPOSITORY_CLEANUP_ERRORS_COUNT |
+          | ⚙️ **Workflow Runs** | ${{ inputs.cleanup-workflow-runs && '✅' || '❌' }} | $NEEDS_REPOSITORY_CLEANUP_ITEMS_PROCESSED | $NEEDS_REPOSITORY_CLEANUP_ITEMS_DELETED | $NEEDS_REPOSITORY_CLEANUP_ITEMS_SKIPPED | $NEEDS_REPOSITORY_CLEANUP_ERRORS_COUNT |
+          | 🐛 **Issues** | ${{ inputs.cleanup-issues && '✅' || '❌' }} | $NEEDS_REPOSITORY_CLEANUP_ITEMS_PROCESSED | $NEEDS_REPOSITORY_CLEANUP_ITEMS_DELETED | $NEEDS_REPOSITORY_CLEANUP_ITEMS_SKIPPED | $NEEDS_REPOSITORY_CLEANUP_ERRORS_COUNT |
           
           ## 📈 Statistics
           
-          - **Total Items Processed:** ${{ needs.repository-cleanup.outputs.items-processed || '0' }}
-          - **Total Items Deleted:** ${{ needs.repository-cleanup.outputs.items-deleted || '0' }}
-          - **Total Items Skipped:** ${{ needs.repository-cleanup.outputs.items-skipped || '0' }}
-          - **Total Errors:** ${{ needs.repository-cleanup.outputs.errors-count || '0' }}
-          - **Execution Time:** ${{ needs.repository-cleanup.outputs.execution-time || '0' }} seconds
+          - **Total Items Processed:** $NEEDS_REPOSITORY_CLEANUP_ITEMS_PROCESSED
+          - **Total Items Deleted:** $NEEDS_REPOSITORY_CLEANUP_ITEMS_DELETED
+          - **Total Items Skipped:** $NEEDS_REPOSITORY_CLEANUP_ITEMS_SKIPPED
+          - **Total Errors:** $NEEDS_REPOSITORY_CLEANUP_ERRORS_COUNT
+          - **Execution Time:** $NEEDS_REPOSITORY_CLEANUP_EXECUTION_TIME seconds
           
           ## ⚙️ Configuration Used
           
           ```json
-          ${{ needs.pre-flight-check.outputs.effective-config }}
+          $NEEDS_PRE_FLIGHT_CHECK_EFFECTIVE_CONFIG
           ```
           
           ## 🔍 Filters Applied
           
           - **Age Filter:** ${{ inputs.max-age-days > 0 && format('Items older than {0} days', inputs.max-age-days) || 'No age limit' }}
-          - **Protected Branches:** \`${{ inputs.protected-branches }}\`
-          - **Include Patterns:** \`${{ inputs.include-patterns }}\`
-          - **Exclude Patterns:** \`${{ inputs.exclude-patterns }}\`
+          - **Protected Branches:** \`$INPUT_PROTECTED_BRANCHES\`
+          - **Include Patterns:** \`$INPUT_INCLUDE_PATTERNS\`
+          - **Exclude Patterns:** \`$INPUT_EXCLUDE_PATTERNS\`
           
           ## 🎯 Status
           
-          ${{ needs.repository-cleanup.outputs.cleanup-success == 'true' && '✅ **Cleanup completed successfully**' || '❌ **Cleanup completed with errors**' }}
+          $CLEANUP_RESULT
           
           ${{ inputs.dry-run == true && '> ⚠️ **Note:** This was a dry run execution. No actual changes were made to the repository.' || '> 🔧 **Note:** This was a live execution. Changes have been applied to the repository.' }}
           

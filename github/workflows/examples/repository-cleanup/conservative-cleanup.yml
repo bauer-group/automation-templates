@@ -83,11 +83,13 @@ jobs:
           # travel through the environment instead.
           INPUT_TARGET_REPO: ${{ github.event.inputs.target-repository || github.repository }}
           INPUT_MAX_AGE: ${{ github.event.inputs.max-age-days }}
+          EXECUTION_MODE: ${{ github.event.inputs.dry-run == 'true' && '🔍 Dry Run' || '🔧 Live Execution' }}
+          STATE_WORKFLOW_RUNS: ${{ github.event.inputs.cleanup-workflow-runs == 'true' && '✅ Enabled' || '❌ Disabled' }}
         run: |
           echo "### 🛡️ Conservative Cleanup Configuration" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "**Target Repository:** $INPUT_TARGET_REPO" >> "$GITHUB_STEP_SUMMARY"
-          echo "**Execution Mode:** ${{ github.event.inputs.dry-run == 'true' && '🔍 Dry Run' || '🔧 Live Execution' }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "**Execution Mode:** $EXECUTION_MODE" >> "$GITHUB_STEP_SUMMARY"
           echo "**Max Age:** ${INPUT_MAX_AGE} days" >> "$GITHUB_STEP_SUMMARY"
           echo "**Profile:** Conservative (Low Risk)" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
@@ -96,7 +98,7 @@ jobs:
           echo "- 🏷️ Tags: ❌ Disabled (Conservative)" >> "$GITHUB_STEP_SUMMARY"
           echo "- 🌿 Branches: ❌ Disabled (Conservative)" >> "$GITHUB_STEP_SUMMARY"
           echo "- 🔀 Pull Requests: ❌ Disabled (Conservative)" >> "$GITHUB_STEP_SUMMARY"
-          echo "- ⚙️ Workflow Runs: ${{ github.event.inputs.cleanup-workflow-runs == 'true' && '✅ Enabled' || '❌ Disabled' }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- ⚙️ Workflow Runs: $STATE_WORKFLOW_RUNS" >> "$GITHUB_STEP_SUMMARY"
           echo "- 🐛 Issues: ❌ Disabled (Conservative)" >> "$GITHUB_STEP_SUMMARY"
 
   # Execute conservative cleanup
@@ -162,18 +164,26 @@ jobs:
     
     steps:
       - name: 📊 Analyze Cleanup Results
+        env:
+          NEEDS_CONSERVATIVE_CLEANUP_CLEANUP_SUCCESS: ${{ needs.conservative-cleanup.outputs.cleanup-success }}
+          NEEDS_CONSERVATIVE_CLEANUP_ITEMS_PROCESSED: ${{ needs.conservative-cleanup.outputs.items-processed || '0' }}
+          NEEDS_CONSERVATIVE_CLEANUP_ITEMS_DELETED: ${{ needs.conservative-cleanup.outputs.items-deleted || '0' }}
+          NEEDS_CONSERVATIVE_CLEANUP_ITEMS_SKIPPED: ${{ needs.conservative-cleanup.outputs.items-skipped || '0' }}
+          NEEDS_CONSERVATIVE_CLEANUP_ERRORS_COUNT: ${{ needs.conservative-cleanup.outputs.errors-count || '0' }}
+          NEEDS_CONSERVATIVE_CLEANUP_EXECUTION_TIME: ${{ needs.conservative-cleanup.outputs.execution-time || '0' }}
+          INPUT_DRY_RUN: ${{ github.event.inputs.dry-run }}
         run: |
           echo "### 📊 Conservative Cleanup Analysis" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           
           # Display results
           echo "**Cleanup Results:**" >> "$GITHUB_STEP_SUMMARY"
-          echo "- ✅ Success: ${{ needs.conservative-cleanup.outputs.cleanup-success }}" >> "$GITHUB_STEP_SUMMARY"
-          echo "- 📈 Items Processed: ${{ needs.conservative-cleanup.outputs.items-processed || '0' }}" >> "$GITHUB_STEP_SUMMARY"
-          echo "- 🗑️ Items Deleted: ${{ needs.conservative-cleanup.outputs.items-deleted || '0' }}" >> "$GITHUB_STEP_SUMMARY"
-          echo "- ⏭️ Items Skipped: ${{ needs.conservative-cleanup.outputs.items-skipped || '0' }}" >> "$GITHUB_STEP_SUMMARY"
-          echo "- ❌ Errors: ${{ needs.conservative-cleanup.outputs.errors-count || '0' }}" >> "$GITHUB_STEP_SUMMARY"
-          echo "- ⏱️ Duration: ${{ needs.conservative-cleanup.outputs.execution-time || '0' }} seconds" >> "$GITHUB_STEP_SUMMARY"
+          echo "- ✅ Success: $NEEDS_CONSERVATIVE_CLEANUP_CLEANUP_SUCCESS" >> "$GITHUB_STEP_SUMMARY"
+          echo "- 📈 Items Processed: $NEEDS_CONSERVATIVE_CLEANUP_ITEMS_PROCESSED" >> "$GITHUB_STEP_SUMMARY"
+          echo "- 🗑️ Items Deleted: $NEEDS_CONSERVATIVE_CLEANUP_ITEMS_DELETED" >> "$GITHUB_STEP_SUMMARY"
+          echo "- ⏭️ Items Skipped: $NEEDS_CONSERVATIVE_CLEANUP_ITEMS_SKIPPED" >> "$GITHUB_STEP_SUMMARY"
+          echo "- ❌ Errors: $NEEDS_CONSERVATIVE_CLEANUP_ERRORS_COUNT" >> "$GITHUB_STEP_SUMMARY"
+          echo "- ⏱️ Duration: $NEEDS_CONSERVATIVE_CLEANUP_EXECUTION_TIME seconds" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           
           # Conservative recommendations
@@ -186,7 +196,7 @@ jobs:
           echo "5. **Monitoring:** Monitor repository size and adjust age thresholds as needed" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           
-          if [[ "${{ github.event.inputs.dry-run }}" == "true" ]]; then
+          if [[ "$INPUT_DRY_RUN" == "true" ]]; then
             echo "**🔍 Dry Run Results:**" >> "$GITHUB_STEP_SUMMARY"
             echo "" >> "$GITHUB_STEP_SUMMARY"
             echo "This was a dry run - no actual changes were made. Review the results above and:" >> "$GITHUB_STEP_SUMMARY"
@@ -203,12 +213,18 @@ jobs:
           fi
 
       - name: 🎯 Provide Next Steps
+        env:
+          NEEDS_CONSERVATIVE_CLEANUP_ITEMS_PROCESSED: ${{ needs.conservative-cleanup.outputs.items-processed || '0' }}
+          NEEDS_CONSERVATIVE_CLEANUP_ITEMS_DELETED: ${{ needs.conservative-cleanup.outputs.items-deleted || '0' }}
         run: |
           echo "### 🎯 Recommended Next Steps" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           
-          ITEMS_PROCESSED=${{ needs.conservative-cleanup.outputs.items-processed || '0' }}
-          ITEMS_DELETED=${{ needs.conservative-cleanup.outputs.items-deleted || '0' }}
+          ITEMS_PROCESSED="$NEEDS_CONSERVATIVE_CLEANUP_ITEMS_PROCESSED"
+          ITEMS_DELETED="$NEEDS_CONSERVATIVE_CLEANUP_ITEMS_DELETED"
+          # Only a number may reach the arithmetic below: bash evaluates text there.
+          [[ "$ITEMS_PROCESSED" =~ ^[0-9]+$ ]] || ITEMS_PROCESSED=0
+          [[ "$ITEMS_DELETED" =~ ^[0-9]+$ ]] || ITEMS_DELETED=0
           
           if [[ "$ITEMS_PROCESSED" -gt 0 ]]; then
             echo "**Based on your cleanup results:**" >> "$GITHUB_STEP_SUMMARY"
@@ -241,12 +257,15 @@ jobs:
 
       - name: ⚠️ Handle Cleanup Errors
         if: needs.conservative-cleanup.outputs.cleanup-success != 'true'
+        env:
+          NEEDS_CONSERVATIVE_CLEANUP_ERRORS_COUNT: ${{ needs.conservative-cleanup.outputs.errors-count || 'Unknown' }}
+          NEEDS_CONSERVATIVE_CLEANUP_ITEMS_PROCESSED: ${{ needs.conservative-cleanup.outputs.items-processed || '0' }}
         run: |
           echo "🚨 Cleanup completed with errors!"
           echo ""
           echo "**Error Analysis:**"
-          echo "- Errors encountered: ${{ needs.conservative-cleanup.outputs.errors-count || 'Unknown' }}"
-          echo "- Items successfully processed: ${{ needs.conservative-cleanup.outputs.items-processed || '0' }}"
+          echo "- Errors encountered: $NEEDS_CONSERVATIVE_CLEANUP_ERRORS_COUNT"
+          echo "- Items successfully processed: $NEEDS_CONSERVATIVE_CLEANUP_ITEMS_PROCESSED"
           echo ""
           echo "**Recommended Actions:**"
           echo "1. Review the detailed cleanup logs above"

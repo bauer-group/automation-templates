@@ -370,33 +370,45 @@ jobs:
           # The || is resolved by the expression evaluator, not by bash, so the
           # fallback to github.repository behaves exactly as before.
           INPUT_TARGET_REPO: ${{ github.event.inputs.target-repository || github.repository }}
+          STEP_PROFILE_EFFECTIVE_PROFILE: ${{ steps.profile.outputs.effective-profile }}
+          EXECUTION_MODE: ${{ github.event.inputs.dry-run == 'true' && '🔍 Dry Run' || '⚠️ LIVE EXECUTION' }}
+          STEP_PROFILE_EFFECTIVE_MAX_AGE: ${{ steps.profile.outputs.effective-max-age }}
+          STATE_RELEASES: ${{ steps.profile.outputs.cleanup-releases == 'true' && '✅ Enabled' || '❌ Disabled' }}
+          STATE_TAGS: ${{ steps.profile.outputs.cleanup-tags == 'true' && '✅ Enabled' || '❌ Disabled' }}
+          STATE_BRANCHES: ${{ steps.profile.outputs.cleanup-branches == 'true' && '✅ Enabled' || '❌ Disabled' }}
+          STATE_PULL_REQUESTS: ${{ steps.profile.outputs.cleanup-pull-requests == 'true' && '✅ Enabled' || '❌ Disabled' }}
+          STATE_WORKFLOW_RUNS: ${{ steps.profile.outputs.cleanup-workflow-runs == 'true' && '✅ Enabled' || '❌ Disabled' }}
+          STATE_ISSUES: ${{ steps.profile.outputs.cleanup-issues == 'true' && '✅ Enabled' || '❌ Disabled' }}
+          STEP_PROFILE_EFFECTIVE_PROTECTED_BRANCHES: ${{ steps.profile.outputs.effective-protected-branches }}
+          STEP_PROFILE_EFFECTIVE_BATCH_SIZE: ${{ steps.profile.outputs.effective-batch-size }}
+          INPUT_DRY_RUN: ${{ github.event.inputs.dry-run }}
         run: |
           echo "### 🧹 Repository Cleanup Configuration" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "**Execution Details:**" >> "$GITHUB_STEP_SUMMARY"
-          echo "- 🎯 **Profile**: ${{ steps.profile.outputs.effective-profile }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- 🎯 **Profile**: $STEP_PROFILE_EFFECTIVE_PROFILE" >> "$GITHUB_STEP_SUMMARY"
           echo "- 📁 **Repository**: $INPUT_TARGET_REPO" >> "$GITHUB_STEP_SUMMARY"
-          echo "- 🔧 **Mode**: ${{ github.event.inputs.dry-run == 'true' && '🔍 Dry Run' || '⚠️ LIVE EXECUTION' }}" >> "$GITHUB_STEP_SUMMARY"
-          echo "- 📅 **Max Age**: ${{ steps.profile.outputs.effective-max-age }} days" >> "$GITHUB_STEP_SUMMARY"
+          echo "- 🔧 **Mode**: $EXECUTION_MODE" >> "$GITHUB_STEP_SUMMARY"
+          echo "- 📅 **Max Age**: $STEP_PROFILE_EFFECTIVE_MAX_AGE days" >> "$GITHUB_STEP_SUMMARY"
           echo "- 🕐 **Timestamp**: $(date -u '+%Y-%m-%d %H:%M:%S UTC')" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           
           echo "**Cleanup Operations:**" >> "$GITHUB_STEP_SUMMARY"
-          echo "- 🚀 Releases: ${{ steps.profile.outputs.cleanup-releases == 'true' && '✅ Enabled' || '❌ Disabled' }}" >> "$GITHUB_STEP_SUMMARY"
-          echo "- 🏷️ Tags: ${{ steps.profile.outputs.cleanup-tags == 'true' && '✅ Enabled' || '❌ Disabled' }}" >> "$GITHUB_STEP_SUMMARY"
-          echo "- 🌿 Branches: ${{ steps.profile.outputs.cleanup-branches == 'true' && '✅ Enabled' || '❌ Disabled' }}" >> "$GITHUB_STEP_SUMMARY"
-          echo "- 🔀 Pull Requests: ${{ steps.profile.outputs.cleanup-pull-requests == 'true' && '✅ Enabled' || '❌ Disabled' }}" >> "$GITHUB_STEP_SUMMARY"
-          echo "- ⚙️ Workflow Runs: ${{ steps.profile.outputs.cleanup-workflow-runs == 'true' && '✅ Enabled' || '❌ Disabled' }}" >> "$GITHUB_STEP_SUMMARY"
-          echo "- 🐛 Issues: ${{ steps.profile.outputs.cleanup-issues == 'true' && '✅ Enabled' || '❌ Disabled' }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- 🚀 Releases: $STATE_RELEASES" >> "$GITHUB_STEP_SUMMARY"
+          echo "- 🏷️ Tags: $STATE_TAGS" >> "$GITHUB_STEP_SUMMARY"
+          echo "- 🌿 Branches: $STATE_BRANCHES" >> "$GITHUB_STEP_SUMMARY"
+          echo "- 🔀 Pull Requests: $STATE_PULL_REQUESTS" >> "$GITHUB_STEP_SUMMARY"
+          echo "- ⚙️ Workflow Runs: $STATE_WORKFLOW_RUNS" >> "$GITHUB_STEP_SUMMARY"
+          echo "- 🐛 Issues: $STATE_ISSUES" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           
           echo "**Protection Settings:**" >> "$GITHUB_STEP_SUMMARY"
-          echo "- 🛡️ Protected Branches: \`${{ steps.profile.outputs.effective-protected-branches }}\`" >> "$GITHUB_STEP_SUMMARY"
-          echo "- 📊 Batch Size: ${{ steps.profile.outputs.effective-batch-size }} items" >> "$GITHUB_STEP_SUMMARY"
-          echo "- 📅 Max Age: ${{ steps.profile.outputs.effective-max-age }} days" >> "$GITHUB_STEP_SUMMARY"
+          echo "- 🛡️ Protected Branches: \`$STEP_PROFILE_EFFECTIVE_PROTECTED_BRANCHES\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- 📊 Batch Size: $STEP_PROFILE_EFFECTIVE_BATCH_SIZE items" >> "$GITHUB_STEP_SUMMARY"
+          echo "- 📅 Max Age: $STEP_PROFILE_EFFECTIVE_MAX_AGE days" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           
-          if [[ "${{ github.event.inputs.dry-run }}" == "true" ]]; then
+          if [[ "$INPUT_DRY_RUN" == "true" ]]; then
             echo "> 🔍 **Dry Run Mode**: No actual changes will be made. Review results carefully before running with dry-run: false" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "> ⚠️ **LIVE EXECUTION**: This will permanently modify your repository. Ensure you have backups if needed." >> "$GITHUB_STEP_SUMMARY"
@@ -483,23 +495,34 @@ jobs:
     
     steps:
       - name: 📊 Generate Comprehensive Summary
+        env:
+          NEEDS_EXECUTE_REPOSITORY_CLEANUP_CLEANUP_SUCCESS: ${{ needs.execute-repository-cleanup.outputs.cleanup-success }}
+          NEEDS_EXECUTE_REPOSITORY_CLEANUP_ITEMS_PROCESSED: ${{ needs.execute-repository-cleanup.outputs.items-processed || '0' }}
+          NEEDS_EXECUTE_REPOSITORY_CLEANUP_ITEMS_DELETED: ${{ needs.execute-repository-cleanup.outputs.items-deleted || '0' }}
+          NEEDS_EXECUTE_REPOSITORY_CLEANUP_ITEMS_SKIPPED: ${{ needs.execute-repository-cleanup.outputs.items-skipped || '0' }}
+          NEEDS_EXECUTE_REPOSITORY_CLEANUP_ERRORS_COUNT: ${{ needs.execute-repository-cleanup.outputs.errors-count || '0' }}
+          NEEDS_EXECUTE_REPOSITORY_CLEANUP_EXECUTION_TIME: ${{ needs.execute-repository-cleanup.outputs.execution-time || '0' }}
+          NEEDS_VALIDATE_INPUTS_EFFECTIVE_PROFILE: ${{ needs.validate-inputs.outputs.effective-profile }}
+          INPUT_DRY_RUN: ${{ github.event.inputs.dry-run }}
         run: |
           echo "### 📊 Repository Cleanup Summary" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           
           # Display execution results
           echo "**Execution Results:**" >> "$GITHUB_STEP_SUMMARY"
-          echo "- ✅ **Success**: ${{ needs.execute-repository-cleanup.outputs.cleanup-success }}" >> "$GITHUB_STEP_SUMMARY"
-          echo "- 📈 **Items Processed**: ${{ needs.execute-repository-cleanup.outputs.items-processed || '0' }}" >> "$GITHUB_STEP_SUMMARY"
-          echo "- 🗑️ **Items Deleted**: ${{ needs.execute-repository-cleanup.outputs.items-deleted || '0' }}" >> "$GITHUB_STEP_SUMMARY"
-          echo "- ⏭️ **Items Skipped**: ${{ needs.execute-repository-cleanup.outputs.items-skipped || '0' }}" >> "$GITHUB_STEP_SUMMARY"
-          echo "- ❌ **Errors**: ${{ needs.execute-repository-cleanup.outputs.errors-count || '0' }}" >> "$GITHUB_STEP_SUMMARY"
-          echo "- ⏱️ **Duration**: ${{ needs.execute-repository-cleanup.outputs.execution-time || '0' }} seconds" >> "$GITHUB_STEP_SUMMARY"
+          echo "- ✅ **Success**: $NEEDS_EXECUTE_REPOSITORY_CLEANUP_CLEANUP_SUCCESS" >> "$GITHUB_STEP_SUMMARY"
+          echo "- 📈 **Items Processed**: $NEEDS_EXECUTE_REPOSITORY_CLEANUP_ITEMS_PROCESSED" >> "$GITHUB_STEP_SUMMARY"
+          echo "- 🗑️ **Items Deleted**: $NEEDS_EXECUTE_REPOSITORY_CLEANUP_ITEMS_DELETED" >> "$GITHUB_STEP_SUMMARY"
+          echo "- ⏭️ **Items Skipped**: $NEEDS_EXECUTE_REPOSITORY_CLEANUP_ITEMS_SKIPPED" >> "$GITHUB_STEP_SUMMARY"
+          echo "- ❌ **Errors**: $NEEDS_EXECUTE_REPOSITORY_CLEANUP_ERRORS_COUNT" >> "$GITHUB_STEP_SUMMARY"
+          echo "- ⏱️ **Duration**: $NEEDS_EXECUTE_REPOSITORY_CLEANUP_EXECUTION_TIME seconds" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           
           # Profile-specific recommendations
-          PROFILE="${{ needs.validate-inputs.outputs.effective-profile }}"
-          ITEMS_DELETED=${{ needs.execute-repository-cleanup.outputs.items-deleted || '0' }}
+          PROFILE="$NEEDS_VALIDATE_INPUTS_EFFECTIVE_PROFILE"
+          ITEMS_DELETED="$NEEDS_EXECUTE_REPOSITORY_CLEANUP_ITEMS_DELETED"
+          # Only a number may reach the arithmetic below: bash evaluates text there.
+          [[ "$ITEMS_DELETED" =~ ^[0-9]+$ ]] || ITEMS_DELETED=0
           
           echo "**📋 Profile Analysis: $PROFILE**" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
@@ -547,7 +570,7 @@ jobs:
               ;;
           esac
           
-          if [[ "${{ github.event.inputs.dry-run }}" == "true" ]]; then
+          if [[ "$INPUT_DRY_RUN" == "true" ]]; then
             echo "" >> "$GITHUB_STEP_SUMMARY"
             echo "**🔍 Next Steps (Dry Run Complete):**" >> "$GITHUB_STEP_SUMMARY"
             echo "" >> "$GITHUB_STEP_SUMMARY"
@@ -569,15 +592,19 @@ jobs:
 
       - name: ❌ Handle Cleanup Failures
         if: needs.execute-repository-cleanup.outputs.cleanup-success != 'true'
+        env:
+          NEEDS_EXECUTE_REPOSITORY_CLEANUP_ERRORS_COUNT: ${{ needs.execute-repository-cleanup.outputs.errors-count || 'Unknown' }}
+          NEEDS_EXECUTE_REPOSITORY_CLEANUP_ITEMS_DELETED: ${{ needs.execute-repository-cleanup.outputs.items-deleted || '0' }}
+          NEEDS_EXECUTE_REPOSITORY_CLEANUP_ITEMS_SKIPPED: ${{ needs.execute-repository-cleanup.outputs.items-skipped || '0' }}
         run: |
           echo "### ❌ Cleanup Issues Detected" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "The cleanup operation completed with errors. Please review:" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "**Error Summary:**" >> "$GITHUB_STEP_SUMMARY"
-          echo "- ❌ Errors: ${{ needs.execute-repository-cleanup.outputs.errors-count || 'Unknown' }}" >> "$GITHUB_STEP_SUMMARY"
-          echo "- ✅ Successful: ${{ needs.execute-repository-cleanup.outputs.items-deleted || '0' }} items" >> "$GITHUB_STEP_SUMMARY"
-          echo "- ⏭️ Skipped: ${{ needs.execute-repository-cleanup.outputs.items-skipped || '0' }} items" >> "$GITHUB_STEP_SUMMARY"
+          echo "- ❌ Errors: $NEEDS_EXECUTE_REPOSITORY_CLEANUP_ERRORS_COUNT" >> "$GITHUB_STEP_SUMMARY"
+          echo "- ✅ Successful: $NEEDS_EXECUTE_REPOSITORY_CLEANUP_ITEMS_DELETED items" >> "$GITHUB_STEP_SUMMARY"
+          echo "- ⏭️ Skipped: $NEEDS_EXECUTE_REPOSITORY_CLEANUP_ITEMS_SKIPPED items" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "**Recommended Actions:**" >> "$GITHUB_STEP_SUMMARY"
           echo "1. 📋 Review the detailed cleanup logs above" >> "$GITHUB_STEP_SUMMARY"

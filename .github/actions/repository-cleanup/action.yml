@@ -151,11 +151,23 @@ runs:
     steps:
         - name: 🔍 Validate Inputs
           shell: bash
+          env:
+              INPUT_REPOSITORY: ${{ inputs.repository }}
+              INPUT_MAX_AGE_DAYS: ${{ inputs.max-age-days }}
+              INPUT_BATCH_SIZE: ${{ inputs.batch-size }}
+              INPUT_BATCH_DELAY: ${{ inputs.batch-delay }}
+              INPUT_CLEANUP_RELEASES: ${{ inputs.cleanup-releases }}
+              INPUT_CLEANUP_TAGS: ${{ inputs.cleanup-tags }}
+              INPUT_CLEANUP_BRANCHES: ${{ inputs.cleanup-branches }}
+              INPUT_CLEANUP_PULL_REQUESTS: ${{ inputs.cleanup-pull-requests }}
+              INPUT_CLEANUP_WORKFLOW_RUNS: ${{ inputs.cleanup-workflow-runs }}
+              INPUT_CLEANUP_ISSUES: ${{ inputs.cleanup-issues }}
+              INPUT_DRY_RUN: ${{ inputs.dry-run }}
           run: |
               echo "🔍 Validating cleanup configuration..."
 
               # Parse repository
-              REPO="${{ inputs.repository }}"
+              REPO="$INPUT_REPOSITORY"
               IFS='/' read -r OWNER REPO_NAME <<< "$REPO"
 
               if [[ -z "$OWNER" || -z "$REPO_NAME" ]]; then
@@ -165,7 +177,7 @@ runs:
               fi
 
               # Validate age filter
-              MAX_AGE="${{ inputs.max-age-days }}"
+              MAX_AGE="$INPUT_MAX_AGE_DAYS"
               if ! [[ "$MAX_AGE" =~ ^[0-9]+$ ]]; then
                 echo "❌ Invalid max-age-days: $MAX_AGE"
                 echo "Expected positive integer"
@@ -173,8 +185,8 @@ runs:
               fi
 
               # Validate batch configuration
-              BATCH_SIZE="${{ inputs.batch-size }}"
-              BATCH_DELAY="${{ inputs.batch-delay }}"
+              BATCH_SIZE="$INPUT_BATCH_SIZE"
+              BATCH_DELAY="$INPUT_BATCH_DELAY"
 
               if ! [[ "$BATCH_SIZE" =~ ^[1-9][0-9]*$ ]] || [ "$BATCH_SIZE" -gt 100 ]; then
                 echo "❌ Invalid batch-size: $BATCH_SIZE"
@@ -191,12 +203,12 @@ runs:
               # Check if any cleanup option is enabled
               CLEANUP_ENABLED=false
 
-              if [[ "${{ inputs.cleanup-releases }}" == "true" ]] || \
-                 [[ "${{ inputs.cleanup-tags }}" == "true" ]] || \
-                 [[ "${{ inputs.cleanup-branches }}" == "true" ]] || \
-                 [[ "${{ inputs.cleanup-pull-requests }}" == "true" ]] || \
-                 [[ "${{ inputs.cleanup-workflow-runs }}" == "true" ]] || \
-                 [[ "${{ inputs.cleanup-issues }}" == "true" ]]; then
+              if [[ "$INPUT_CLEANUP_RELEASES" == "true" ]] || \
+                 [[ "$INPUT_CLEANUP_TAGS" == "true" ]] || \
+                 [[ "$INPUT_CLEANUP_BRANCHES" == "true" ]] || \
+                 [[ "$INPUT_CLEANUP_PULL_REQUESTS" == "true" ]] || \
+                 [[ "$INPUT_CLEANUP_WORKFLOW_RUNS" == "true" ]] || \
+                 [[ "$INPUT_CLEANUP_ISSUES" == "true" ]]; then
                 CLEANUP_ENABLED=true
               fi
 
@@ -208,7 +220,7 @@ runs:
 
               echo "✅ Configuration validation completed"
               echo "Repository: $OWNER/$REPO_NAME"
-              echo "Dry run: ${{ inputs.dry-run }}"
+              echo "Dry run: $INPUT_DRY_RUN"
               echo "Max age: $MAX_AGE days"
 
         - name: 🔧 Setup Python Environment
@@ -743,32 +755,47 @@ runs:
         - name: 📊 Generate Cleanup Report
           if: always()
           shell: bash
+          env:
+              INPUT_REPOSITORY: ${{ inputs.repository }}
+              EXECUTION_MODE: ${{ inputs.dry-run == 'true' && '🔍 Dry Run' || '🔧 Live Execution' }}
+              ICON_RELEASES: ${{ inputs.cleanup-releases == 'true' && '✅' || '❌' }}
+              STEP_CLEANUP_ITEMS_PROCESSED: ${{ steps.cleanup.outputs.items-processed || '0' }}
+              STEP_CLEANUP_ITEMS_DELETED: ${{ steps.cleanup.outputs.items-deleted || '0' }}
+              STEP_CLEANUP_ERRORS_COUNT: ${{ steps.cleanup.outputs.errors-count || '0' }}
+              ICON_TAGS: ${{ inputs.cleanup-tags == 'true' && '✅' || '❌' }}
+              ICON_BRANCHES: ${{ inputs.cleanup-branches == 'true' && '✅' || '❌' }}
+              ICON_PULL_REQUESTS: ${{ inputs.cleanup-pull-requests == 'true' && '✅' || '❌' }}
+              ICON_WORKFLOW_RUNS: ${{ inputs.cleanup-workflow-runs == 'true' && '✅' || '❌' }}
+              ICON_ISSUES: ${{ inputs.cleanup-issues == 'true' && '✅' || '❌' }}
+              STEP_CLEANUP_ITEMS_SKIPPED: ${{ steps.cleanup.outputs.items-skipped || '0' }}
+              STEP_CLEANUP_EXECUTION_TIME: ${{ steps.cleanup.outputs.execution-time || '0' }}
+              INPUT_DRY_RUN: ${{ inputs.dry-run }}
           run: |
               echo "### 🧹 Repository Cleanup Report" >> "$GITHUB_STEP_SUMMARY"
               echo "" >> "$GITHUB_STEP_SUMMARY"
-              echo "**Repository:** ${{ inputs.repository }}" >> "$GITHUB_STEP_SUMMARY"
-              echo "**Execution Mode:** ${{ inputs.dry-run == 'true' && '🔍 Dry Run' || '🔧 Live Execution' }}" >> "$GITHUB_STEP_SUMMARY"
+              echo "**Repository:** $INPUT_REPOSITORY" >> "$GITHUB_STEP_SUMMARY"
+              echo "**Execution Mode:** $EXECUTION_MODE" >> "$GITHUB_STEP_SUMMARY"
               echo "**Timestamp:** $(date -u '+%Y-%m-%d %H:%M:%S UTC')" >> "$GITHUB_STEP_SUMMARY"
               echo "" >> "$GITHUB_STEP_SUMMARY"
 
               echo "| Operation | Enabled | Items Processed | Items Deleted | Errors |" >> "$GITHUB_STEP_SUMMARY"
               echo "|-----------|---------|-----------------|---------------|---------|" >> "$GITHUB_STEP_SUMMARY"
-              echo "| **🚀 Releases** | ${{ inputs.cleanup-releases == 'true' && '✅' || '❌' }} | ${{ steps.cleanup.outputs.items-processed || '0' }} | ${{ steps.cleanup.outputs.items-deleted || '0' }} | ${{ steps.cleanup.outputs.errors-count || '0' }} |" >> "$GITHUB_STEP_SUMMARY"
-              echo "| **🏷️ Tags** | ${{ inputs.cleanup-tags == 'true' && '✅' || '❌' }} | ${{ steps.cleanup.outputs.items-processed || '0' }} | ${{ steps.cleanup.outputs.items-deleted || '0' }} | ${{ steps.cleanup.outputs.errors-count || '0' }} |" >> "$GITHUB_STEP_SUMMARY"
-              echo "| **🌿 Branches** | ${{ inputs.cleanup-branches == 'true' && '✅' || '❌' }} | ${{ steps.cleanup.outputs.items-processed || '0' }} | ${{ steps.cleanup.outputs.items-deleted || '0' }} | ${{ steps.cleanup.outputs.errors-count || '0' }} |" >> "$GITHUB_STEP_SUMMARY"
-              echo "| **🔀 Pull Requests** | ${{ inputs.cleanup-pull-requests == 'true' && '✅' || '❌' }} | ${{ steps.cleanup.outputs.items-processed || '0' }} | ${{ steps.cleanup.outputs.items-deleted || '0' }} | ${{ steps.cleanup.outputs.errors-count || '0' }} |" >> "$GITHUB_STEP_SUMMARY"
-              echo "| **⚙️ Workflow Runs** | ${{ inputs.cleanup-workflow-runs == 'true' && '✅' || '❌' }} | ${{ steps.cleanup.outputs.items-processed || '0' }} | ${{ steps.cleanup.outputs.items-deleted || '0' }} | ${{ steps.cleanup.outputs.errors-count || '0' }} |" >> "$GITHUB_STEP_SUMMARY"
-              echo "| **🐛 Issues** | ${{ inputs.cleanup-issues == 'true' && '✅' || '❌' }} | ${{ steps.cleanup.outputs.items-processed || '0' }} | ${{ steps.cleanup.outputs.items-deleted || '0' }} | ${{ steps.cleanup.outputs.errors-count || '0' }} |" >> "$GITHUB_STEP_SUMMARY"
+              echo "| **🚀 Releases** | $ICON_RELEASES | $STEP_CLEANUP_ITEMS_PROCESSED | $STEP_CLEANUP_ITEMS_DELETED | $STEP_CLEANUP_ERRORS_COUNT |" >> "$GITHUB_STEP_SUMMARY"
+              echo "| **🏷️ Tags** | $ICON_TAGS | $STEP_CLEANUP_ITEMS_PROCESSED | $STEP_CLEANUP_ITEMS_DELETED | $STEP_CLEANUP_ERRORS_COUNT |" >> "$GITHUB_STEP_SUMMARY"
+              echo "| **🌿 Branches** | $ICON_BRANCHES | $STEP_CLEANUP_ITEMS_PROCESSED | $STEP_CLEANUP_ITEMS_DELETED | $STEP_CLEANUP_ERRORS_COUNT |" >> "$GITHUB_STEP_SUMMARY"
+              echo "| **🔀 Pull Requests** | $ICON_PULL_REQUESTS | $STEP_CLEANUP_ITEMS_PROCESSED | $STEP_CLEANUP_ITEMS_DELETED | $STEP_CLEANUP_ERRORS_COUNT |" >> "$GITHUB_STEP_SUMMARY"
+              echo "| **⚙️ Workflow Runs** | $ICON_WORKFLOW_RUNS | $STEP_CLEANUP_ITEMS_PROCESSED | $STEP_CLEANUP_ITEMS_DELETED | $STEP_CLEANUP_ERRORS_COUNT |" >> "$GITHUB_STEP_SUMMARY"
+              echo "| **🐛 Issues** | $ICON_ISSUES | $STEP_CLEANUP_ITEMS_PROCESSED | $STEP_CLEANUP_ITEMS_DELETED | $STEP_CLEANUP_ERRORS_COUNT |" >> "$GITHUB_STEP_SUMMARY"
               echo "" >> "$GITHUB_STEP_SUMMARY"
 
               echo "**Summary:**" >> "$GITHUB_STEP_SUMMARY"
-              echo "- 📈 Total Items Processed: ${{ steps.cleanup.outputs.items-processed || '0' }}" >> "$GITHUB_STEP_SUMMARY"
-              echo "- 🗑️ Total Items Deleted: ${{ steps.cleanup.outputs.items-deleted || '0' }}" >> "$GITHUB_STEP_SUMMARY"
-              echo "- ⏭️ Total Items Skipped: ${{ steps.cleanup.outputs.items-skipped || '0' }}" >> "$GITHUB_STEP_SUMMARY"
-              echo "- ❌ Total Errors: ${{ steps.cleanup.outputs.errors-count || '0' }}" >> "$GITHUB_STEP_SUMMARY"
-              echo "- ⏱️ Execution Time: ${{ steps.cleanup.outputs.execution-time || '0' }} seconds" >> "$GITHUB_STEP_SUMMARY"
+              echo "- 📈 Total Items Processed: $STEP_CLEANUP_ITEMS_PROCESSED" >> "$GITHUB_STEP_SUMMARY"
+              echo "- 🗑️ Total Items Deleted: $STEP_CLEANUP_ITEMS_DELETED" >> "$GITHUB_STEP_SUMMARY"
+              echo "- ⏭️ Total Items Skipped: $STEP_CLEANUP_ITEMS_SKIPPED" >> "$GITHUB_STEP_SUMMARY"
+              echo "- ❌ Total Errors: $STEP_CLEANUP_ERRORS_COUNT" >> "$GITHUB_STEP_SUMMARY"
+              echo "- ⏱️ Execution Time: $STEP_CLEANUP_EXECUTION_TIME seconds" >> "$GITHUB_STEP_SUMMARY"
 
-              if [[ "${{ inputs.dry-run }}" == "true" ]]; then
+              if [[ "$INPUT_DRY_RUN" == "true" ]]; then
                 echo "" >> "$GITHUB_STEP_SUMMARY"
                 echo "> ⚠️ **Note:** This was a dry run execution. No actual changes were made to the repository." >> "$GITHUB_STEP_SUMMARY"
               fi
