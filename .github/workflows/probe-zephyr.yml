@@ -1,0 +1,159 @@
+# Temporary: measures what the cache of the Zephyr modules would save, runs the job build twice in
+# one workspace, and analyses samples of Zephyr. Removed again after the measurement.
+name: "🔬 Probe Zephyr"
+
+on:
+  push:
+    branches: [embedded/zephyr]
+    paths: [.github/workflows/probe-zephyr.yml]
+
+permissions:
+  contents: read
+
+env:
+  FIRMWARE_VERSION: 1.4.0
+  FIRMWARE_PROJECT: probe
+  FIRMWARE_BUILD: nucleo_f767zi-default
+  FIRMWARE_PUBLIC_KEY: ''
+
+jobs:
+  cold:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - &checkout
+        uses: actions/checkout@v7
+        with:
+          path: repo
+          persist-credentials: false
+      - &prepare
+        name: Prepare
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash repo/.github/firmware/apt-install.sh python3-yaml
+          echo "FIRMWARE_TOOLS=$GITHUB_WORKSPACE/repo/.github/firmware" >> "$GITHUB_ENV"
+          echo "FIRMWARE_COMMIT=$GITHUB_SHA" >> "$GITHUB_ENV"
+          cat > "$RUNNER_TEMP/step.sh" <<'BASH'
+          step() { /usr/bin/python3 -I repo/tools/run_workflow_step.py repo/.github/workflows/zephyr-build.yml build "$@"; }
+          measure() { local T="$1" S="$SECONDS"; shift; "$@"; echo "::notice title=TIME $T::$((SECONDS - S)) s"; }
+          clean() { rm -rf firmware-tools-checkout firmware-build firmware-out firmware-simulation firmware-reports \
+            firmware-baseline firmware-cache firmware-in firmware-release; }
+          west_step() { step west --env INPUT_PROJECT_PATH=demos/zephyr --env INPUT_WEST_MANIFEST=west.yml \
+            --env 'INPUT_TOOLCHAINS=["arm-zephyr-eabi"]' --env INPUT_MCUBOOT=true; }
+          sdk_step() { step sdk --env 'INPUT_TOOLCHAINS=["arm-zephyr-eabi"]' --env "WEST_SDK_VERSION=$(cat zephyr/SDK_VERSION)"; }
+          build_step() { step build --env INPUT_MCUBOOT=true --env INPUT_BUILD_ARGS= --env MATRIX_TARGET=nucleo_f767zi \
+            --env MATRIX_CONFIG=default; }
+          BASH
+      - &west
+        name: West step
+        shell: bash
+        run: |
+          set -euo pipefail
+          . "$RUNNER_TEMP/step.sh"
+          clean
+          measure "west step" west_step
+      - &sdk
+        name: SDK step
+        shell: bash
+        run: |
+          set -euo pipefail
+          . "$RUNNER_TEMP/step.sh"
+          measure "sdk step" sdk_step
+          du -sh firmware-cache/dl "$ZEPHYR_SDK_INSTALL_DIR"
+          step write-version --env INPUT_APPLICATION_PATH=app
+      - &build
+        name: Build step
+        shell: bash
+        run: |
+          set -euo pipefail
+          . "$RUNNER_TEMP/step.sh"
+          measure "build step" build_step
+          ccache --show-stats
+          step verify --env INPUT_MCUBOOT=true
+          step size
+          measure "sbom step" step sbom
+          step hardening
+          step package --env MATRIX_TARGET=nucleo_f767zi --env MATRIX_CONFIG=default --env WEST_ZEPHYR_VERSION=v4.5.1 --env VERIFY_STATE=dev
+      # The same job again in the same workspace, as on a self-hosted runner
+      - *west
+      - *sdk
+      - *build
+      - name: West update only
+        shell: bash
+        run: |
+          set -euo pipefail
+          . "$RUNNER_TEMP/step.sh"
+          du -sh zephyr modules bootloader zephyr/.git modules/*/* firmware-cache/ccache
+          rm -rf .west zephyr modules bootloader
+          west init -l --mf demos/zephyr/west.yml repo
+          measure "west update from nothing" west update -o=--depth=1 -n
+      - uses: actions/cache/save@v6
+        with:
+          path: |
+            zephyr
+            modules
+            bootloader
+          key: probe-zephyr-modules-${{ github.run_id }}
+      - uses: actions/cache/save@v6
+        with:
+          path: firmware-cache
+          key: probe-zephyr-tools-${{ github.run_id }}
+
+  warm:
+    needs: cold
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - *checkout
+      - *prepare
+      - name: Restore modules
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            zephyr
+            modules
+            bootloader
+          key: probe-zephyr-modules-${{ github.run_id }}
+          fail-on-cache-miss: true
+      - *west
+      - name: Restore tools
+        uses: actions/cache/restore@v6
+        with:
+          path: firmware-cache
+          key: probe-zephyr-tools-${{ github.run_id }}
+          fail-on-cache-miss: true
+      - *sdk
+      - *build
+
+  samples:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - *checkout
+      - *prepare
+      - *west
+      - *sdk
+      - name: Static analysis of samples
+        shell: bash
+        run: |
+          set -euo pipefail
+          T="$GITHUB_WORKSPACE/repo/.github/firmware/firmware.py"
+          for S in basic/blinky basic/button basic/threads basic/fade_led subsys/logging/logger subsys/shell/shell_module \
+            synchronization philosophers subsys/zbus/hello_world subsys/settings; do
+            echo "=== $S"
+            N="${S//\//-}"
+            west build -d "samples/$N" -b nucleo_f767zi "zephyr/samples/$S" > "$N.log" 2>&1 || { tail -5 "$N.log"; echo "no build"; continue; }
+            export FIRMWARE_PROJECT_DIR="$GITHUB_WORKSPACE/zephyr/samples/$S"
+            D="samples/$N"
+            python3 -I "$T" compile-commands --in "$D/compile_commands.json" --root "$FIRMWARE_PROJECT_DIR" --out "$D/filtered.json"
+            python3 -I "$T" zephyr-preprocess --in "$D/filtered.json" --out "$D/pp"
+            cppcheck --enable=warning,performance,portability --inline-suppr --platform=unix32 --xml --output-file="$D/cpp.xml" "$D/pp"
+            python3 -I "$T" findings --cppcheck-xml "$D/cpp.xml" || echo "RED $S"
+          done
