@@ -333,7 +333,8 @@ PULL_REQUEST_EVENTS = ("pull_request", "pull_request_review", "pull_request_revi
 
 EMULATORS = {
     "qemu": ("esp32", "esp32c3", "esp32s3"),
-    "esp-emu": ("esp32", "esp32c3", "esp32c5", "esp32c6", "esp32h2", "esp32p4", "esp32s3", "esp32s31"),
+    # esp-emu itself knows the first ESP32 as well, but pytest-embedded-espemu 2.12.0 refuses it
+    "esp-emu": ("esp32c3", "esp32c5", "esp32c6", "esp32h2", "esp32p4", "esp32s3", "esp32s31"),
 }
 
 # Inputs with a path, per platform. All are relative to project-path.

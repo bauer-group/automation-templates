@@ -290,6 +290,8 @@ def plan_emulator(place):
     got = json.loads(place.plan("esp-idf", **simulation).outputs["simulation-matrix"])["include"]
     equal([entry["emulator"] for entry in got], ["qemu"] * 3 + ["esp-emu"] * 5)
     equal(set(got[0]), {"target", "config", "id", "artifact", "emulator"})
+    refused(place, "esp-emu does not support esp32.", "esp-idf", INPUT_EMULATOR="esp-emu", **simulation)
+    simulation["INPUT_TARGETS"] = json.dumps(chips[1:])
     got = json.loads(place.plan("esp-idf", INPUT_EMULATOR="esp-emu", **simulation).outputs["simulation-matrix"])["include"]
     equal({entry["emulator"] for entry in got}, {"esp-emu"})
     refused(place, "qemu does not support esp32c5", "esp-idf", INPUT_EMULATOR="qemu", **simulation)
