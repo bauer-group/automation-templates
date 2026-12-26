@@ -138,8 +138,9 @@ jobs:
         shell: bash
         run: bash .github/actions/docker-build/tests/scan-disk-space.test.sh
 
-      # Syft and FOSSA were installed by piping scripts from the vendors' main
-      # branches into a shell. Pins that both run only with a matching checksum.
+      # `curl get-pip.py | python3 --user` is no valid call and ended the license
+      # check on a runner without pip3. Pins ensurepip, the warning where Python has
+      # none, and that Syft and FOSSA run only with a matching checksum.
       - name: "🧪 license-compliance: tools are installed and verified"
         shell: bash
         run: bash .github/actions/license-compliance/tests/install-tools.test.sh

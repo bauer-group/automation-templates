@@ -100,8 +100,16 @@ runs:
         
         # Install SPDX tools
         if ! command -v pip3 &> /dev/null && command -v python3 &> /dev/null; then
+          # The pip that ships with Python itself, so nothing is downloaded unverified.
+          # Distribution packages of Python leave it out (Debian, Ubuntu) or refuse to
+          # install it (PEP 668, e.g. Alpine): there only the package manager can.
           echo "Installing pip..."
-          curl https://bootstrap.pypa.io/get-pip.py | python3 --user
+          if python3 -m ensurepip --user 2>/dev/null; then
+            export PATH="$HOME/.local/bin:$PATH"
+            echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          else
+            echo "::warning::pip is not installed and this Python cannot install it (python3 -m ensurepip failed). Install pip with the package manager of the runner (Debian, Ubuntu: python3-pip) to get the SPDX tools and the Python dependency licenses."
+          fi
         fi
         
         if command -v pip3 &> /dev/null; then
@@ -115,7 +123,7 @@ runs:
             echo "⚠️ Failed to install SPDX tools, some features may be limited"
           fi
         else
-          echo "⚠️ Python3/pip3 not available, skipping SPDX tools installation"
+          echo "⚠️ pip3 not available, skipping SPDX tools installation"
         fi
         
         # Install syft for SBOM generation

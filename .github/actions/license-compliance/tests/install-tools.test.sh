@@ -2,9 +2,14 @@
 #
 # Regression test for the tool installs of ../action.yml.
 #
-# Syft and FOSSA were installed by piping a script of the vendor's main branch into a
-# shell. Pinned:
+# pip was installed with `curl get-pip.py | python3 --user`: python3 has no --user
+# option, so on a runner with python3 but without pip3 the step ended with
+# "unknown option --user" and the action never checked a license. Syft and FOSSA were
+# installed by piping a script of the vendor's main branch into a shell. Pinned:
 #
+#   - pip comes from `python3 -m ensurepip`; where Python cannot do that (as in
+#     Debian and Ubuntu) a warning names the package to install and the step goes on;
+#   - with pip3 present, pip is not touched;
 #   - Syft and FOSSA are installed from the GitHub release and only with a matching
 #     checksum. Without one the check goes on without Syft, while a FOSSA analysis
 #     that was asked for with an API key fails the step instead of being skipped.
@@ -120,6 +125,17 @@ run_step() {
   RC=$?
 }
 calls() { grep -c -- "$1" "$STATE/calls"; }
+
+echo "- pip"
+ENSUREPIP=works run_step tools
+check "without pip3 it comes from ensurepip, and is used" \
+  "$RC $(calls '^python3 -m ensurepip --user$') $(calls '^pip3 install --user')" "0 1 1"
+ENSUREPIP=missing run_step tools
+check "without ensurepip the step goes on" "$RC $(calls '^pip3 ')" "0 0"
+says "and a warning names the package to install" '^::warning::.*python3-pip'
+check "Syft is still installed" "$([ -x "$STATE/home/.local/bin/syft" ] && echo yes)" yes
+PIP3=yes run_step tools
+check "an existing pip3 is used as it is" "$RC $(calls '^python3 ') $(calls '^pip3 install --user')" "0 0 1"
 
 echo "- Syft"
 PIP3=yes run_step tools
