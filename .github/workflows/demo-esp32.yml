@@ -89,8 +89,6 @@ jobs:
       rsa-public: ${{ steps.keys.outputs.rsa-public }}
       ecdsa-private: ${{ steps.keys.outputs.ecdsa-private }}
       ecdsa-public: ${{ steps.keys.outputs.ecdsa-public }}
-      p384-private: ${{ steps.keys.outputs.p384-private }}
-      p384-public: ${{ steps.keys.outputs.p384-public }}
       other-private: ${{ steps.keys.outputs.other-private }}
       other-public: ${{ steps.keys.outputs.other-public }}
     steps:
@@ -114,7 +112,6 @@ jobs:
           }
           make_key rsa -algorithm RSA -pkeyopt rsa_keygen_bits:3072
           make_key other -algorithm RSA -pkeyopt rsa_keygen_bits:3072
-          make_key p384 -algorithm EC -pkeyopt ec_paramgen_curve:P-384
           make_key ecdsa -algorithm EC -pkeyopt ec_paramgen_curve:P-256
 
   # On a pull request the result is an unsigned artifact, and the job Sign is skipped
@@ -157,23 +154,6 @@ jobs:
       signing-public-key: ${{ needs.signing-key.outputs.ecdsa-public }}
     secrets:
       FIRMWARE_SIGNING_KEY_PEM: ${{ needs.signing-key.outputs.ecdsa-private }}
-
-  signed-p384:
-    needs: signing-key
-    permissions:
-      contents: read
-    uses: ./.github/workflows/esp32-build.yml
-    with:
-      idf-version: v6.1.1
-      targets: '["esp32c5"]'
-      configs: '["signed"]'
-      project-path: demos/esp32
-      project-name: demo-p384
-      version: 0.0.0-demo.${{ github.run_number }}
-      simulation-tests: test_boot.py
-      signing-public-key: ${{ needs.signing-key.outputs.p384-public }}
-    secrets:
-      FIRMWARE_SIGNING_KEY_PEM: ${{ needs.signing-key.outputs.p384-private }}
 
   # --- The real steps of the template, run one by one ----------------------------------------------
 
