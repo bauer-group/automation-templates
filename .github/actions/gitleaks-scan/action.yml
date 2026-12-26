@@ -226,10 +226,13 @@ runs:
         paths = [
         EOF
             
-            # Add exclude paths
+            # Add exclude paths. Gitleaks searches these as regular expressions, so
+            # each is bound to whole path components: a bare ".git" would exclude
+            # .github as well, and "dist" every path containing those letters.
             IFS=',' read -ra EXCLUDES <<< "$INPUT_EXCLUDE_PATHS"
             for exclude in "${EXCLUDES[@]}"; do
-              echo "  \"$exclude\"," >> .gitleaks.toml
+              read -r exclude <<< "$exclude"
+              [ -z "$exclude" ] || echo "  '''(^|/)${exclude%/}(/|\$)'''," >> .gitleaks.toml
             done
             
             cat >> .gitleaks.toml << EOF
@@ -245,20 +248,6 @@ runs:
           '''key\s*=\s*["']?your[_-]?key[_-]?here["']?''',
           '''token\s*=\s*["']?your[_-]?token[_-]?here["']?''',
         ]
-        
-        # Entropy settings for generic secrets
-        [rules.entropy]
-        description = "Custom entropy rules"
-        
-        [[rules.entropy.groups]]
-        name = "base64"
-        regex = '''[A-Za-z0-9+/]{20,}={0,2}'''
-        entropy = 4.5
-        
-        [[rules.entropy.groups]]
-        name = "hex"
-        regex = '''[a-fA-F0-9]{20,}'''
-        entropy = 3.5
         EOF
             
             echo "✅ Created default .gitleaks.toml configuration"
@@ -300,11 +289,11 @@ runs:
         SCAN_ARGS=""
         OUTPUT_FILE="gitleaks-reports/gitleaks-report.$INPUT_FORMAT"
         
-        # Add configuration file
-        if [ -f ".gitleaks.toml" ]; then
-          SCAN_ARGS="$SCAN_ARGS --config=.gitleaks.toml"
-        elif [ -n "$INPUT_CONFIG_PATH" ] && [ -f "$INPUT_CONFIG_PATH" ]; then
+        # Add configuration file, in the order the configure step announced it
+        if [ -n "$INPUT_CONFIG_PATH" ] && [ -f "$INPUT_CONFIG_PATH" ]; then
           SCAN_ARGS="$SCAN_ARGS --config=$INPUT_CONFIG_PATH"
+        elif [ -f ".gitleaks.toml" ]; then
+          SCAN_ARGS="$SCAN_ARGS --config=.gitleaks.toml"
         fi
         
         # Add baseline file if provided
@@ -324,7 +313,11 @@ runs:
         fi
         
         # Add format
-        SCAN_ARGS="$SCAN_ARGS --format=$INPUT_FORMAT"
+        SCAN_ARGS="$SCAN_ARGS --report-format=$INPUT_FORMAT"
+
+        # gitleaks also exits 1 when it cannot start, for example on an invalid
+        # configuration. A code of its own keeps findings apart from that.
+        SCAN_ARGS="$SCAN_ARGS --exit-code=2"
         
         # Add output file
         SCAN_ARGS="$SCAN_ARGS --report-path=$OUTPUT_FILE"
@@ -343,8 +336,8 @@ runs:
         # (always 0), so the previous form could never observe gitleaks' real code and
         # `-eq 1` was never true. Detection then rested entirely on the report file.
         #
-        # gitleaks exit codes: 0 = no leaks, 1 = leaks found, anything else = the scan
-        # itself failed. A failed scan must never be reported as a clean repository.
+        # Exit codes: 0 = no leaks, 2 = leaks found (--exit-code above), anything else =
+        # the scan itself failed. A failed scan must never be reported as clean.
         set +e
         if [ "$INPUT_SCAN_HISTORY" == "true" ]; then
           echo "🕒 Scanning entire git history..."
@@ -353,7 +346,9 @@ runs:
           SCAN_TARGET="git history"
         else
           echo "📁 Scanning current working directory..."
-          gitleaks detect --source=. $SCAN_ARGS
+          # --no-git: without it `detect` reads the git history here too, and finds
+          # nothing at all in a folder that is no git repository.
+          gitleaks detect --no-git --source=. $SCAN_ARGS
           SCAN_EXIT_CODE=$?
           SCAN_TARGET="working directory"
         fi
@@ -363,7 +358,7 @@ runs:
           0)
             echo "✅ No secrets found in $SCAN_TARGET"
             ;;
-          1)
+          2)
             echo "⚠️ Gitleaks found secrets in $SCAN_TARGET"
             SECRETS_FOUND="true"
             ;;
@@ -436,6 +431,15 @@ runs:
               fi
               ;;
               
+            "junit")
+              # A clean junit report is not empty, so count its failures
+              SECRETS_COUNT=$(grep -c '<failure ' "$OUTPUT_FILE" || true)
+              if [ "$SECRETS_COUNT" -gt 0 ]; then
+                SECRETS_FOUND="true"
+                echo "🔍 Found $SECRETS_COUNT secret(s) in JUnit report"
+              fi
+              ;;
+
             *)
               # Generic text/other format
               if [ -s "$OUTPUT_FILE" ]; then
@@ -448,7 +452,7 @@ runs:
         elif [ "$SECRETS_FOUND" = "true" ]; then
           # gitleaks reported leaks but produced no parsable report - inconsistent state.
           # Reporting "clean" here would discard a positive detection.
-          echo "::error::Gitleaks reported secrets (exit 1) but wrote no report file at $OUTPUT_FILE - refusing to report this scan as clean"
+          echo "::error::Gitleaks reported secrets (exit $SCAN_EXIT_CODE) but wrote no report file at $OUTPUT_FILE - refusing to report this scan as clean"
           exit 1
         else
           echo "ℹ️ No report file generated - scan exited 0, treated as clean"

@@ -237,6 +237,13 @@ jobs:
         shell: bash
         run: bash .github/actions/gitleaks-scan/tests/allowlist.test.sh
 
+      # The gitleaks-scan action failed on every run: --format does not exist in
+      # gitleaks 8, and the configuration it generates was invalid. Runs the real
+      # steps with the real binary for all four report formats.
+      - name: "🧪 gitleaks-scan: every report format finds and counts secrets"
+        shell: bash
+        run: bash .github/actions/gitleaks-scan/tests/scan.test.sh
+
       # gitleaks-action needs pull-requests: read to scan a pull request in a private
       # repository, which modules-security-scan.yml can never pass, so every such
       # pull request died with HTTP 403 unscanned. Pins the runner choice and the
