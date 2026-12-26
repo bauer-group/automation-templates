@@ -541,6 +541,7 @@ jobs:
           NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
           PACKAGE_NAME: ${{ needs.build.outputs.package-name }}
           PACKAGE_VERSION: ${{ needs.build.outputs.version }}
+          INPUT_NUGET_AUTH_METHOD: ${{ inputs.nuget-auth-method }}
         run: |
           echo "Pushing to NuGet.org..."
 
@@ -562,11 +563,11 @@ jobs:
             PUSH_ARGS="$PUSH_ARGS --skip-duplicate"
           fi
 
-          if [ "${{ inputs.nuget-auth-method }}" = "api-key" ] && [ -z "$NUGET_API_KEY" ]; then
+          if [ "$INPUT_NUGET_AUTH_METHOD" = "api-key" ] && [ -z "$NUGET_API_KEY" ]; then
             echo "::error title=NUGET_API_KEY is empty::nuget-auth-method is api-key but no NUGET_API_KEY reached this workflow. Pass it (secrets: inherit or secrets: NUGET_API_KEY), or switch to Trusted Publishing with .github/actions/nuget-trusted-publish (see docs/workflows/dotnet-publish-library.md). nuget.org API keys are limited to 30 days."
             echo "pushed=false" >> "$GITHUB_OUTPUT"
             exit 1
-          elif [ "${{ inputs.nuget-auth-method }}" = "api-key" ]; then
+          elif [ "$INPUT_NUGET_AUTH_METHOD" = "api-key" ]; then
             echo "Using API key authentication"
             PUSH_ARGS="$PUSH_ARGS --api-key $NUGET_API_KEY"
           elif [ -n "$NUGET_API_KEY" ]; then
@@ -741,6 +742,7 @@ jobs:
         shell: bash
         env:
           PACKAGE_VERSION: ${{ needs.build.outputs.version }}
+          INPUT_PROJECT_PATH: ${{ inputs.project-path }}
         run: |
           VERSION="$PACKAGE_VERSION"
           echo "Committing version update: $VERSION"
@@ -764,7 +766,7 @@ jobs:
             fi
           fi
 
-          PROJECT_FILE="${{ inputs.project-path }}"
+          PROJECT_FILE="$INPUT_PROJECT_PATH"
           if [ -f "$PROJECT_FILE" ] && [[ "$PROJECT_FILE" == *.csproj ]]; then
             if grep -q '<VersionPrefix>' "$PROJECT_FILE"; then
               sed -i "s|<VersionPrefix>.*</VersionPrefix>|<VersionPrefix>$VERSION</VersionPrefix>|" "$PROJECT_FILE"
@@ -807,6 +809,10 @@ jobs:
           COVERAGE: ${{ needs.build.outputs.coverage-percentage }}
           BUILD_SUCCEEDED: ${{ needs.build.outputs.build-succeeded }}
           SYMBOLS_PATH: ${{ needs.build.outputs.symbols-path }}
+          INPUT_PROJECT_PATH: ${{ inputs.project-path }}
+          INPUT_CONFIGURATION: ${{ inputs.configuration }}
+          NEEDS_PUBLISH_NUGET_PUSHED_COUNT: ${{ needs.publish-nuget.outputs.pushed-count }}
+          NEEDS_PUBLISH_GITHUB_PUSHED_COUNT: ${{ needs.publish-github.outputs.pushed-count }}
         run: |
           echo "## .NET Library Publishing Summary" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
@@ -815,8 +821,8 @@ jobs:
           echo "### Build Details" >> "$GITHUB_STEP_SUMMARY"
           echo "| Property | Value |" >> "$GITHUB_STEP_SUMMARY"
           echo "|----------|-------|" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Project** | \`${{ inputs.project-path }}\` |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Configuration** | \`${{ inputs.configuration }}\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Project** | \`$INPUT_PROJECT_PATH\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Configuration** | \`$INPUT_CONFIGURATION\` |" >> "$GITHUB_STEP_SUMMARY"
           echo "| **Version** | \`$PACKAGE_VERSION\` |" >> "$GITHUB_STEP_SUMMARY"
           echo "| **Build Status** | ${{ needs.build.result == 'success' && '✅ Success' || '❌ Failed' }} |" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
@@ -882,7 +888,7 @@ jobs:
           fi
 
           # NuGet.org status
-          NUGET_COUNT="${{ needs.publish-nuget.outputs.pushed-count }}"
+          NUGET_COUNT="$NEEDS_PUBLISH_NUGET_PUSHED_COUNT"
           if [ "${{ inputs.push-to-nuget }}" != "true" ]; then
             echo "| **NuGet.org** | ⚪ Disabled |" >> "$GITHUB_STEP_SUMMARY"
           elif [ "${{ needs.publish-nuget.result }}" = "success" ]; then
@@ -896,7 +902,7 @@ jobs:
           fi
 
           # GitHub Packages status
-          GITHUB_COUNT="${{ needs.publish-github.outputs.pushed-count }}"
+          GITHUB_COUNT="$NEEDS_PUBLISH_GITHUB_PUSHED_COUNT"
           if [ "${{ inputs.push-to-github }}" != "true" ]; then
             echo "| **GitHub Packages** | ⚪ Disabled |" >> "$GITHUB_STEP_SUMMARY"
           elif [ "${{ needs.publish-github.result }}" = "success" ]; then

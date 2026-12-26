@@ -228,6 +228,11 @@ runs:
       id: version
       shell: bash
       working-directory: ${{ inputs.working-directory }}
+      env:
+        INPUT_PACKAGE_VERSION: ${{ inputs.package-version }}
+        INPUT_RELEASE_VERSION: ${{ inputs.release-version }}
+        INPUT_PROJECT_PATH: ${{ inputs.project-path }}
+        INPUT_VERSION_SUFFIX: ${{ inputs.version-suffix }}
       run: |
         echo "Determining package version..."
 
@@ -241,11 +246,11 @@ runs:
         VERSION=""
         VERSION_SOURCE=""
 
-        if [ -n "${{ inputs.package-version }}" ]; then
-          VERSION="${{ inputs.package-version }}"
+        if [ -n "$INPUT_PACKAGE_VERSION" ]; then
+          VERSION="$INPUT_PACKAGE_VERSION"
           VERSION_SOURCE="package-version input"
-        elif [ -n "${{ inputs.release-version }}" ]; then
-          VERSION="${{ inputs.release-version }}"
+        elif [ -n "$INPUT_RELEASE_VERSION" ]; then
+          VERSION="$INPUT_RELEASE_VERSION"
           VERSION_SOURCE="release-version input"
         elif [[ "$GITHUB_REF" =~ ^refs/tags/v?([0-9]+\.[0-9]+\.[0-9]+.*) ]]; then
           VERSION="${BASH_REMATCH[1]}"
@@ -264,7 +269,7 @@ runs:
 
           # Try to extract from .csproj if not found yet
           if [ -z "$VERSION" ]; then
-            PROJECT_FILE="${{ inputs.project-path }}"
+            PROJECT_FILE="$INPUT_PROJECT_PATH"
             if [ -f "$PROJECT_FILE" ]; then
               VERSION=$(grep -oP '<VersionPrefix>\K[^<]+' "$PROJECT_FILE" 2>/dev/null || echo "")
               if [ -z "$VERSION" ]; then
@@ -283,8 +288,8 @@ runs:
           fi
 
           # Add version suffix if specified or if not from a release
-          if [ -n "${{ inputs.version-suffix }}" ]; then
-            VERSION="${VERSION}-${{ inputs.version-suffix }}.${{ github.run_number }}"
+          if [ -n "$INPUT_VERSION_SUFFIX" ]; then
+            VERSION="${VERSION}-$INPUT_VERSION_SUFFIX.${{ github.run_number }}"
           elif [ "$VERSION_SOURCE" = "default" ]; then
             VERSION="${VERSION}-preview.${{ github.run_number }}"
           fi
@@ -302,8 +307,11 @@ runs:
       if: inputs.update-project-version == 'true' && steps.version.outputs.version != ''
       shell: bash
       working-directory: ${{ inputs.working-directory }}
+      env:
+        OUT_VERSION: ${{ steps.version.outputs.version }}
+        INPUT_PROJECT_PATH: ${{ inputs.project-path }}
       run: |
-        VERSION="${{ steps.version.outputs.version }}"
+        VERSION="$OUT_VERSION"
         echo "Updating project version to: $VERSION"
 
         # Update Directory.Build.props if exists
@@ -318,7 +326,7 @@ runs:
         fi
 
         # Update .csproj if specified and exists
-        PROJECT_FILE="${{ inputs.project-path }}"
+        PROJECT_FILE="$INPUT_PROJECT_PATH"
         if [ -f "$PROJECT_FILE" ] && [[ "$PROJECT_FILE" == *.csproj ]]; then
           if grep -q '<VersionPrefix>' "$PROJECT_FILE"; then
             sed -i "s|<VersionPrefix>.*</VersionPrefix>|<VersionPrefix>$VERSION</VersionPrefix>|" "$PROJECT_FILE"
@@ -337,15 +345,17 @@ runs:
       if: inputs.sign-assembly == 'true'
       shell: bash
       working-directory: ${{ inputs.working-directory }}
+      env:
+        INPUT_SNK_BASE64: ${{ inputs.snk-base64 }}
       run: |
-        if [ -n "${{ inputs.snk-base64 }}" ]; then
+        if [ -n "$INPUT_SNK_BASE64" ]; then
           echo "Setting up SNK signing..."
 
           # Create build directory if it doesn't exist
           mkdir -p build
 
           # Decode base64 SNK to file
-          echo "${{ inputs.snk-base64 }}" | base64 -d > build/assembly.snk
+          echo "$INPUT_SNK_BASE64" | base64 -d > build/assembly.snk
 
           SNK_PATH="$(pwd)/build/assembly.snk"
           echo "snk-path=$SNK_PATH" >> "$GITHUB_OUTPUT"
@@ -379,11 +389,15 @@ runs:
     - name: Restore Dependencies
       shell: bash
       working-directory: ${{ inputs.working-directory }}
+      env:
+        INPUT_TARGET_FRAMEWORKS: ${{ inputs.target-frameworks }}
+        INPUT_EXTRA_MSBUILD_PROPERTIES: ${{ inputs.extra-msbuild-properties }}
+        INPUT_PROJECT_PATH: ${{ inputs.project-path }}
       run: |
         echo "Restoring NuGet packages..."
 
         RESTORE_ARGS=""
-        TARGET_FRAMEWORKS="${{ inputs.target-frameworks }}"
+        TARGET_FRAMEWORKS="$INPUT_TARGET_FRAMEWORKS"
         if [ -n "$TARGET_FRAMEWORKS" ]; then
           echo "Restoring for specified frameworks: $TARGET_FRAMEWORKS"
           RESTORE_ARGS="-p:TargetFrameworks=\"$TARGET_FRAMEWORKS\""
@@ -396,13 +410,15 @@ runs:
           echo "Enabled Windows targeting for non-Windows runner"
         fi
 
-        # Caller-supplied MSBuild properties (e.g., -p:KiotaSkip=true)
-        EXTRA_PROPS="${{ inputs.extra-msbuild-properties }}"
+        # Caller-supplied MSBuild properties (e.g., -p:KiotaSkip=true). MSBuild reads
+        # the quotes in -p:Name="a;b" itself; the escaped form \" stays accepted.
+        QUOTE='"'
+        EXTRA_PROPS="${INPUT_EXTRA_MSBUILD_PROPERTIES//\\$QUOTE/$QUOTE}"
         if [ -n "$EXTRA_PROPS" ]; then
           RESTORE_ARGS="$RESTORE_ARGS $EXTRA_PROPS"
         fi
 
-        dotnet restore "${{ inputs.project-path }}" $RESTORE_ARGS
+        dotnet restore "$INPUT_PROJECT_PATH" $RESTORE_ARGS
 
     # =========================================================================
     # Build
@@ -411,31 +427,41 @@ runs:
       id: build
       shell: bash
       working-directory: ${{ inputs.working-directory }}
+      env:
+        INPUT_CONFIGURATION: ${{ inputs.configuration }}
+        OUT_VERSION: ${{ steps.version.outputs.version }}
+        INPUT_TARGET_FRAMEWORKS: ${{ inputs.target-frameworks }}
+        INPUT_DETERMINISTIC_BUILD: ${{ inputs.deterministic-build }}
+        INPUT_SIGN_ASSEMBLY: ${{ inputs.sign-assembly }}
+        OUT_SNK_SETUP_SIGNING_AVAILABLE: ${{ steps.snk-setup.outputs.signing-available }}
+        INPUT_DELAY_SIGN: ${{ inputs.delay-sign }}
+        INPUT_EXTRA_MSBUILD_PROPERTIES: ${{ inputs.extra-msbuild-properties }}
+        INPUT_PROJECT_PATH: ${{ inputs.project-path }}
       run: |
         echo "Building project..."
 
-        BUILD_ARGS="-c ${{ inputs.configuration }} --no-restore"
+        BUILD_ARGS="-c $INPUT_CONFIGURATION --no-restore"
 
         # Add version
-        BUILD_ARGS="$BUILD_ARGS -p:Version=${{ steps.version.outputs.version }}"
+        BUILD_ARGS="$BUILD_ARGS -p:Version=$OUT_VERSION"
 
         # Add target framework filter if specified (for platform matrix builds)
-        TARGET_FRAMEWORKS="${{ inputs.target-frameworks }}"
+        TARGET_FRAMEWORKS="$INPUT_TARGET_FRAMEWORKS"
         if [ -n "$TARGET_FRAMEWORKS" ]; then
           echo "Building only specified frameworks: $TARGET_FRAMEWORKS"
           BUILD_ARGS="$BUILD_ARGS -p:TargetFrameworks=\"$TARGET_FRAMEWORKS\""
         fi
 
         # Add deterministic build option
-        if [ "${{ inputs.deterministic-build }}" = "true" ]; then
+        if [ "$INPUT_DETERMINISTIC_BUILD" = "true" ]; then
           BUILD_ARGS="$BUILD_ARGS -p:Deterministic=true -p:ContinuousIntegrationBuild=true"
         fi
 
         # Add signing parameters if enabled
-        if [ "${{ inputs.sign-assembly }}" = "true" ]; then
-          if [ "${{ steps.snk-setup.outputs.signing-available }}" = "true" ] && [ -n "$SNK_PATH" ]; then
+        if [ "$INPUT_SIGN_ASSEMBLY" = "true" ]; then
+          if [ "$OUT_SNK_SETUP_SIGNING_AVAILABLE" = "true" ] && [ -n "$SNK_PATH" ]; then
             BUILD_ARGS="$BUILD_ARGS -p:SignAssembly=true -p:AssemblyOriginatorKeyFile=$SNK_PATH"
-            if [ "${{ inputs.delay-sign }}" = "true" ]; then
+            if [ "$INPUT_DELAY_SIGN" = "true" ]; then
               BUILD_ARGS="$BUILD_ARGS -p:DelaySign=true"
             fi
           else
@@ -450,15 +476,17 @@ runs:
           BUILD_ARGS="$BUILD_ARGS -p:EnableWindowsTargeting=true"
         fi
 
-        # Caller-supplied MSBuild properties (e.g., -p:KiotaSkip=true)
-        EXTRA_PROPS="${{ inputs.extra-msbuild-properties }}"
+        # Caller-supplied MSBuild properties (e.g., -p:KiotaSkip=true). MSBuild reads
+        # the quotes in -p:Name="a;b" itself; the escaped form \" stays accepted.
+        QUOTE='"'
+        EXTRA_PROPS="${INPUT_EXTRA_MSBUILD_PROPERTIES//\\$QUOTE/$QUOTE}"
         if [ -n "$EXTRA_PROPS" ]; then
           BUILD_ARGS="$BUILD_ARGS $EXTRA_PROPS"
         fi
 
-        echo "Build command: dotnet build ${{ inputs.project-path }} $BUILD_ARGS"
+        echo "Build command: dotnet build $INPUT_PROJECT_PATH $BUILD_ARGS"
 
-        if dotnet build "${{ inputs.project-path }}" $BUILD_ARGS; then
+        if dotnet build "$INPUT_PROJECT_PATH" $BUILD_ARGS; then
           echo "succeeded=true" >> "$GITHUB_OUTPUT"
           echo "Build succeeded"
         else
@@ -479,11 +507,16 @@ runs:
         # Caller-controlled value: passed through the environment instead of
         # being interpolated into the script body.
         COVERAGE_THRESHOLD: ${{ inputs.coverage-threshold }}
+        INPUT_TEST_PROJECT_PATH: ${{ inputs.test-project-path }}
+        INPUT_PROJECT_PATH: ${{ inputs.project-path }}
+        INPUT_CONFIGURATION: ${{ inputs.configuration }}
+        INPUT_TEST_FILTER: ${{ inputs.test-filter }}
+        INPUT_COLLECT_COVERAGE: ${{ inputs.collect-coverage }}
       run: |
         echo "Looking for test projects..."
 
         # Determine test project path
-        TEST_PATH="${{ inputs.test-project-path }}"
+        TEST_PATH="$INPUT_TEST_PROJECT_PATH"
 
         if [ -z "$TEST_PATH" ]; then
           # Auto-detect test projects
@@ -497,7 +530,7 @@ runs:
             TEST_PROJECTS=$(find . -name "*.Tests.csproj" -o -name "*.Test.csproj" -o -name "*Tests.csproj" 2>/dev/null | head -5)
             if [ -n "$TEST_PROJECTS" ]; then
               # Use the solution file or first test project
-              PROJECT_PATH="${{ inputs.project-path }}"
+              PROJECT_PATH="$INPUT_PROJECT_PATH"
               if [[ "$PROJECT_PATH" == *.sln ]]; then
                 TEST_PATH="$PROJECT_PATH"
               else
@@ -519,16 +552,16 @@ runs:
         echo "Running tests from: $TEST_PATH"
         echo "skipped=false" >> "$GITHUB_OUTPUT"
 
-        TEST_ARGS="--no-build -c ${{ inputs.configuration }}"
+        TEST_ARGS="--no-build -c $INPUT_CONFIGURATION"
 
         # Add test filter if specified
-        if [ -n "${{ inputs.test-filter }}" ]; then
-          TEST_ARGS="$TEST_ARGS --filter \"${{ inputs.test-filter }}\""
+        if [ -n "$INPUT_TEST_FILTER" ]; then
+          TEST_ARGS="$TEST_ARGS --filter \"$INPUT_TEST_FILTER\""
         fi
 
         # Add coverage collection if enabled
         COVERAGE_ARGS=""
-        if [ "${{ inputs.collect-coverage }}" = "true" ]; then
+        if [ "$INPUT_COLLECT_COVERAGE" = "true" ]; then
           COVERAGE_ARGS="--collect:\"XPlat Code Coverage\" --results-directory ./TestResults"
           mkdir -p TestResults
         fi
@@ -552,7 +585,7 @@ runs:
         THRESHOLD="${COVERAGE_THRESHOLD}"
         COVERAGE_GATE_FAILED="false"
 
-        if [ "${{ inputs.collect-coverage }}" = "true" ]; then
+        if [ "$INPUT_COLLECT_COVERAGE" = "true" ]; then
           COVERAGE_FILE=$(find TestResults -name "coverage.cobertura.xml" 2>/dev/null | head -1)
           if [ -n "$COVERAGE_FILE" ] && [ -f "$COVERAGE_FILE" ]; then
             # sed instead of `grep -oP`: BSD grep on macOS runners has no -P, so the
@@ -628,34 +661,43 @@ runs:
       if: inputs.create-package == 'true' && steps.build.outputs.succeeded == 'true' && (steps.test.outputs.passed == 'true' || steps.test.outputs.skipped == 'true' || inputs.run-tests != 'true')
       shell: bash
       working-directory: ${{ inputs.working-directory }}
+      env:
+        INPUT_CONFIGURATION: ${{ inputs.configuration }}
+        OUT_VERSION: ${{ steps.version.outputs.version }}
+        INPUT_TARGET_FRAMEWORKS: ${{ inputs.target-frameworks }}
+        INPUT_INCLUDE_SYMBOLS: ${{ inputs.include-symbols }}
+        INPUT_INCLUDE_SOURCE: ${{ inputs.include-source }}
+        INPUT_DETERMINISTIC_BUILD: ${{ inputs.deterministic-build }}
+        INPUT_EXTRA_MSBUILD_PROPERTIES: ${{ inputs.extra-msbuild-properties }}
+        INPUT_PROJECT_PATH: ${{ inputs.project-path }}
       run: |
         echo "Creating NuGet package..."
 
         # Create output directory
         mkdir -p nupkg
 
-        PACK_ARGS="-c ${{ inputs.configuration }} --no-build -o nupkg"
-        PACK_ARGS="$PACK_ARGS -p:Version=${{ steps.version.outputs.version }}"
+        PACK_ARGS="-c $INPUT_CONFIGURATION --no-build -o nupkg"
+        PACK_ARGS="$PACK_ARGS -p:Version=$OUT_VERSION"
 
         # Add target framework filter if specified (for platform matrix builds)
-        TARGET_FRAMEWORKS="${{ inputs.target-frameworks }}"
+        TARGET_FRAMEWORKS="$INPUT_TARGET_FRAMEWORKS"
         if [ -n "$TARGET_FRAMEWORKS" ]; then
           echo "Packing only specified frameworks: $TARGET_FRAMEWORKS"
           PACK_ARGS="$PACK_ARGS -p:TargetFrameworks=\"$TARGET_FRAMEWORKS\""
         fi
 
         # Add symbol package option
-        if [ "${{ inputs.include-symbols }}" = "true" ]; then
+        if [ "$INPUT_INCLUDE_SYMBOLS" = "true" ]; then
           PACK_ARGS="$PACK_ARGS --include-symbols -p:SymbolPackageFormat=snupkg"
         fi
 
         # Add source link
-        if [ "${{ inputs.include-source }}" = "true" ]; then
+        if [ "$INPUT_INCLUDE_SOURCE" = "true" ]; then
           PACK_ARGS="$PACK_ARGS -p:IncludeSymbols=true -p:EmbedUntrackedSources=true"
         fi
 
         # Add deterministic build
-        if [ "${{ inputs.deterministic-build }}" = "true" ]; then
+        if [ "$INPUT_DETERMINISTIC_BUILD" = "true" ]; then
           PACK_ARGS="$PACK_ARGS -p:Deterministic=true -p:ContinuousIntegrationBuild=true"
         fi
 
@@ -664,15 +706,17 @@ runs:
           PACK_ARGS="$PACK_ARGS -p:EnableWindowsTargeting=true"
         fi
 
-        # Caller-supplied MSBuild properties (e.g., -p:KiotaSkip=true, -p:PackAsTool=false)
-        EXTRA_PROPS="${{ inputs.extra-msbuild-properties }}"
+        # Caller-supplied MSBuild properties (e.g., -p:KiotaSkip=true, -p:PackAsTool=false).
+        # MSBuild reads the quotes in -p:Name="a;b" itself; the escaped form \" stays accepted.
+        QUOTE='"'
+        EXTRA_PROPS="${INPUT_EXTRA_MSBUILD_PROPERTIES//\\$QUOTE/$QUOTE}"
         if [ -n "$EXTRA_PROPS" ]; then
           PACK_ARGS="$PACK_ARGS $EXTRA_PROPS"
         fi
 
-        echo "Pack command: dotnet pack ${{ inputs.project-path }} $PACK_ARGS"
+        echo "Pack command: dotnet pack $INPUT_PROJECT_PATH $PACK_ARGS"
 
-        dotnet pack "${{ inputs.project-path }}" $PACK_ARGS
+        dotnet pack "$INPUT_PROJECT_PATH" $PACK_ARGS
 
         # Find ALL generated packages (not just the first one)
         NUPKG_FILES=$(find nupkg -name "*.nupkg" ! -name "*.symbols.nupkg" 2>/dev/null | sort)
@@ -724,10 +768,12 @@ runs:
       if: success() && inputs.create-package == 'true' && steps.pack.outputs.package-path != ''
       shell: bash
       working-directory: ${{ inputs.working-directory }}
+      env:
+        OUT_PACK_PACKAGE_PATH: ${{ steps.pack.outputs.package-path }}
       run: |
         echo "Validating NuGet package..."
 
-        PACKAGE_PATH="${{ steps.pack.outputs.package-path }}"
+        PACKAGE_PATH="$OUT_PACK_PACKAGE_PATH"
 
         # List package contents
         echo ""
@@ -746,9 +792,14 @@ runs:
       if: success() && inputs.push-to-nuget == 'true' && steps.pack.outputs.package-path != ''
       shell: bash
       working-directory: ${{ inputs.working-directory }}
+      env:
+        INPUT_SIGN_ASSEMBLY: ${{ inputs.sign-assembly }}
+        OUT_SNK_SETUP_SIGNING_AVAILABLE: ${{ steps.snk-setup.outputs.signing-available }}
+        INPUT_SKIP_DUPLICATE: ${{ inputs.skip-duplicate }}
+        INPUT_NUGET_API_KEY: ${{ inputs.nuget-api-key }}
       run: |
         # Prevent publishing unsigned packages when signing was explicitly requested
-        if [ "${{ inputs.sign-assembly }}" = "true" ] && [ "${{ steps.snk-setup.outputs.signing-available }}" != "true" ]; then
+        if [ "$INPUT_SIGN_ASSEMBLY" = "true" ] && [ "$OUT_SNK_SETUP_SIGNING_AVAILABLE" != "true" ]; then
           echo "::error title=Unsigned Package Blocked::sign-assembly was requested but the signing key was unavailable. Refusing to publish unsigned packages to NuGet.org."
           exit 1
         fi
@@ -758,15 +809,15 @@ runs:
         # Determine push arguments
         PUSH_ARGS="--source https://api.nuget.org/v3/index.json"
 
-        if [ "${{ inputs.skip-duplicate }}" = "true" ]; then
+        if [ "$INPUT_SKIP_DUPLICATE" = "true" ]; then
           PUSH_ARGS="$PUSH_ARGS --skip-duplicate"
         fi
 
         # API key only. The former "Trusted Publishing" fallback pushed with the
         # placeholder key 'az', which nuget.org always rejects. Trusted Publishing
         # runs in the caller's own job: .github/actions/nuget-trusted-publish.
-        if [ -n "${{ inputs.nuget-api-key }}" ]; then
-          PUSH_ARGS="$PUSH_ARGS --api-key ${{ inputs.nuget-api-key }}"
+        if [ -n "$INPUT_NUGET_API_KEY" ]; then
+          PUSH_ARGS="$PUSH_ARGS --api-key $INPUT_NUGET_API_KEY"
         else
           echo "::error title=No NuGet.org API key::push-to-nuget is true but nuget-api-key is empty. This action has no Trusted Publishing login - pass nuget-api-key, or push with .github/actions/nuget-trusted-publish (OIDC) from your own workflow's job."
           exit 1
@@ -833,9 +884,12 @@ runs:
       working-directory: ${{ inputs.working-directory }}
       env:
         GITHUB_TOKEN: ${{ inputs.github-token }}
+        INPUT_SIGN_ASSEMBLY: ${{ inputs.sign-assembly }}
+        OUT_SNK_SETUP_SIGNING_AVAILABLE: ${{ steps.snk-setup.outputs.signing-available }}
+        INPUT_SKIP_DUPLICATE: ${{ inputs.skip-duplicate }}
       run: |
         # Prevent publishing unsigned packages when signing was explicitly requested
-        if [ "${{ inputs.sign-assembly }}" = "true" ] && [ "${{ steps.snk-setup.outputs.signing-available }}" != "true" ]; then
+        if [ "$INPUT_SIGN_ASSEMBLY" = "true" ] && [ "$OUT_SNK_SETUP_SIGNING_AVAILABLE" != "true" ]; then
           echo "::error title=Unsigned Package Blocked::sign-assembly was requested but the signing key was unavailable. Refusing to publish unsigned packages to GitHub Packages."
           exit 1
         fi
@@ -849,7 +903,7 @@ runs:
         # Determine push arguments
         PUSH_ARGS="--source $GITHUB_NUGET_SOURCE --api-key $GITHUB_TOKEN"
 
-        if [ "${{ inputs.skip-duplicate }}" = "true" ]; then
+        if [ "$INPUT_SKIP_DUPLICATE" = "true" ]; then
           PUSH_ARGS="$PUSH_ARGS --skip-duplicate"
         fi
 
@@ -931,6 +985,28 @@ runs:
     - name: Build Summary
       if: always() && inputs.generate-summary == 'true'
       shell: bash
+      env:
+        INPUT_PROJECT_PATH: ${{ inputs.project-path }}
+        INPUT_CONFIGURATION: ${{ inputs.configuration }}
+        OUT_VERSION: ${{ steps.version.outputs.version }}
+        OUT_VERSION_VERSION_SOURCE: ${{ steps.version.outputs.version-source }}
+        BUILD_STATUS: ${{ steps.build.outputs.succeeded == 'true' && '✅ Success' || '❌ Failed' }}
+        INPUT_RUN_TESTS: ${{ inputs.run-tests }}
+        OUT_TEST_SKIPPED: ${{ steps.test.outputs.skipped }}
+        TEST_STATUS: ${{ steps.test.outputs.passed == 'true' && '✅ Passed' || '❌ Failed' }}
+        OUT_TEST_COVERAGE: ${{ steps.test.outputs.coverage }}
+        INPUT_CREATE_PACKAGE: ${{ inputs.create-package }}
+        OUT_PACK_PACKAGE_COUNT: ${{ steps.pack.outputs.package-count }}
+        OUT_PACK_PACKAGE_NAME: ${{ steps.pack.outputs.package-name }}
+        INPUT_SIGN_ASSEMBLY: ${{ inputs.sign-assembly }}
+        OUT_SNK_SETUP_SIGNING_AVAILABLE: ${{ steps.snk-setup.outputs.signing-available }}
+        SYMBOLS_STATUS: ${{ steps.pack.outputs.symbols-path != '' && '✅ Included' || '⚪ Not included' }}
+        INPUT_PUSH_TO_NUGET: ${{ inputs.push-to-nuget }}
+        OUT_PUSH_NUGET_PUSHED: ${{ steps.push-nuget.outputs.pushed }}
+        OUT_PUSH_NUGET_PUSHED_COUNT: ${{ steps.push-nuget.outputs.pushed-count }}
+        INPUT_PUSH_TO_GITHUB: ${{ inputs.push-to-github }}
+        OUT_PUSH_GITHUB_PUSHED: ${{ steps.push-github.outputs.pushed }}
+        OUT_PUSH_GITHUB_PUSHED_COUNT: ${{ steps.push-github.outputs.pushed-count }}
       run: |
         echo "## .NET NuGet Build Summary" >> "$GITHUB_STEP_SUMMARY"
         echo "" >> "$GITHUB_STEP_SUMMARY"
@@ -938,54 +1014,54 @@ runs:
         echo "### Build Details" >> "$GITHUB_STEP_SUMMARY"
         echo "| Property | Value |" >> "$GITHUB_STEP_SUMMARY"
         echo "|----------|-------|" >> "$GITHUB_STEP_SUMMARY"
-        echo "| **Project** | \`${{ inputs.project-path }}\` |" >> "$GITHUB_STEP_SUMMARY"
-        echo "| **Configuration** | \`${{ inputs.configuration }}\` |" >> "$GITHUB_STEP_SUMMARY"
-        echo "| **Version** | \`${{ steps.version.outputs.version }}\` |" >> "$GITHUB_STEP_SUMMARY"
-        echo "| **Version Source** | ${{ steps.version.outputs.version-source }} |" >> "$GITHUB_STEP_SUMMARY"
-        echo "| **Build Status** | ${{ steps.build.outputs.succeeded == 'true' && '✅ Success' || '❌ Failed' }} |" >> "$GITHUB_STEP_SUMMARY"
+        echo "| **Project** | \`$INPUT_PROJECT_PATH\` |" >> "$GITHUB_STEP_SUMMARY"
+        echo "| **Configuration** | \`$INPUT_CONFIGURATION\` |" >> "$GITHUB_STEP_SUMMARY"
+        echo "| **Version** | \`$OUT_VERSION\` |" >> "$GITHUB_STEP_SUMMARY"
+        echo "| **Version Source** | $OUT_VERSION_VERSION_SOURCE |" >> "$GITHUB_STEP_SUMMARY"
+        echo "| **Build Status** | $BUILD_STATUS |" >> "$GITHUB_STEP_SUMMARY"
         echo "" >> "$GITHUB_STEP_SUMMARY"
 
-        if [ "${{ inputs.run-tests }}" = "true" ]; then
+        if [ "$INPUT_RUN_TESTS" = "true" ]; then
           echo "### Test Results" >> "$GITHUB_STEP_SUMMARY"
           echo "| Property | Value |" >> "$GITHUB_STEP_SUMMARY"
           echo "|----------|-------|" >> "$GITHUB_STEP_SUMMARY"
-          if [ "${{ steps.test.outputs.skipped }}" = "true" ]; then
+          if [ "$OUT_TEST_SKIPPED" = "true" ]; then
             echo "| **Status** | ⏭️ Skipped (no test projects found) |" >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "| **Status** | ${{ steps.test.outputs.passed == 'true' && '✅ Passed' || '❌ Failed' }} |" >> "$GITHUB_STEP_SUMMARY"
-            echo "| **Coverage** | ${{ steps.test.outputs.coverage }}% |" >> "$GITHUB_STEP_SUMMARY"
+            echo "| **Status** | $TEST_STATUS |" >> "$GITHUB_STEP_SUMMARY"
+            echo "| **Coverage** | $OUT_TEST_COVERAGE% |" >> "$GITHUB_STEP_SUMMARY"
           fi
           echo "" >> "$GITHUB_STEP_SUMMARY"
         fi
 
-        if [ "${{ inputs.create-package }}" = "true" ]; then
+        if [ "$INPUT_CREATE_PACKAGE" = "true" ]; then
           echo "### Packages" >> "$GITHUB_STEP_SUMMARY"
           echo "| Property | Value |" >> "$GITHUB_STEP_SUMMARY"
           echo "|----------|-------|" >> "$GITHUB_STEP_SUMMARY"
-          PACKAGE_COUNT="${{ steps.pack.outputs.package-count }}"
+          PACKAGE_COUNT="$OUT_PACK_PACKAGE_COUNT"
           if [ "$PACKAGE_COUNT" -gt 1 ]; then
             echo "| **Package Count** | $PACKAGE_COUNT packages |" >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "| **Package** | \`${{ steps.pack.outputs.package-name }}\` |" >> "$GITHUB_STEP_SUMMARY"
+            echo "| **Package** | \`$OUT_PACK_PACKAGE_NAME\` |" >> "$GITHUB_STEP_SUMMARY"
           fi
-          if [ "${{ inputs.sign-assembly }}" = "true" ] && [ "${{ steps.snk-setup.outputs.signing-available }}" = "false" ]; then
+          if [ "$INPUT_SIGN_ASSEMBLY" = "true" ] && [ "$OUT_SNK_SETUP_SIGNING_AVAILABLE" = "false" ]; then
             echo "| **Signed** | ⚠️ Skipped (no key available) |" >> "$GITHUB_STEP_SUMMARY"
-          elif [ "${{ inputs.sign-assembly }}" = "true" ]; then
+          elif [ "$INPUT_SIGN_ASSEMBLY" = "true" ]; then
             echo "| **Signed** | ✅ Yes |" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "| **Signed** | ⚪ No |" >> "$GITHUB_STEP_SUMMARY"
           fi
-          echo "| **Symbols** | ${{ steps.pack.outputs.symbols-path != '' && '✅ Included' || '⚪ Not included' }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Symbols** | $SYMBOLS_STATUS |" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
         fi
 
         echo "### Publishing" >> "$GITHUB_STEP_SUMMARY"
         echo "| Target | Status |" >> "$GITHUB_STEP_SUMMARY"
         echo "|--------|--------|" >> "$GITHUB_STEP_SUMMARY"
-        if [ "${{ inputs.push-to-nuget }}" != "true" ]; then
+        if [ "$INPUT_PUSH_TO_NUGET" != "true" ]; then
           echo "| **NuGet.org** | ⚪ Disabled |" >> "$GITHUB_STEP_SUMMARY"
-        elif [ "${{ steps.push-nuget.outputs.pushed }}" = "true" ]; then
-          NUGET_COUNT="${{ steps.push-nuget.outputs.pushed-count }}"
+        elif [ "$OUT_PUSH_NUGET_PUSHED" = "true" ]; then
+          NUGET_COUNT="$OUT_PUSH_NUGET_PUSHED_COUNT"
           if [ -n "$NUGET_COUNT" ] && [ "$NUGET_COUNT" -gt 1 ]; then
             echo "| **NuGet.org** | ✅ Published ($NUGET_COUNT packages) |" >> "$GITHUB_STEP_SUMMARY"
           else
@@ -994,10 +1070,10 @@ runs:
         else
           echo "| **NuGet.org** | ❌ Failed |" >> "$GITHUB_STEP_SUMMARY"
         fi
-        if [ "${{ inputs.push-to-github }}" != "true" ]; then
+        if [ "$INPUT_PUSH_TO_GITHUB" != "true" ]; then
           echo "| **GitHub Packages** | ⚪ Disabled |" >> "$GITHUB_STEP_SUMMARY"
-        elif [ "${{ steps.push-github.outputs.pushed }}" = "true" ]; then
-          GITHUB_COUNT="${{ steps.push-github.outputs.pushed-count }}"
+        elif [ "$OUT_PUSH_GITHUB_PUSHED" = "true" ]; then
+          GITHUB_COUNT="$OUT_PUSH_GITHUB_PUSHED_COUNT"
           if [ -n "$GITHUB_COUNT" ] && [ "$GITHUB_COUNT" -gt 1 ]; then
             echo "| **GitHub Packages** | ✅ Published ($GITHUB_COUNT packages) |" >> "$GITHUB_STEP_SUMMARY"
           else
