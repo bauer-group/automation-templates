@@ -196,6 +196,7 @@ jobs:
 | **issue-automation.yml** | Issue/PR Events | modules-issue-automation | Issue Management |
 | **backup-roundtrip-selftest.yml** | PR/Push (Modul + Fixture) | modules-backup-roundtrip-test | Self-Test des Backup-Round-Trip-Moduls |
 | **workflow-validation.yml** | PR/Push (Workflows, Actions, Beispiele, Markdown) | modules-validate-workflows | actionlint, Step-Tests, workflow-audit, Markdown-Links |
+| **actionlint-update.yml** | Wöchentlich, Workflow Dispatch | tools/actionlint_update.py | Meldet ein neueres actionlint-Release als den Default von modules-validate-workflows in einem Issue |
 
 ### Reusable Workflows
 | Workflow | Type | Hauptfunktionen | Plattformen |

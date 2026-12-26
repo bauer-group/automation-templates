@@ -20,6 +20,7 @@ on:
       - 'tools/deploy-config.yml'
       - 'tools/check_example_calls.py'
       - 'tools/check_markdown_links.py'
+      - 'tools/actionlint_update.py'
       - 'tools/tests/**'
       - '**/*.md'
       - '**/*.MD'
@@ -35,6 +36,7 @@ on:
       - 'tools/deploy-config.yml'
       - 'tools/check_example_calls.py'
       - 'tools/check_markdown_links.py'
+      - 'tools/actionlint_update.py'
       - 'tools/tests/**'
       - '**/*.md'
       - '**/*.MD'
@@ -400,6 +402,13 @@ jobs:
       - name: "🧪 validate-workflows: actionlint is installed only with a matching checksum"
         shell: bash
         run: bash .github/workflows/tests/validate-workflows-install.test.sh
+
+      # The weekly check for a newer actionlint release writes to the issue tracker
+      # unattended. Pins one issue per release, no reaction to a declined or an
+      # incomplete one, and that a new release never fails the run.
+      - name: "🧪 actionlint-update: one issue, and only for a newer release"
+        shell: bash
+        run: python3 -I tools/tests/test_actionlint_update.py
 
       # zephyr-build's hardware-test job started for esp32 and nrf boards even after
       # a failed build (|| binds looser than &&) and for any matching board unasked,

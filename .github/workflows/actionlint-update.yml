@@ -1,0 +1,40 @@
+name: "🔄 actionlint Update"
+
+# modules-validate-workflows.yml pins the actionlint release its callers get. This
+# looks for a newer one once a week and reports it in a single issue; see
+# tools/actionlint_update.py. It changes nothing itself: the new release may have
+# findings, and raising the default reaches every caller at once.
+
+on:
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: actionlint-update
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: "🔄 Check for a newer release"
+    if: github.repository == 'bauer-group/automation-templates'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: "📥 Checkout Repository"
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: "🔄 Compare the default with the latest release"
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: python3 -I tools/actionlint_update.py
