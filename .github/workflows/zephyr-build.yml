@@ -1,0 +1,1066 @@
+# Reusable workflow: build, test, simulate and sign firmware with Zephyr.
+#
+# The application repository is the west manifest repository: west.yml names the version of
+# Zephyr, and nothing else does. The private signing key never comes near the code of the
+# project: the build gets only the public key, a separate job signs.
+#
+# Documentation: docs/workflows/zephyr-build.md
+# Example that runs on every change: demos/zephyr with .github/workflows/demo-zephyr.yml
+name: "⚡ Zephyr Build"
+
+on:
+  workflow_call:
+    inputs:
+      # What to build
+      boards:
+        description: 'JSON list of boards, for example ["nucleo_f767zi"] or ["nrf5340dk/nrf5340/cpuapp"]'
+        type: string
+        required: true
+      configs:
+        description: 'JSON list of configurations. default: prj.conf only. Any other name adds <name>.conf of the application'
+        type: string
+        required: false
+        default: '["default"]'
+      application-path:
+        description: 'Directory of the application, relative to project-path'
+        type: string
+        required: false
+        default: 'app'
+      toolchains:
+        description: 'JSON list of the GNU toolchains of the Zephyr SDK that the boards need'
+        type: string
+        required: false
+        default: '["arm-zephyr-eabi"]'
+      west-manifest:
+        description: 'West manifest that names the version of Zephyr, relative to project-path'
+        type: string
+        required: false
+        default: 'west.yml'
+      mcuboot:
+        description: 'Build the bootloader MCUboot, too, and one image with bootloader and application for the first flash'
+        type: boolean
+        required: false
+        default: false
+
+      # The same in all firmware templates, see docs/workflows/embedded-overview.md
+      project-path:
+        description: 'Directory of the firmware project in the repository. Every other path is relative to it'
+        type: string
+        required: false
+        default: '.'
+      project-name:
+        description: 'Name in file and artifact names: letters, digits, dot, underscore, hyphen, at most 64. Empty: last part of project-path, or the repository name'
+        type: string
+        required: false
+        default: ''
+      version:
+        description: 'Firmware version, for example 1.4.0. Empty: the tag without v, otherwise a development version'
+        type: string
+        required: false
+        default: ''
+      build-args:
+        description: 'Extra CMake arguments. Quotes group words, nothing is executed'
+        type: string
+        required: false
+        default: ''
+      pre-build-command:
+        description: 'Command to run in project-path before each build and test, for example a code generator'
+        type: string
+        required: false
+        default: ''
+      host-tests:
+        description: 'Host tests to run. ESP32 and Zephyr: directory, relative to project-path. STM32: CMake preset. PlatformIO: JSON list of environments. Empty: none'
+        type: string
+        required: false
+        default: ''
+      coverage-minimum:
+        description: 'Minimum line coverage of the host tests in percent. 0: report only'
+        type: number
+        required: false
+        default: 0
+      simulation-tests:
+        description: 'Test file or directory for the simulator, relative to project-path. Empty: none'
+        type: string
+        required: false
+        default: ''
+      simulation-builds:
+        description: 'JSON list of the build names to simulate. Empty list: all'
+        type: string
+        required: false
+        default: '[]'
+      size-budget:
+        description: 'One limit per line, for example FLASH=90%, RAM=60K or Debug/FLASH=98%. Over the limit fails the build'
+        type: string
+        required: false
+        default: ''
+      static-analysis:
+        description: 'Run cppcheck on the files of the project. Errors and warnings fail the build'
+        type: boolean
+        required: false
+        default: true
+      static-analysis-exclude:
+        description: 'Files that the static analysis leaves out: one pattern per line, relative to project-path'
+        type: string
+        required: false
+        default: ''
+      sbom:
+        description: 'Create a software bill of materials (SBOM) for each build'
+        type: boolean
+        required: false
+        default: true
+      signing-public-key:
+        description: 'Public key as a PEM file, relative to project-path, or as PEM text. Not empty: release builds are signed'
+        type: string
+        required: false
+        default: ''
+      signing-environment:
+        description: 'GitHub environment of the signing job, for approvals and environment secrets'
+        type: string
+        required: false
+        default: ''
+      submodules:
+        description: 'Submodules to check out: recursive, true or false'
+        type: string
+        required: false
+        default: 'recursive'
+      artifact-retention-days:
+        description: 'Days to keep the uploaded artifacts'
+        type: number
+        required: false
+        default: 30
+      runs-on:
+        description: 'Runner label, or a JSON array of labels'
+        type: string
+        required: false
+        default: 'ubuntu-24.04'
+      timeout-minutes:
+        description: 'Time limit in minutes for each build, test and simulation job'
+        type: number
+        required: false
+        default: 45
+    secrets:
+      FIRMWARE_SIGNING_KEY_PEM:
+        description: 'Private key (ECDSA P-256, PEM) that belongs to signing-public-key. Only the signing job reads it'
+        required: false
+    outputs:
+      version:
+        description: 'Version in the firmware'
+        value: ${{ jobs.prepare.outputs.version }}
+      project:
+        description: 'Project name in file and artifact names'
+        value: ${{ jobs.prepare.outputs.project }}
+      builds:
+        description: 'JSON list of the build names, for example ["nucleo_f767zi-release"]'
+        value: ${{ jobs.prepare.outputs.builds }}
+      release-build:
+        description: 'true if a version was given or a tag was pushed, and the event is no pull request'
+        value: ${{ jobs.prepare.outputs.release-build }}
+      artifact-pattern:
+        description: 'Pattern of the firmware artifacts, for firmware-release.yml'
+        value: ${{ jobs.prepare.outputs.artifact-pattern }}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  RENODE_VERSION: '1.17.1'
+
+jobs:
+  prepare:
+    name: "🔧 Prepare"
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      project: ${{ steps.plan.outputs.project }}
+      builds: ${{ steps.plan.outputs.builds }}
+      release-build: ${{ steps.plan.outputs.release-build }}
+      artifact-pattern: ${{ steps.plan.outputs.artifact-pattern }}
+      commit: ${{ steps.plan.outputs.commit }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+      simulation-matrix: ${{ steps.plan.outputs.simulation-matrix }}
+      public-key: ${{ steps.plan.outputs.public-key }}
+    steps:
+      - name: "🧹 Clean Working Directories"
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf firmware-tools-checkout firmware-build firmware-out firmware-simulation firmware-reports \
+            firmware-baseline firmware-cache firmware-in firmware-release
+      - name: "📥 Checkout Repository"
+        uses: actions/checkout@v7
+        with:
+          submodules: ${{ inputs.submodules }}
+          persist-credentials: false
+
+      - name: "🧰 Get Firmware Tools"
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: firmware-tools-checkout
+          sparse-checkout: .github/firmware
+          persist-credentials: false
+
+      - name: "🧰 Load Firmware Tools"
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf "$RUNNER_TEMP/firmware-tools"
+          mv firmware-tools-checkout "$RUNNER_TEMP/firmware-tools"
+          echo "FIRMWARE_TOOLS=$RUNNER_TEMP/firmware-tools/.github/firmware" >> "$GITHUB_ENV"
+      - name: "🔧 Plan Build"
+        id: plan
+        env:
+          INPUT_PROJECT_PATH: ${{ inputs.project-path }}
+          INPUT_PROJECT_NAME: ${{ inputs.project-name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_BOARDS: ${{ inputs.boards }}
+          INPUT_CONFIGS: ${{ inputs.configs }}
+          INPUT_APPLICATION_PATH: ${{ inputs.application-path }}
+          INPUT_WEST_MANIFEST: ${{ inputs.west-manifest }}
+          INPUT_TOOLCHAINS: ${{ inputs.toolchains }}
+          INPUT_MCUBOOT: ${{ inputs.mcuboot }}
+          INPUT_HOST_TESTS: ${{ inputs.host-tests }}
+          INPUT_SIMULATION_TESTS: ${{ inputs.simulation-tests }}
+          INPUT_SIMULATION_BUILDS: ${{ inputs.simulation-builds }}
+          INPUT_SIZE_BUDGET: ${{ inputs.size-budget }}
+          INPUT_SIGNING_PUBLIC_KEY: ${{ inputs.signing-public-key }}
+        run: |
+          set -euo pipefail
+          python3 -I "$FIRMWARE_TOOLS/firmware.py" zephyr-project
+          python3 -I "$FIRMWARE_TOOLS/firmware.py" plan --platform zephyr --config-env INPUT_CONFIGS \
+            --target-env INPUT_BOARDS --target-pattern '[a-z0-9_]+(@[A-Za-z0-9._]+)?(/[a-z0-9_]+)*'
+
+  build:
+    name: "🏗️ Build (${{ matrix.target }} · ${{ matrix.config }})"
+    needs: prepare
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    env:
+      FIRMWARE_VERSION: ${{ needs.prepare.outputs.version }}
+      FIRMWARE_PROJECT: ${{ needs.prepare.outputs.project }}
+      FIRMWARE_COMMIT: ${{ needs.prepare.outputs.commit }}
+      FIRMWARE_BUILD: ${{ matrix.id }}
+      FIRMWARE_PUBLIC_KEY: ${{ needs.prepare.outputs.public-key }}
+      CCACHE_COMPILERCHECK: content
+      CCACHE_MAXSIZE: 400M
+      # Zephyr 4.5 drops the ccache of Ubuntu 24.04 without a message unless this is set
+      CCACHE_IGNOREOPTIONS: '-specs=* --specs=*'
+    steps:
+      - name: "🧹 Clean Working Directories"
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf firmware-tools-checkout firmware-build firmware-out firmware-simulation firmware-reports \
+            firmware-baseline firmware-cache firmware-in firmware-release
+      - name: "📥 Checkout Repository"
+        uses: actions/checkout@v7
+        with:
+          path: repo
+          submodules: ${{ inputs.submodules }}
+          persist-credentials: false
+
+      - name: "🧰 Get Firmware Tools"
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: firmware-tools-checkout
+          sparse-checkout: .github/firmware
+          persist-credentials: false
+
+      - name: "🧰 Load Firmware Tools"
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf "$RUNNER_TEMP/firmware-tools"
+          mv firmware-tools-checkout "$RUNNER_TEMP/firmware-tools"
+          echo "FIRMWARE_TOOLS=$RUNNER_TEMP/firmware-tools/.github/firmware" >> "$GITHUB_ENV"
+      # Zephyr, its modules and the project lie side by side. The manifest of the project
+      # names the version of Zephyr, and Zephyr names the version of the SDK.
+      - name: "🧰 Set Up Zephyr Workspace"
+        id: west
+        env:
+          INPUT_PROJECT_PATH: ${{ inputs.project-path }}
+          INPUT_WEST_MANIFEST: ${{ inputs.west-manifest }}
+          INPUT_TOOLCHAINS: ${{ inputs.toolchains }}
+          INPUT_MCUBOOT: ${{ inputs.mcuboot }}
+        run: |
+          set -euo pipefail
+          # g++ and python3-dev: one package of Zephyr's list is compiled. gcc-multilib: native_sim has 32 bit
+          bash "$FIRMWARE_TOOLS/apt-install.sh" ccache cppcheck device-tree-compiler g++ gcc-multilib gperf \
+            ninja-build python3-dev python3-venv
+
+          # A left-over .west of an earlier run on the same machine stops "west init"
+          rm -rf .west
+          python3 -m venv --clear "$RUNNER_TEMP/zephyr"
+          export PATH="$RUNNER_TEMP/zephyr/bin:$PATH"
+          pip install --quiet --require-hashes -r "$FIRMWARE_TOOLS/requirements/west.txt"
+          west init -l --mf "$INPUT_PROJECT_PATH/$INPUT_WEST_MANIFEST" repo
+          west update -o=--depth=1 -n
+          [ -f zephyr/SDK_VERSION ] || { echo "::error title=West manifest::$INPUT_WEST_MANIFEST loads no Zephyr into the folder zephyr."; exit 1; }
+
+          # Zephyr's own list has no imgtool. The second list adds only what MCUboot needs, without
+          # its dependencies, so that it cannot replace a version that Zephyr has chosen.
+          pip install --quiet --require-hashes -r zephyr/scripts/requirements-actions.txt
+          [ "$INPUT_MCUBOOT" != true ] || pip install --quiet --no-deps --require-hashes \
+            -r "$FIRMWARE_TOOLS/requirements/zephyr-mcuboot.txt"
+          pip check
+
+          SDK="$(cat zephyr/SDK_VERSION)"
+          python3 -I "$FIRMWARE_TOOLS/firmware.py" zephyr-sdk --version "$SDK"
+          echo "zephyr-version=$(west list -f '{revision}' zephyr)" >> "$GITHUB_OUTPUT"
+          echo "$RUNNER_TEMP/zephyr/bin" >> "$GITHUB_PATH"
+          {
+            echo "FIRMWARE_PROJECT_DIR=$(realpath "repo/$INPUT_PROJECT_PATH")"
+            echo "ZEPHYR_SDK_INSTALL_DIR=$RUNNER_TEMP/zephyr-sdk-$SDK"
+            echo "CCACHE_DIR=$GITHUB_WORKSPACE/firmware-cache/ccache"
+          } >> "$GITHUB_ENV"
+
+      - name: "💾 Restore Zephyr SDK Archives"
+        id: sdk-cache
+        if: steps.west.outputs.sdk-key != ''
+        uses: actions/cache/restore@v6
+        with:
+          path: firmware-cache/dl
+          key: ${{ steps.west.outputs.sdk-key }}
+
+      - name: "🧰 Install Zephyr SDK"
+        id: sdk
+        env:
+          INPUT_TOOLCHAINS: ${{ inputs.toolchains }}
+          WEST_SDK_VERSION: ${{ steps.west.outputs.sdk-version }}
+        run: |
+          set -euo pipefail
+          # Checks the archives, whether they were just loaded or come from the cache
+          python3 -I "$FIRMWARE_TOOLS/firmware.py" zephyr-sdk --version "$WEST_SDK_VERSION" --dest firmware-cache/dl
+          rm -rf "$ZEPHYR_SDK_INSTALL_DIR"
+          tar -xJf firmware-cache/dl/zephyr-sdk-*.tar.xz -C "$RUNNER_TEMP"
+          mkdir -p "$ZEPHYR_SDK_INSTALL_DIR/gnu"
+          for ARCHIVE in firmware-cache/dl/toolchain_gnu_*.tar.xz; do
+            tar -xJf "$ARCHIVE" -C "$ZEPHYR_SDK_INSTALL_DIR/gnu"
+          done
+      - name: "💾 Save Zephyr SDK Archives"
+        if: steps.west.outputs.sdk-key != '' && steps.sdk-cache.outputs.cache-hit != 'true' && github.ref_type == 'branch' && (github.event_name == 'schedule' || (contains(fromJSON('["push","workflow_dispatch"]'), github.event_name) && github.ref_name == github.event.repository.default_branch))
+        uses: actions/cache/save@v6
+        with:
+          path: firmware-cache/dl
+          key: ${{ steps.west.outputs.sdk-key }}
+
+      - name: "💾 Restore Compiler Cache"
+        uses: actions/cache/restore@v6
+        with:
+          path: firmware-cache/ccache
+          key: firmware-ccache/zephyr/${{ steps.west.outputs.sdk-version }}/${{ needs.prepare.outputs.project }}/${{ matrix.id }}/${{ github.sha }}
+          restore-keys: |
+            firmware-ccache/zephyr/${{ steps.west.outputs.sdk-version }}/${{ needs.prepare.outputs.project }}/${{ matrix.id }}/
+
+      - name: "💾 Restore Size Baseline"
+        uses: actions/cache/restore@v6
+        with:
+          path: firmware-baseline
+          key: firmware-size/${{ needs.prepare.outputs.project }}/${{ matrix.id }}/${{ github.sha }}
+          restore-keys: |
+            firmware-size/${{ needs.prepare.outputs.project }}/${{ matrix.id }}/
+
+      - name: "🔧 Pre-Build Command"
+        id: pre-build
+        if: inputs.pre-build-command != ''
+        env:
+          INPUT_PRE_BUILD_COMMAND: ${{ inputs.pre-build-command }}
+        run: |
+          # allow-in-run: $INPUT_PRE_BUILD_COMMAND - the input is the command to run
+          set -euo pipefail
+          cd "$FIRMWARE_PROJECT_DIR"
+          bash -c "$INPUT_PRE_BUILD_COMMAND"
+
+      - name: "🔧 Write Version"
+        id: write-version
+        env:
+          INPUT_APPLICATION_PATH: ${{ inputs.application-path }}
+        run: |
+          set -euo pipefail
+          APP="$(realpath "$FIRMWARE_PROJECT_DIR/$INPUT_APPLICATION_PATH")"
+          # Only in this job, never committed. A define for CMake would not reach the image version of MCUboot
+          python3 -I "$FIRMWARE_TOOLS/firmware.py" zephyr-version --version "$FIRMWARE_VERSION" --file "$APP/VERSION"
+          {
+            echo "FIRMWARE_APP=$APP"
+            # Sysbuild names the image after the directory of the application
+            echo "FIRMWARE_APP_BUILD=firmware-build/main/$(basename "$APP")"
+          } >> "$GITHUB_ENV"
+          mkdir -p firmware-build firmware-reports
+          ccache --zero-stats
+
+      - name: "🏗️ Build"
+        id: build
+        env:
+          INPUT_BUILD_ARGS: ${{ inputs.build-args }}
+          INPUT_MCUBOOT: ${{ inputs.mcuboot }}
+          MATRIX_TARGET: ${{ matrix.target }}
+          MATRIX_CONFIG: ${{ matrix.config }}
+        run: |
+          set -euo pipefail
+          # Quotes in build-args group words, nothing in it is run. The first xargs call fails on a
+          # quote that is not closed; the process substitution below it could not.
+          # A backslash at the end of a line joins it with the next one.
+          ARGS=${INPUT_BUILD_ARGS//$'\\\n'/}
+          printf '%s' "$ARGS" | xargs -r true
+          BUILD_ARGS=()
+          while IFS= read -r -d '' ARG; do BUILD_ARGS+=("$ARG"); done \
+            < <(printf '%s' "$ARGS" | xargs -r printf '%s\0')
+
+          CMAKE_ARGS=(-DCONFIG_BUILD_OUTPUT_META=y)
+          [ "$MATRIX_CONFIG" = default ] || CMAKE_ARGS+=("-DEXTRA_CONF_FILE=$MATRIX_CONFIG.conf")
+          if [ "$INPUT_MCUBOOT" = true ]; then
+            CMAKE_ARGS+=(-DSB_CONFIG_BOOTLOADER_MCUBOOT=y -DSB_CONFIG_MERGED_HEX_FILES=y)
+            if [ -n "$FIRMWARE_PUBLIC_KEY" ]; then
+              # Sysbuild wants a private key and refuses a public one. This one lives only in this job:
+              # the next step builds the bootloader again with the public key of the product.
+              imgtool keygen -k "$RUNNER_TEMP/ephemeral.pem" -t ecdsa-p256
+              CMAKE_ARGS+=(-DSB_CONFIG_BOOT_SIGNATURE_TYPE_ECDSA_P256=y
+                "-DSB_CONFIG_BOOT_SIGNATURE_KEY_FILE=\"$RUNNER_TEMP/ephemeral.pem\"")
+            fi
+          fi
+
+          # "west spdx" reads the answer to this query. Zephyr 4.4 does not ask by itself
+          mkdir -p firmware-reports "$FIRMWARE_APP_BUILD/.cmake/api/v1/query"
+          touch "$FIRMWARE_APP_BUILD/.cmake/api/v1/query/codemodel-v2"
+          if ! west build -d firmware-build/main -b "$MATRIX_TARGET" --sysbuild "$FIRMWARE_APP" -- \
+            "${CMAKE_ARGS[@]}" "${BUILD_ARGS[@]}" 2>&1 | tee firmware-reports/build.log; then
+            python3 -I "$FIRMWARE_TOOLS/firmware.py" zephyr-explain --log firmware-reports/build.log
+          fi
+
+      # The bootloader for the device: the same options, but only the public key
+      - name: "🔐 Build Bootloader with Public Key"
+        id: bootloader
+        if: needs.prepare.outputs.public-key != ''
+        env:
+          MATRIX_TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          MCUBOOT=firmware-build/main/mcuboot
+          printf '%s\n' "$FIRMWARE_PUBLIC_KEY" > "$RUNNER_TEMP/public.pem"
+          # .config.sysbuild holds everything that sysbuild sets for the bootloader, for example the swap mode
+          { grep -v '^CONFIG_BOOT_SIGNATURE_KEY_FILE=' "$MCUBOOT/zephyr/.config.sysbuild"
+            printf 'CONFIG_BOOT_SIGNATURE_KEY_FILE="%s"\n' "$RUNNER_TEMP/public.pem"
+          } > "$RUNNER_TEMP/mcuboot.conf"
+          CMAKE_ARGS=()
+          CONF="$RUNNER_TEMP/mcuboot.conf"
+          [ ! -f "$FIRMWARE_APP/sysbuild/mcuboot.conf" ] || CONF="$CONF;$FIRMWARE_APP/sysbuild/mcuboot.conf"
+          [ ! -f "$FIRMWARE_APP/sysbuild/mcuboot.overlay" ] ||
+            CMAKE_ARGS+=("-DEXTRA_DTC_OVERLAY_FILE=$FIRMWARE_APP/sysbuild/mcuboot.overlay")
+          west build -d firmware-build/mcuboot -b "$MATRIX_TARGET" --no-sysbuild bootloader/mcuboot/boot/zephyr -- \
+            "-DEXTRA_CONF_FILE=$CONF" "${CMAKE_ARGS[@]}"
+          python3 -I "$FIRMWARE_TOOLS/firmware.py" zephyr-bootloader --expected "$MCUBOOT" --built firmware-build/mcuboot
+
+      - name: "🔍 Verify"
+        id: verify
+        env:
+          INPUT_MCUBOOT: ${{ inputs.mcuboot }}
+        run: |
+          set -euo pipefail
+          python3 -I "$FIRMWARE_TOOLS/firmware.py" zephyr-app-version --expect-version "$FIRMWARE_VERSION" \
+            --header "$FIRMWARE_APP_BUILD/zephyr/include/generated/zephyr/app_version.h"
+          KEY=()
+          if [ -n "$FIRMWARE_PUBLIC_KEY" ]; then
+            printf '%s\n' "$FIRMWARE_PUBLIC_KEY" > "$RUNNER_TEMP/public.pem"
+            KEY=(--expect-public-key "$RUNNER_TEMP/public.pem")
+          fi
+          python3 -I "$FIRMWARE_TOOLS/firmware.py" zephyr-signing --build firmware-build --mcuboot "$INPUT_MCUBOOT" \
+            --out firmware-build/signing.json "${KEY[@]}"
+
+      - name: "📊 Measure Size"
+        id: size
+        run: |
+          set -euo pipefail
+          python3 -I "$FIRMWARE_TOOLS/firmware.py" size-elf --out firmware-build/size.json \
+            --elf "$FIRMWARE_APP_BUILD/zephyr/zephyr.elf" --map "$FIRMWARE_APP_BUILD/zephyr/zephyr.map"
+          BOOTLOADER=firmware-build/main/mcuboot/zephyr
+          [ ! -d "$BOOTLOADER" ] || python3 -I "$FIRMWARE_TOOLS/firmware.py" size-elf --image mcuboot \
+            --out firmware-build/size.json --elf "$BOOTLOADER/zephyr.elf" --map "$BOOTLOADER/zephyr.map"
+
+      - name: "📋 Create SBOM"
+        id: sbom
+        if: inputs.sbom
+        run: |
+          set -euo pipefail
+          # 2.3, because Zephyr 4.4 does not know 3.0
+          west spdx -d "$FIRMWARE_APP_BUILD" --spdx-version 2.3 -s firmware-build/spdx
+          python3 -m zipfile -c firmware-build/sbom.zip firmware-build/spdx/*.spdx
+
+      - name: "🛡️ Hardening Report"
+        id: hardening
+        run: |
+          set -euo pipefail
+          west build -d "$FIRMWARE_APP_BUILD" -t hardenconfig > firmware-reports/hardening.txt
+          COUNT="$(awk '/\| FAIL/ { count++ } END { print count + 0 }' firmware-reports/hardening.txt)"
+          echo "🛡️ $COUNT option(s) differ from Zephyr's recommendations for hardened firmware (hardening.txt in the reports)." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: "📦 Package"
+        id: package
+        env:
+          MATRIX_TARGET: ${{ matrix.target }}
+          MATRIX_CONFIG: ${{ matrix.config }}
+          WEST_ZEPHYR_VERSION: ${{ steps.west.outputs.zephyr-version }}
+          VERIFY_STATE: ${{ steps.verify.outputs.state }}
+        run: |
+          set -euo pipefail
+          A="$FIRMWARE_APP_BUILD/zephyr"
+          M=firmware-build/main/mcuboot/zephyr
+          COMPILER="$(grep -oE -m1 "$ZEPHYR_SDK_INSTALL_DIR/gnu/[^ ]+-g(cc|\+\+)" "$FIRMWARE_APP_BUILD/compile_commands.json" | sed -n 1p)"
+          echo "FIRMWARE_COMPILER=$COMPILER" >> "$GITHUB_ENV"
+
+          OPTIONS=(--file elf="$A/zephyr.elf" --file map="$A/zephyr.map" --file config="$A/.config")
+          # A development build is of use only with the signature that its bootloader accepts
+          NAME=zephyr
+          [ "$VERIFY_STATE" != dev ] || [ ! -f "$A/zephyr.signed.hex" ] || NAME=zephyr.signed
+          # Which formats exist depends on the board
+          [ ! -f "$A/$NAME.bin" ] || OPTIONS+=(--file app="$A/$NAME.bin")
+          [ ! -f "$A/$NAME.hex" ] || OPTIONS+=(--file app-hex="$A/$NAME.hex")
+          [ ! -f firmware-build/sbom.zip ] || OPTIONS+=(--file sbom=firmware-build/sbom.zip)
+          if [ "$VERIFY_STATE" = unsigned ]; then
+            M=firmware-build/mcuboot/zephyr
+            OPTIONS+=(--scheme mcuboot-ecdsa-p256 --public-key "$RUNNER_TEMP/public.pem"
+              --signing-parameters firmware-build/signing.json)
+          fi
+          if [ -d "$M" ]; then
+            OPTIONS+=(--file "bootloader=$M/zephyr.hex,image=mcuboot" --file "elf=$M/zephyr.elf,image=mcuboot"
+              --file "map=$M/zephyr.map,image=mcuboot" --file "config=$M/.config,image=mcuboot")
+            # One image for bootloader and application. Its application has the key of this run if a
+            # signature was requested, so then it is only for the simulator.
+            cp firmware-build/main/merged_*.hex firmware-build/factory.hex
+            [ "$VERIFY_STATE" = unsigned ] || OPTIONS+=(--file factory=firmware-build/factory.hex)
+          fi
+          python3 -I "$FIRMWARE_TOOLS/firmware.py" package --out firmware-out --platform zephyr \
+            --target "$MATRIX_TARGET" --config "$MATRIX_CONFIG" --framework "zephyr=$WEST_ZEPHYR_VERSION" \
+            --toolchain "$("$COMPILER" --version | sed -n 1p)" --signing "$VERIFY_STATE" \
+            --size firmware-build/size.json "${OPTIONS[@]}"
+
+      - name: "📤 Upload Firmware"
+        uses: actions/upload-artifact@v7
+        with:
+          # The release workflow collects firmware-…, so an unsigned build must not have that name
+          name: ${{ steps.verify.outputs.state == 'unsigned' && 'unsigned-' || '' }}firmware-${{ matrix.artifact }}
+          path: firmware-out/
+          if-no-files-found: error
+          retention-days: ${{ inputs.artifact-retention-days }}
+
+      - name: "📦 Prepare Simulation"
+        id: prepare-simulation
+        if: contains(fromJSON(needs.prepare.outputs.simulation-matrix).include.*.id, matrix.id)
+        run: |
+          set -euo pipefail
+          mkdir -p firmware-simulation
+          cp "$FIRMWARE_APP_BUILD/zephyr/zephyr.elf" firmware-simulation/app.elf
+          [ ! -f firmware-build/factory.hex ] || cp firmware-build/factory.hex firmware-simulation/
+
+      - name: "📤 Upload Simulation Files"
+        if: steps.prepare-simulation.outcome == 'success'
+        uses: actions/upload-artifact@v7
+        with:
+          name: simulation-${{ matrix.artifact }}
+          path: firmware-simulation/
+          if-no-files-found: error
+          retention-days: 3
+
+      - name: "📊 Write Summary"
+        id: summary
+        env:
+          INPUT_SIZE_BUDGET: ${{ inputs.size-budget }}
+        run: |
+          set -euo pipefail
+          ccache --print-stats > firmware-build/ccache.txt
+          "${FIRMWARE_COMPILER%-g*}-nm" -S --size-sort -t d "$FIRMWARE_APP_BUILD/zephyr/zephyr.elf" > firmware-build/symbols.txt
+          cp firmware-build/size.json firmware-reports/
+          FILE="$(find firmware-out -name '*-factory.hex' -printf '%f')"
+          [ -n "$FILE" ] || FILE="$FIRMWARE_PROJECT-$FIRMWARE_VERSION-$FIRMWARE_BUILD.hex"
+          python3 -I "$FIRMWARE_TOOLS/firmware.py" summary --dir firmware-out --baseline firmware-baseline/size.json \
+            --ccache firmware-build/ccache.txt --symbols firmware-build/symbols.txt \
+            --flash "probe-rs download --chip <chip> --binary-format hex $FILE"
+
+      - name: "📊 Check Size Budget"
+        id: size-budget
+        env:
+          INPUT_SIZE_BUDGET: ${{ inputs.size-budget }}
+        run: python3 -I "$FIRMWARE_TOOLS/firmware.py" check-size --size firmware-build/size.json --build "$FIRMWARE_BUILD" --check
+
+      - name: "🔍 Static Analysis"
+        id: static-analysis
+        if: inputs.static-analysis && !cancelled() && steps.package.outcome == 'success'
+        env:
+          INPUT_STATIC_ANALYSIS_EXCLUDE: ${{ inputs.static-analysis-exclude }}
+        run: |
+          set -euo pipefail
+          python3 -I "$FIRMWARE_TOOLS/firmware.py" compile-commands --in "$FIRMWARE_APP_BUILD/compile_commands.json" \
+            --root "$FIRMWARE_PROJECT_DIR" --out firmware-build/filtered.json
+          cppcheck --project=firmware-build/filtered.json --enable=warning,performance,portability \
+            --inline-suppr --xml --output-file=firmware-reports/cppcheck.xml
+          python3 -I "$FIRMWARE_TOOLS/firmware.py" findings --cppcheck-xml firmware-reports/cppcheck.xml
+
+      - name: "📤 Upload Reports"
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: reports-${{ needs.prepare.outputs.project }}@build@${{ matrix.id }}
+          path: firmware-reports/
+          retention-days: ${{ inputs.artifact-retention-days }}
+
+      - name: "💾 Save Compiler Cache"
+        if: github.ref_type == 'branch' && (github.event_name == 'schedule' || (contains(fromJSON('["push","workflow_dispatch"]'), github.event_name) && github.ref_name == github.event.repository.default_branch))
+        uses: actions/cache/save@v6
+        with:
+          path: firmware-cache/ccache
+          key: firmware-ccache/zephyr/${{ steps.west.outputs.sdk-version }}/${{ needs.prepare.outputs.project }}/${{ matrix.id }}/${{ github.sha }}
+
+      - name: "📊 Prepare Size Baseline"
+        id: size-baseline
+        run: |
+          set -euo pipefail
+          mkdir -p firmware-baseline
+          cp firmware-build/size.json firmware-baseline/size.json
+
+      - name: "💾 Save Size Baseline"
+        if: github.ref_type == 'branch' && (github.event_name == 'schedule' || (contains(fromJSON('["push","workflow_dispatch"]'), github.event_name) && github.ref_name == github.event.repository.default_branch))
+        uses: actions/cache/save@v6
+        with:
+          path: firmware-baseline
+          key: firmware-size/${{ needs.prepare.outputs.project }}/${{ matrix.id }}/${{ github.sha }}
+
+  host-tests:
+    name: "🧪 Host Tests"
+    needs: prepare
+    if: inputs.host-tests != ''
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    permissions:
+      contents: read
+    steps:
+      - name: "🧹 Clean Working Directories"
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf firmware-tools-checkout firmware-build firmware-out firmware-simulation firmware-reports \
+            firmware-baseline firmware-cache firmware-in firmware-release
+      - name: "📥 Checkout Repository"
+        uses: actions/checkout@v7
+        with:
+          path: repo
+          submodules: ${{ inputs.submodules }}
+          persist-credentials: false
+
+      - name: "🧰 Get Firmware Tools"
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: firmware-tools-checkout
+          sparse-checkout: .github/firmware
+          persist-credentials: false
+
+      - name: "🧰 Load Firmware Tools"
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf "$RUNNER_TEMP/firmware-tools"
+          mv firmware-tools-checkout "$RUNNER_TEMP/firmware-tools"
+          echo "FIRMWARE_TOOLS=$RUNNER_TEMP/firmware-tools/.github/firmware" >> "$GITHUB_ENV"
+      # Zephyr, its modules and the project lie side by side. The manifest of the project
+      # names the version of Zephyr, and Zephyr names the version of the SDK.
+      - name: "🧰 Set Up Zephyr Workspace"
+        id: west
+        env:
+          INPUT_PROJECT_PATH: ${{ inputs.project-path }}
+          INPUT_WEST_MANIFEST: ${{ inputs.west-manifest }}
+          INPUT_TOOLCHAINS: ${{ inputs.toolchains }}
+          INPUT_MCUBOOT: ${{ inputs.mcuboot }}
+        run: |
+          set -euo pipefail
+          # g++ and python3-dev: one package of Zephyr's list is compiled. gcc-multilib: native_sim has 32 bit
+          bash "$FIRMWARE_TOOLS/apt-install.sh" ccache cppcheck device-tree-compiler g++ gcc-multilib gperf \
+            ninja-build python3-dev python3-venv
+
+          # A left-over .west of an earlier run on the same machine stops "west init"
+          rm -rf .west
+          python3 -m venv --clear "$RUNNER_TEMP/zephyr"
+          export PATH="$RUNNER_TEMP/zephyr/bin:$PATH"
+          pip install --quiet --require-hashes -r "$FIRMWARE_TOOLS/requirements/west.txt"
+          west init -l --mf "$INPUT_PROJECT_PATH/$INPUT_WEST_MANIFEST" repo
+          west update -o=--depth=1 -n
+          [ -f zephyr/SDK_VERSION ] || { echo "::error title=West manifest::$INPUT_WEST_MANIFEST loads no Zephyr into the folder zephyr."; exit 1; }
+
+          # Zephyr's own list has no imgtool. The second list adds only what MCUboot needs, without
+          # its dependencies, so that it cannot replace a version that Zephyr has chosen.
+          pip install --quiet --require-hashes -r zephyr/scripts/requirements-actions.txt
+          [ "$INPUT_MCUBOOT" != true ] || pip install --quiet --no-deps --require-hashes \
+            -r "$FIRMWARE_TOOLS/requirements/zephyr-mcuboot.txt"
+          pip check
+
+          SDK="$(cat zephyr/SDK_VERSION)"
+          python3 -I "$FIRMWARE_TOOLS/firmware.py" zephyr-sdk --version "$SDK"
+          echo "zephyr-version=$(west list -f '{revision}' zephyr)" >> "$GITHUB_OUTPUT"
+          echo "$RUNNER_TEMP/zephyr/bin" >> "$GITHUB_PATH"
+          {
+            echo "FIRMWARE_PROJECT_DIR=$(realpath "repo/$INPUT_PROJECT_PATH")"
+            echo "ZEPHYR_SDK_INSTALL_DIR=$RUNNER_TEMP/zephyr-sdk-$SDK"
+            echo "CCACHE_DIR=$GITHUB_WORKSPACE/firmware-cache/ccache"
+          } >> "$GITHUB_ENV"
+
+      - name: "💾 Restore Zephyr SDK Archives"
+        id: sdk-cache
+        if: steps.west.outputs.sdk-key != ''
+        uses: actions/cache/restore@v6
+        with:
+          path: firmware-cache/dl
+          key: ${{ steps.west.outputs.sdk-key }}
+
+      - name: "🧰 Install Zephyr SDK"
+        id: sdk
+        env:
+          INPUT_TOOLCHAINS: ${{ inputs.toolchains }}
+          WEST_SDK_VERSION: ${{ steps.west.outputs.sdk-version }}
+        run: |
+          set -euo pipefail
+          # Checks the archives, whether they were just loaded or come from the cache
+          python3 -I "$FIRMWARE_TOOLS/firmware.py" zephyr-sdk --version "$WEST_SDK_VERSION" --dest firmware-cache/dl
+          rm -rf "$ZEPHYR_SDK_INSTALL_DIR"
+          tar -xJf firmware-cache/dl/zephyr-sdk-*.tar.xz -C "$RUNNER_TEMP"
+          mkdir -p "$ZEPHYR_SDK_INSTALL_DIR/gnu"
+          for ARCHIVE in firmware-cache/dl/toolchain_gnu_*.tar.xz; do
+            tar -xJf "$ARCHIVE" -C "$ZEPHYR_SDK_INSTALL_DIR/gnu"
+          done
+      - name: "🔧 Pre-Build Command"
+        id: pre-build
+        if: inputs.pre-build-command != ''
+        env:
+          INPUT_PRE_BUILD_COMMAND: ${{ inputs.pre-build-command }}
+        run: |
+          # allow-in-run: $INPUT_PRE_BUILD_COMMAND - the input is the command to run
+          set -euo pipefail
+          cd "$FIRMWARE_PROJECT_DIR"
+          bash -c "$INPUT_PRE_BUILD_COMMAND"
+
+      - name: "🧪 Run Host Tests"
+        id: host-tests
+        env:
+          INPUT_HOST_TESTS: ${{ inputs.host-tests }}
+        run: |
+          set -euo pipefail
+          # The reports have to be shown also when a test fails, so the result of Twister waits
+          RESULT=0
+          west twister -T "$FIRMWARE_PROJECT_DIR/$INPUT_HOST_TESTS" --integration --inline-logs -O firmware-build/twister \
+            --coverage --coverage-basedir "$FIRMWARE_PROJECT_DIR" --coverage-tool gcovr --coverage-formats xml,html || RESULT=$?
+          mkdir -p firmware-reports
+          cp firmware-build/twister/twister.log firmware-build/twister/twister_report.xml firmware-reports/
+          python3 -I "$FIRMWARE_TOOLS/firmware.py" junit --title "Host tests" firmware-reports/twister_report.xml
+          exit "$RESULT"
+
+      - name: "📊 Check Coverage"
+        id: coverage
+        env:
+          INPUT_COVERAGE_MINIMUM: ${{ inputs.coverage-minimum }}
+        run: |
+          set -euo pipefail
+          rm -rf firmware-reports/coverage
+          cp -r firmware-build/twister/coverage firmware-reports/
+          python3 -I "$FIRMWARE_TOOLS/firmware.py" coverage --cobertura firmware-reports/coverage/coverage.xml
+
+      - name: "📤 Upload Reports"
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: reports-${{ needs.prepare.outputs.project }}@host-tests
+          path: firmware-reports/
+          retention-days: ${{ inputs.artifact-retention-days }}
+
+  simulation:
+    name: "🧪 Simulation (${{ matrix.id }})"
+    needs: [prepare, build]
+    if: inputs.simulation-tests != ''
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.simulation-matrix) }}
+    steps:
+      - name: "🧹 Clean Working Directories"
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf firmware-tools-checkout firmware-build firmware-out firmware-simulation firmware-reports \
+            firmware-baseline firmware-cache firmware-in firmware-release
+      - name: "📥 Checkout Repository"
+        uses: actions/checkout@v7
+        with:
+          path: repo
+          submodules: ${{ inputs.submodules }}
+          persist-credentials: false
+
+      - name: "🧰 Get Firmware Tools"
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: firmware-tools-checkout
+          sparse-checkout: .github/firmware
+          persist-credentials: false
+
+      - name: "🧰 Load Firmware Tools"
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf "$RUNNER_TEMP/firmware-tools"
+          mv firmware-tools-checkout "$RUNNER_TEMP/firmware-tools"
+          echo "FIRMWARE_TOOLS=$RUNNER_TEMP/firmware-tools/.github/firmware" >> "$GITHUB_ENV"
+      - name: "📥 Download Simulation Files"
+        uses: actions/download-artifact@v8
+        with:
+          name: simulation-${{ matrix.artifact }}
+          path: firmware-simulation
+
+      - name: "🔧 Find Renode"
+        id: renode-key
+        run: |
+          set -euo pipefail
+          KEY="$(python3 -I "$FIRMWARE_TOOLS/firmware.py" fetch-key renode "$RENODE_VERSION")"
+          echo "key=$KEY" >> "$GITHUB_OUTPUT"
+
+      - name: "💾 Restore Renode Archive"
+        id: renode-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: firmware-cache/dl
+          key: ${{ steps.renode-key.outputs.key }}
+
+      - name: "🧰 Install Renode"
+        id: renode
+        env:
+          INPUT_PROJECT_PATH: ${{ inputs.project-path }}
+        run: |
+          set -euo pipefail
+          python3 -I "$FIRMWARE_TOOLS/firmware.py" fetch renode "$RENODE_VERSION" --dest firmware-cache/dl
+          rm -rf "$RUNNER_TEMP/renode"
+          mkdir -p "$RUNNER_TEMP/renode"
+          tar -xzf "firmware-cache/dl/renode-$RENODE_VERSION.linux-portable.tar.gz" -C "$RUNNER_TEMP/renode" --strip-components=1
+          bash "$FIRMWARE_TOOLS/apt-install.sh" python3-venv
+          python3 -m venv --clear "$RUNNER_TEMP/simulation"
+          "$RUNNER_TEMP/simulation/bin/pip" install --quiet -r "$RUNNER_TEMP/renode/tests/requirements.txt"
+          echo "$RUNNER_TEMP/simulation/bin" >> "$GITHUB_PATH"
+          echo "FIRMWARE_PROJECT_DIR=$(realpath "repo/$INPUT_PROJECT_PATH")" >> "$GITHUB_ENV"
+
+      - name: "🧪 Run Simulation"
+        id: simulation
+        env:
+          INPUT_SIMULATION_TESTS: ${{ inputs.simulation-tests }}
+          FIRMWARE_VERSION: ${{ needs.prepare.outputs.version }}
+          FIRMWARE_BUILD: ${{ matrix.id }}
+          MATRIX_TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          FILES="$GITHUB_WORKSPACE/firmware-simulation"
+          VARIABLES=(--variable "ELF:$FILES/app.elf" --variable "VERSION:$FIRMWARE_VERSION"
+            --variable "BUILD:$FIRMWARE_BUILD" --variable "BOARD:$MATRIX_TARGET")
+          [ ! -f "$FILES/factory.hex" ] || VARIABLES+=(--variable "HEX:$FILES/factory.hex")
+          TESTS=("$FIRMWARE_PROJECT_DIR/$INPUT_SIMULATION_TESTS")
+          [ ! -d "${TESTS[0]}" ] || TESTS=("${TESTS[0]}"/*.robot)
+
+          # Renode writes its reports into the current directory. They have to be shown also when a
+          # test fails, so the result waits
+          mkdir -p firmware-reports
+          cd firmware-reports
+          RESULT=0
+          timeout 600 "$RUNNER_TEMP/renode/renode-test" "${VARIABLES[@]}" "${TESTS[@]}" || RESULT=$?
+          rebot --nostatusrc --xunit simulation.xml --log NONE --report NONE --output NONE robot_output.xml
+          python3 -I "$FIRMWARE_TOOLS/firmware.py" junit --title "Simulation of $FIRMWARE_BUILD" simulation.xml
+          exit "$RESULT"
+
+      - name: "📤 Upload Reports"
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: reports-${{ needs.prepare.outputs.project }}@simulation@${{ matrix.id }}
+          path: firmware-reports/
+          retention-days: ${{ inputs.artifact-retention-days }}
+
+      - name: "💾 Save Renode Archive"
+        if: steps.renode-cache.outputs.cache-hit != 'true' && github.ref_type == 'branch' && (github.event_name == 'schedule' || (contains(fromJSON('["push","workflow_dispatch"]'), github.event_name) && github.ref_name == github.event.repository.default_branch))
+        uses: actions/cache/save@v6
+        with:
+          path: firmware-cache/dl
+          key: ${{ steps.renode-key.outputs.key }}
+
+  # The only job with the private key. It gets files, no code: no checkout of the project, no
+  # cache, and nothing that the build made is executed.
+  sign:
+    name: "🔐 Sign (${{ matrix.id }})"
+    needs: [prepare, build, host-tests, simulation]
+    if: >-
+      !cancelled() && needs.build.result == 'success' && !contains(needs.*.result, 'failure') &&
+      inputs.signing-public-key != '' && needs.prepare.outputs.release-build == 'true'
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    environment: ${{ inputs.signing-environment }}
+    cache-mode: none
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    env:
+      FIRMWARE_PUBLIC_KEY: ${{ needs.prepare.outputs.public-key }}
+    steps:
+      - name: "🧹 Clean Working Directories"
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf firmware-tools-checkout firmware-build firmware-out firmware-simulation firmware-reports \
+            firmware-baseline firmware-cache firmware-in firmware-release
+      - name: "🧰 Get Firmware Tools"
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: firmware-tools-checkout
+          sparse-checkout: .github/firmware
+          persist-credentials: false
+
+      - name: "🧰 Load Firmware Tools"
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf "$RUNNER_TEMP/firmware-tools"
+          mv firmware-tools-checkout "$RUNNER_TEMP/firmware-tools"
+          echo "FIRMWARE_TOOLS=$RUNNER_TEMP/firmware-tools/.github/firmware" >> "$GITHUB_ENV"
+      - name: "📥 Download Unsigned Firmware"
+        uses: actions/download-artifact@v8
+        with:
+          name: unsigned-firmware-${{ matrix.artifact }}
+          path: firmware-in
+
+      - name: "🧰 Install Signing Tools"
+        id: signing-tools
+        run: |
+          set -euo pipefail
+          bash "$FIRMWARE_TOOLS/apt-install.sh" openssl python3-venv
+          python3 -m venv --clear "$RUNNER_TEMP/signing"
+          "$RUNNER_TEMP/signing/bin/pip" install --quiet --require-hashes -r "$FIRMWARE_TOOLS/requirements/signing.txt"
+          echo "$RUNNER_TEMP/signing/bin" >> "$GITHUB_PATH"
+
+      # Also checks the files against SHA256SUMS
+      - name: "🔍 Read Signing Parameters"
+        id: parameters
+        run: python3 -I "$FIRMWARE_TOOLS/firmware.py" signing-parameters --dir firmware-in
+
+      - name: "🔐 Sign"
+        id: sign
+        env:
+          FIRMWARE_SIGNING_KEY_PEM: ${{ secrets.FIRMWARE_SIGNING_KEY_PEM }}
+          SIGN_VERSION: ${{ steps.parameters.outputs.version }}
+          SIGN_HEADER_SIZE: ${{ steps.parameters.outputs.header-size }}
+          SIGN_SLOT_SIZE: ${{ steps.parameters.outputs.slot-size }}
+          SIGN_ALIGN: ${{ steps.parameters.outputs.align }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error title=Signing::$1"; exit 1; }
+          [ -n "$FIRMWARE_SIGNING_KEY_PEM" ] ||
+            fail "The secret FIRMWARE_SIGNING_KEY_PEM is empty. Pass it under secrets: of the calling job, also if signing-environment has a secret of this name."
+
+          umask 077
+          KEY="$(mktemp "$RUNNER_TEMP/signing-key.XXXXXX")"
+          trap 'rm -f "$KEY"' EXIT
+          printf '%s\n' "$FIRMWARE_SIGNING_KEY_PEM" > "$KEY"
+          printf '%s\n' "$FIRMWARE_PUBLIC_KEY" > "$RUNNER_TEMP/public.pem"
+          # Each key is read on its own: two unreadable keys must not count as equal
+          WANT="$(openssl pkey -pubin -in "$RUNNER_TEMP/public.pem" -pubout)" || fail "signing-public-key cannot be read."
+          HAVE="$(openssl pkey -in "$KEY" -passin pass: -pubout)" ||
+            fail "The secret FIRMWARE_SIGNING_KEY_PEM is not a private key in PEM format without a password."
+          [ "$WANT" = "$HAVE" ] ||
+            fail "The secret FIRMWARE_SIGNING_KEY_PEM does not belong to signing-public-key. Devices would refuse the firmware."
+
+          mkdir -p firmware-build
+          for FORMAT in app:bin app-hex:hex; do
+            FILE="$(python3 -I "$FIRMWARE_TOOLS/firmware.py" file --dir firmware-in --role "${FORMAT%:*}")"
+            imgtool sign --version "$SIGN_VERSION" --header-size "$SIGN_HEADER_SIZE" --slot-size "$SIGN_SLOT_SIZE" \
+              --align "$SIGN_ALIGN" --key "$KEY" "$FILE" "firmware-build/app.signed.${FORMAT#*:}"
+          done
+
+      - name: "🔍 Verify Signature"
+        id: verify-signature
+        run: imgtool verify -k "$RUNNER_TEMP/public.pem" firmware-build/app.signed.bin
+
+      - name: "📦 Package Signed Firmware"
+        id: resign
+        run: |
+          set -euo pipefail
+          BOOTLOADER="$(python3 -I "$FIRMWARE_TOOLS/firmware.py" file --dir firmware-in --role bootloader --image mcuboot)"
+          python3 "$(command -v hexmerge.py)" --overlap=error -o firmware-build/factory.hex \
+            "$BOOTLOADER" firmware-build/app.signed.hex
+          python3 -I "$FIRMWARE_TOOLS/firmware.py" resign --dir firmware-in --out firmware-out \
+            --file app=firmware-build/app.signed.bin --file app-hex=firmware-build/app.signed.hex \
+            --file factory=firmware-build/factory.hex
+          python3 -I "$FIRMWARE_TOOLS/firmware.py" summary --dir firmware-out
+
+      - name: "📤 Upload Signed Firmware"
+        uses: actions/upload-artifact@v7
+        with:
+          name: firmware-${{ matrix.artifact }}
+          path: firmware-out/
+          if-no-files-found: error
+          retention-days: ${{ inputs.artifact-retention-days }}
+
+  gate:
+    name: "✅ Firmware Gate"
+    needs: [prepare, build, host-tests, simulation, sign]
+    if: always()
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: "🧹 Clean Working Directories"
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf firmware-tools-checkout firmware-build firmware-out firmware-simulation firmware-reports \
+            firmware-baseline firmware-cache firmware-in firmware-release
+
+      - name: "🧰 Get Firmware Tools"
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: firmware-tools-checkout
+          sparse-checkout: .github/firmware
+          persist-credentials: false
+
+      - name: "🧰 Load Firmware Tools"
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf "$RUNNER_TEMP/firmware-tools"
+          mv firmware-tools-checkout "$RUNNER_TEMP/firmware-tools"
+          echo "FIRMWARE_TOOLS=$RUNNER_TEMP/firmware-tools/.github/firmware" >> "$GITHUB_ENV"
+
+      - name: "✅ Check Results"
+        id: gate
+        env:
+          FIRMWARE_NEEDS: ${{ toJSON(needs) }}
+          FIRMWARE_EXPECTED: >-
+            {"prepare": true, "build": true,
+            "host-tests": ${{ inputs.host-tests != '' }},
+            "simulation": ${{ inputs.simulation-tests != '' }},
+            "sign": ${{ inputs.signing-public-key != '' && needs.prepare.outputs.release-build == 'true' }}}
+        run: python3 -I "$FIRMWARE_TOOLS/firmware.py" gate
