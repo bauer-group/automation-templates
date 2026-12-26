@@ -43,7 +43,7 @@ jobs:
       project-path: demos/platformio
       project-name: demo-platformio
       host-tests: '["native"]'
-      pre-build-command: bash break.sh
+      pre-build-command: ${{ inputs.break == 'host-tests' && 'bash break.sh' || '' }}
       size-budget: |
         Flash=${{ inputs.break == 'size-budget' && '1%' || '90%' }}
         RAM=80%
@@ -59,7 +59,7 @@ jobs:
       project-path: demos/platformio/espidf
       project-name: demo-platformio-espidf
       version: 1.4.0-rc.1
-      size-budget: Flash=1%
+      size-budget: Flash=90%
 
   verify:
     name: "🔍 Verify"
