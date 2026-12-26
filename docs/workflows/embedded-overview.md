@@ -99,7 +99,8 @@ Allowed are `1.4.0` and `1.4.0-rc.1`. A `+` is refused, because Zephyr cannot st
 the run, so limit your trigger, for example to `tags: ['v*']`.
 
 In a release build, a firmware that does not contain its version is an error. In other builds it is a warning. A longer
-version is another version: `1.4.0-dev` does not count as `1.4.0`.
+version is another version: `1.4.0-dev` does not count as `1.4.0`, and neither does `1.4.0-F407`, so print the version on
+its own, followed by a space.
 
 **Signing (ESP32, Zephyr)** happens only in release builds, and only for the events `push`, `workflow_dispatch`, `schedule`,
 `release` and `repository_dispatch`. Another event could run foreign code beside your key, so it stops with an error. The

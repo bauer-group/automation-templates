@@ -1438,6 +1438,8 @@ def find_text(args: argparse.Namespace) -> None:
     hint = args.hint or ("Use the macro FIRMWARE_VERSION in the code, for example in a start message. "
                          "A macro that is not used is only in the debug data.")
     longer = f", but {', '.join(sorted(found)[:3])}" if found else ""
+    if found:   # a board name or a file name behind the version looks like the suffix of a pre-release
+        hint += " If that is the right version, joined to other text: print it on its own, followed by a space."
     message = f"The flash image does not contain the version {args.text}{longer}. {hint}"
     if args.release == "true":
         raise Failure(message, "Version")

@@ -1183,6 +1183,10 @@ def find_text_longer(place):
     check("11.4.0", 1, "does not contain the version 1.4.0, but 11.4.0. ")
     check("101.4.0", 1, "but 101.4.0. ")
     check("3.1.4.0", 1, "but 3.1.4.0. ")
+    # The right version, but the tool cannot tell a board from the suffix of a pre-release
+    joined = "Use the macro. If that is the right version, joined to other text: print it on its own, followed by a space."
+    check("1.4.0-F407", 1, f"but 1.4.0-F407. {joined}", "--hint", "Use the macro.")
+    assert "joined to other text" not in check("no", 1, "does not contain the version 1.4.0. Use").err
     # The last byte of a table of numbers can be 0x30. This came from a real build
     for text in ("01.4.0", "v1.4.0", "fw 1.4.0.", "1.4.0, x", "fw=1.4.0 a"):
         check(text)
