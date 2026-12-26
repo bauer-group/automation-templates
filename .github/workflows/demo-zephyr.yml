@@ -98,6 +98,7 @@ jobs:
   # The same project with the older version of Zephyr
   zephyr-4-4:
     needs: signing-key
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     permissions:
       contents: read
     uses: ./.github/workflows/zephyr-build.yml
