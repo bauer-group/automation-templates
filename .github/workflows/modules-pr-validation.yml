@@ -174,6 +174,8 @@ jobs:
         env:
           ENABLE_SECURITY_SCAN: ${{ inputs.enable-security-scan }}
           SECURITY_SCAN_ENGINE: ${{ inputs.security-scan-engine }}
+          STEP_SECURITY_SECURITY_SCORE: ${{ steps.security.outputs.security-score || 'N/A' }}
+          STEP_LICENSE_COMPLIANCE_STATUS: ${{ steps.license.outputs.compliance-status || 'N/A' }}
         run: |
           # Determine overall validation status
           VALIDATION_PASSED="true"
@@ -217,7 +219,7 @@ jobs:
             echo "| **Security Scan** | ⏭️ | ⏭️ | Gitleaks disabled (opt-in: \`security-scan-engine: 'gitleaks'\`) |" >> "$GITHUB_STEP_SUMMARY"
           elif [ "${{ inputs.enable-security-scan }}" = "true" ]; then
             SECURITY_ICON="${{ steps.security.outcome == 'success' && '✅' || '❌' }}"
-            SECURITY_SCORE="${{ steps.security.outputs.security-score || 'N/A' }}"
+            SECURITY_SCORE="$STEP_SECURITY_SECURITY_SCORE"
             echo "| **Security Scan** | ✅ | $SECURITY_ICON | Score: $SECURITY_SCORE/100 |" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "| **Security Scan** | ⏭️ | ⏭️ | Disabled |" >> "$GITHUB_STEP_SUMMARY"
@@ -226,7 +228,7 @@ jobs:
           # License Check
           if [ "${{ inputs.enable-license-check }}" = "true" ]; then
             LICENSE_ICON="${{ steps.license.outcome == 'success' && '✅' || '❌' }}"
-            LICENSE_STATUS="${{ steps.license.outputs.compliance-status || 'N/A' }}"
+            LICENSE_STATUS="$STEP_LICENSE_COMPLIANCE_STATUS"
             echo "| **License Compliance** | ✅ | $LICENSE_ICON | Status: $LICENSE_STATUS |" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "| **License Compliance** | ⏭️ | ⏭️ | Disabled |" >> "$GITHUB_STEP_SUMMARY"
@@ -257,11 +259,15 @@ jobs:
       - name: 📝 Comment on PR
         if: always() && github.event_name == 'pull_request'
         uses: actions/github-script@v9
+        env:
+          STEP_SUMMARY_VALIDATION_PASSED: ${{ steps.summary.outputs.validation-passed }}
+          STEP_SECURITY_SECURITY_SCORE: ${{ steps.security.outputs.security-score }}
+          STEP_LICENSE_COMPLIANCE_STATUS: ${{ steps.license.outputs.compliance-status }}
         with:
           script: |
-            const validationPassed = '${{ steps.summary.outputs.validation-passed }}';
-            const securityScore = '${{ steps.security.outputs.security-score }}';
-            const licenseCompliance = '${{ steps.license.outputs.compliance-status }}';
+            const validationPassed = process.env.STEP_SUMMARY_VALIDATION_PASSED;
+            const securityScore = process.env.STEP_SECURITY_SECURITY_SCORE;
+            const licenseCompliance = process.env.STEP_LICENSE_COMPLIANCE_STATUS;
             
             const body = `
             ## 🔍 PR Validation Report
