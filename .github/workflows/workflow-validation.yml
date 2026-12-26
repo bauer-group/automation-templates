@@ -416,7 +416,9 @@ jobs:
 
       # The weekly check for a newer actionlint release writes to the issue tracker
       # unattended. Pins one issue per release, no reaction to a declined or an
-      # incomplete one, and that a new release never fails the run.
+      # incomplete one, and that a new release never fails the run. The release it
+      # lints with is not reviewed yet: it runs without a token, in another job than
+      # the one that writes the issue, which validates what it gets from there.
       - name: "🧪 actionlint-update: one issue, and only for a newer release"
         shell: bash
         run: python3 -I tools/tests/test_actionlint_update.py
