@@ -183,10 +183,12 @@ jobs:
       
       - name: 🔌 Flash and Test Hardware
         timeout-minutes: 15
+        env:
+          MATRIX_BOARD: ${{ matrix.board }}
         run: |
-          echo "🔌 Testing on real hardware: ${{ matrix.board }}"
+          echo "🔌 Testing on real hardware: $MATRIX_BOARD"
           
-          case "${{ matrix.board }}" in
+          case "$MATRIX_BOARD" in
             esp32)
               echo "📱 Flashing ESP32..."
               # esptool.py --port /dev/ttyUSB0 write_flash 0x10000 firmware/zephyr.bin
@@ -335,7 +337,7 @@ jobs:
           
           **Build Date**: $(date)
           **Git Commit**: ${{ github.sha }}
-          **Zephyr Version**: ${{ env.ZEPHYR_VERSION }}
+          **Zephyr Version**: $ZEPHYR_VERSION
           
           ## Supported Boards
           - ESP32 (WiFi + Bluetooth)
@@ -400,7 +402,7 @@ jobs:
           echo "" >> "$GITHUB_STEP_SUMMARY"
           
           echo "## Configuration ⚙️" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Zephyr Version**: ${{ env.ZEPHYR_VERSION }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Zephyr Version**: $ZEPHYR_VERSION" >> "$GITHUB_STEP_SUMMARY"
           echo "- **Trigger**: ${{ github.event_name }}" >> "$GITHUB_STEP_SUMMARY"
           echo "- **Branch**: $GIT_REF_NAME" >> "$GITHUB_STEP_SUMMARY"
           echo "- **Commit**: ${{ github.sha }}" >> "$GITHUB_STEP_SUMMARY"

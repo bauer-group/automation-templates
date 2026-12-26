@@ -56,9 +56,14 @@ jobs:
           retention-days: 7
           
       - name: 📊 Build Summary
+        env:
+          MATRIX_BOARD: ${{ matrix.board }}
+          MATRIX_BUILD_TYPE: ${{ matrix.build-type }}
+          STEP_BUILD_BUILD_STATUS: ${{ steps.build.outputs.build-status }}
+          STEP_BUILD_BUILD_TIME: ${{ steps.build.outputs.build-time }}
         run: |
           echo "### Build Results 📊" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Board**: ${{ matrix.board }}" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Build Type**: ${{ matrix.build-type }}" >> "$GITHUB_STEP_SUMMARY"  
-          echo "- **Status**: ${{ steps.build.outputs.build-status }}" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Build Time**: ${{ steps.build.outputs.build-time }}s" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Board**: $MATRIX_BOARD" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Build Type**: $MATRIX_BUILD_TYPE" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Status**: $STEP_BUILD_BUILD_STATUS" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Build Time**: ${STEP_BUILD_BUILD_TIME}s" >> "$GITHUB_STEP_SUMMARY"

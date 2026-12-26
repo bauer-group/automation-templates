@@ -105,9 +105,13 @@ jobs:
           echo "build-artifact=app-${{ github.sha }}.tar.gz" >> "$GITHUB_OUTPUT"
 
       - name: ⏱️ Record Build Time
+        env:
+          STEP_TIMING_BUILD_START: ${{ steps.timing.outputs.build-start }}
         run: |
           BUILD_END=$(date +%s)
-          BUILD_START=${{ steps.timing.outputs.build-start }}
+          BUILD_START="$STEP_TIMING_BUILD_START"
+          # Only a number may reach the arithmetic below: bash evaluates text there.
+          [[ "$BUILD_START" =~ ^[0-9]+$ ]] || BUILD_START=0
           BUILD_TIME=$((BUILD_END - BUILD_START))
           echo "build-time=${BUILD_TIME}s" >> "$GITHUB_OUTPUT"
           echo "test-start=$(date +%s)" >> "$GITHUB_OUTPUT"
@@ -184,9 +188,13 @@ jobs:
 
       - name: ⏱️ Record Test Time
         if: steps.build.outcome == 'success'
+        env:
+          STEP_TIMING_TEST_START: ${{ steps.timing.outputs.test-start }}
         run: |
           TEST_END=$(date +%s)
-          TEST_START=${{ steps.timing.outputs.test-start }}
+          TEST_START="$STEP_TIMING_TEST_START"
+          # Only a number may reach the arithmetic below: bash evaluates text there.
+          [[ "$TEST_START" =~ ^[0-9]+$ ]] || TEST_START=0
           TEST_TIME=$((TEST_END - TEST_START))
           echo "test-time=${TEST_TIME}s" >> "$GITHUB_OUTPUT"
 
@@ -282,9 +290,10 @@ jobs:
           # A git ref is attacker-chosen: branch names may contain $ ` ; | & ( ).
           # It therefore travels through the environment, never the script body.
           GIT_REF: ${{ github.ref }}
+          INPUT_ENVIRONMENT: ${{ github.event.inputs.environment }}
         run: |
           if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-            ENV="${{ github.event.inputs.environment }}"
+            ENV="$INPUT_ENVIRONMENT"
           elif [[ "$GIT_REF" == "refs/heads/main" ]]; then
             ENV="production"
           else
@@ -296,15 +305,15 @@ jobs:
           # Set webhook based on environment
           case $ENV in
             production)
-              echo "webhook=${{ env.PROD_TEAMS_WEBHOOK }}" >> "$GITHUB_OUTPUT"
+              echo "webhook=$PROD_TEAMS_WEBHOOK" >> "$GITHUB_OUTPUT"
               echo "mentions=devops-team,stakeholders" >> "$GITHUB_OUTPUT"
               ;;
             staging)
-              echo "webhook=${{ env.STAGING_TEAMS_WEBHOOK }}" >> "$GITHUB_OUTPUT"
+              echo "webhook=$STAGING_TEAMS_WEBHOOK" >> "$GITHUB_OUTPUT"
               echo "mentions=qa-team,devops-team" >> "$GITHUB_OUTPUT"
               ;;
             *)
-              echo "webhook=${{ env.DEV_TEAMS_WEBHOOK }}" >> "$GITHUB_OUTPUT"
+              echo "webhook=$DEV_TEAMS_WEBHOOK" >> "$GITHUB_OUTPUT"
               echo "mentions=" >> "$GITHUB_OUTPUT"
               ;;
           esac
@@ -335,14 +344,15 @@ jobs:
           # A git ref is attacker-chosen: branch names may contain $ ` ; | & ( ).
           # It therefore travels through the environment, never the script body.
           GIT_REF_NAME: ${{ github.ref_name }}
+          STEP_ENV_TARGET: ${{ steps.env.outputs.target }}
         run: |
-          echo "🚀 Deploying to ${{ steps.env.outputs.target }}..."
+          echo "🚀 Deploying to $STEP_ENV_TARGET..."
           # Simulate deployment process
           sleep 20
           
           # Simulate deployment success
           echo "✅ Deployment completed successfully"
-          echo "deployment-url=https://${{ steps.env.outputs.target }}.example.com" >> "$GITHUB_OUTPUT"
+          echo "deployment-url=https://$STEP_ENV_TARGET.example.com" >> "$GITHUB_OUTPUT"
           echo "version=${GIT_REF_NAME}-${{ github.run_number }}" >> "$GITHUB_OUTPUT"
 
       - name: 🔔 Deployment Success
