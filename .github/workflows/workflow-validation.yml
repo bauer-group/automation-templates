@@ -345,7 +345,7 @@ jobs:
       # real steps with such values and pins that they come out literally, that
       # nothing else in the template changes, and that both Python scripts load
       # no module from the caller's checkout.
-      - name: "🧪 security-generate: values are inserted literally"
+      - name: "🧪 security-generate: values are inserted literally, only new content is a change"
         shell: bash
         run: bash .github/actions/security-generate/tests/literal-values.test.sh
 

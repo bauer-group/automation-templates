@@ -15,7 +15,7 @@ inputs:
     required: false
     default: ''
   force-update:
-    description: 'Force update even if no changes detected'
+    description: 'Write the file even if nothing but its dates would change'
     required: false
     default: 'false'
   custom-version:
@@ -32,7 +32,7 @@ outputs:
     description: 'Whether the SECURITY.MD file was updated'
     value: ${{ steps.generate.outputs.security_updated }}
   changes_detected:
-    description: 'Whether changes were detected in the template'
+    description: 'Whether the content changed (true with force-update; the dates alone do not count)'
     value: ${{ steps.generate.outputs.changes_detected }}
   validation_passed:
     description: 'Whether validation checks passed'
@@ -278,6 +278,7 @@ runs:
         CURRENT_VERSION: ${{ steps.version-info.outputs.current_version }}
         LAST_UPDATED: ${{ steps.dates.outputs.last_updated }}
         NEXT_REVIEW: ${{ steps.dates.outputs.next_review }}
+        REVIEW_CYCLE: ${{ steps.config.outputs.review_cycle }}
         POLICY_VERSION: ${{ steps.config.outputs.policy_version }}
         VERSION_TABLE: ${{ steps.version-table.outputs.table_content }}
       run: |
@@ -294,7 +295,12 @@ runs:
         # byte for byte, and an inserted value is never scanned again; any other
         # {{...}} stays. The template's line endings come out as LF. -I as in Load
         # Configuration above.
-        python3 -I - "$TEMPLATE_PATH" "$TEMP_FILE" <<'PYEOF'
+        #
+        # The dates are new on every run, so the existing file is compared with what
+        # this run would have written on that file's own date: only then does a
+        # difference mean that the content changed. Prints "unchanged" if there is none.
+        COMPARISON=$(python3 -I - "$TEMPLATE_PATH" "$TEMP_FILE" "$OUTPUT_PATH" <<'PYEOF'
+        import calendar
         import os
         import re
         import sys
@@ -310,16 +316,34 @@ runs:
 
         with open(sys.argv[1], "rb") as source:
             template = source.read().replace(b"\r\n", b"\n").replace(b"\r", b"\n")
-        # A function as replacement: re.sub inserts its result as it is.
-        filled = re.sub(rb"\{\{([A-Z_]+)\}\}", lambda m: values.get(m.group(1), m.group(0)), template)
+
+        def generate(last_updated, next_review):
+            known = {**values, b"LAST_UPDATED": last_updated, b"NEXT_REVIEW": next_review}
+            # A function as replacement: re.sub inserts its result as it is.
+            filled = re.sub(rb"\{\{([A-Z_]+)\}\}", lambda m: known.get(m.group(1), m.group(0)), template)
+            return (b"<!-- AUTO-GENERATED FILE. DO NOT EDIT. Edit docs/SECURITY.template.MD instead. -->\n"
+                    b"<!-- Generated on " + last_updated + b" -->\n\n" + filled)
+
         with open(sys.argv[2], "wb") as target:
-            target.write(filled)
+            target.write(generate(values[b"LAST_UPDATED"], values[b"NEXT_REVIEW"]))
+
+        if os.path.isfile(sys.argv[3]):
+            with open(sys.argv[3], "rb") as source:
+                existing = source.read().replace(b"\r\n", b"\n")
+            date = re.match(rb".*\n<!-- Generated on ((\d{4})-(\d\d)-[\d: -]+ UTC) -->\n", existing)
+            if date:
+                # The same month arithmetic as in Calculate Dates above.
+                month = int(date[2]) * 12 + int(date[3]) - 1 + int(os.environ["REVIEW_CYCLE"])
+                next_review = f"{calendar.month_name[month % 12 + 1]} {month // 12}".encode()
+                if existing == generate(date[1], next_review):
+                    print("unchanged", end="")
         PYEOF
+        )
         
         # Check if output file exists and compare
         CHANGES_DETECTED="true"
         if [ -f "$OUTPUT_PATH" ] && [ "$FORCE_UPDATE" != "true" ]; then
-          if cmp -s "$TEMP_FILE" "$OUTPUT_PATH"; then
+          if [ "$COMPARISON" = "unchanged" ]; then
             CHANGES_DETECTED="false"
             echo "ℹ️ No changes detected in security policy"
           else
@@ -331,13 +355,7 @@ runs:
         
         # Update output file if changes detected or force update
         if [ "$CHANGES_DETECTED" = "true" ] || [ "$FORCE_UPDATE" = "true" ]; then
-          # Add generation comment at the top
-          {
-            echo "<!-- AUTO-GENERATED FILE. DO NOT EDIT. Edit docs/SECURITY.template.MD instead. -->"
-            echo "<!-- Generated on $LAST_UPDATED -->"
-            echo ""
-            cat "$TEMP_FILE"
-          } > "$OUTPUT_PATH"
+          cat -- "$TEMP_FILE" > "$OUTPUT_PATH"
           
           echo "✅ Security policy updated: $OUTPUT_PATH"
           echo "security_updated=true" >> "$GITHUB_OUTPUT"

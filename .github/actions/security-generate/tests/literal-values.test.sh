@@ -29,11 +29,14 @@
 #     on PYTHONPATH, is not loaded;
 #   - this repository's docs/SECURITY.template.MD renders exactly as it says.
 #
-# One more defect of the same steps is pinned here:
+# Two more defects of the same steps are pinned here:
 #
 #   - security-management.yml passed policy-version 1.0.0 by default, which the action
 #     takes for an override, so policy.version of the config file never had an effect.
-#     Its default is empty now: an input goes first, then the config file, then 1.0.0.
+#     Its default is empty now: an input goes first, then the config file, then 1.0.0;
+#   - the new file was compared without its header, and its dates are new on every run,
+#     so every run reported a change. Now only a change of the content counts, and an
+#     unchanged file is left alone.
 #
 # Needs bash, git and python3 with PyYAML (all on ubuntu-latest).
 #
@@ -327,6 +330,40 @@ for trigger in ("workflow_call", "workflow_dispatch"):
         step, outputs, log = run_action(case, {"policy-version": given})
         check(f"{trigger}: config file {config}, input {'not set' if given is default else given}: policy version {want}",
               step is None and outputs["generate"]["policy_version"] == want, f"failed: {step}", *log.splitlines()[-3:])
+
+print("a change is a change of the content")
+OLD_DATES = {"last_updated": "2025-11-30 23:59:59 UTC", "next_review": "May 2026"}
+EXISTING = expected(TEMPLATE, "1.5.0", "2.1.0", OLD, OLD_DATES)
+TAGS = ["v1.5.0", "v1.4.0", "v1.3.0", "v1.2.0", "v1.1.0", "v1.0.0"]
+POLICY = {"version": "2.1.0", "review_cycle": 6}
+for number, (label, changed, existing, template, policy, inputs) in enumerate((
+        ("the same content from an earlier date", False, EXISTING, TEMPLATE, POLICY, {}),
+        ("the same content with CRLF line endings", False, EXISTING.replace(b"\n", b"\r\n"), TEMPLATE, POLICY, {}),
+        ("no existing file", True, None, TEMPLATE, POLICY, {}),
+        ("a new version", True, EXISTING, TEMPLATE, POLICY, {"custom-version": "1.6.0"}),
+        ("a new policy version", True, EXISTING, TEMPLATE, dict(POLICY, version="2.2.0"), {}),
+        ("a new review cycle", True, EXISTING, TEMPLATE, dict(POLICY, review_cycle=12), {}),
+        ("a new template", True, EXISTING, TEMPLATE + b"!", POLICY, {}),
+        ("an edited file", True, EXISTING + b"!", TEMPLATE, POLICY, {}),
+        ("an edited date", True, EXISTING.replace(b"May 2026", b"May 2027"), TEMPLATE, POLICY, {}),
+        ("a file that was not generated", True, b"# Security\n", TEMPLATE, POLICY, {}),
+        ("force-update", True, EXISTING, TEMPLATE, POLICY, {"force-update": "true"}))):
+    case = f"change-{number}"
+    prepare(case, template, config={"policy": policy}, tags=TAGS)
+    path = os.path.join(WORK, case, "SECURITY.MD")
+    if existing is not None:
+        with open(path, "wb") as handle:
+            handle.write(existing)
+    version = inputs.get("custom-version", "1.5.0")
+    step, outputs, log = run_action(case, {"custom-version": version, **inputs})
+    if step is not None:
+        check(f"{label}: every step succeeds", False, f"failed: {step}", *log.splitlines()[-5:])
+        continue
+    got = {name: outputs["generate"][name] for name in ("changes_detected", "security_updated")}
+    want = expected(template, version, policy["version"], OLD, outputs["dates"]) if changed else existing
+    check(f"{label}: changes_detected and security_updated are {str(changed).lower()}",
+          set(got.values()) == {str(changed).lower()}, str(got))
+    compare(f"{label}: the file is {'written' if changed else 'left alone'}", case, "SECURITY.MD", want)
 
 print()
 print("all checks passed" if failed == 0 else f"{failed} check(s) failed")

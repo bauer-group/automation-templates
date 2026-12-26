@@ -9,7 +9,7 @@ This action processes a `SECURITY.template.MD` file and generates a complete `SE
 - **Dynamic Version Tables**: Automatically builds supported versions table from Git tags
 - **Date Management**: Calculates review dates (12-month cycle) and last updated timestamps
 - **Template Processing**: Replaces placeholders with current repository information
-- **Change Detection**: Only updates when actual changes are detected
+- **Change Detection**: Only updates when the content changed; a new date alone is not a change
 - **Validation**: Ensures all required sections and placeholders are present
 
 ## Inputs
@@ -18,7 +18,7 @@ This action processes a `SECURITY.template.MD` file and generates a complete `SE
 |-------|-------------|----------|---------|
 | `template-path` | Path to the SECURITY template file | No | `docs/SECURITY.template.MD` |
 | `output-path` | Path where the generated SECURITY.MD should be saved | No | `SECURITY.MD` |
-| `force-update` | Force update even if no changes detected | No | `false` |
+| `force-update` | Write the file even if nothing but its dates would change | No | `false` |
 | `custom-version` | Custom version to use instead of auto-detected | No | `` |
 | `policy-version` | Security policy version (semantic versioning: x.y.z); overrides `policy.version` of the config file | No | `policy.version`, else `1.0.0` |
 
@@ -27,7 +27,7 @@ This action processes a `SECURITY.template.MD` file and generates a complete `SE
 | Output | Description |
 |--------|-------------|
 | `security_updated` | Whether the SECURITY.MD file was updated |
-| `changes_detected` | Whether changes were detected in the template |
+| `changes_detected` | Whether the content changed (`true` with `force-update`; the dates alone do not count) |
 | `validation_passed` | Whether validation checks passed |
 | `current_version` | The current version that was used |
 | `policy_version` | The policy version that was used |
