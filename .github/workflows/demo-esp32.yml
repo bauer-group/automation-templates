@@ -328,7 +328,9 @@ jobs:
         run: |
           set -euo pipefail
           rm -rf firmware-build/*
-          printf '%s\n' CONFIG_SECURE_BOOT=y CONFIG_SECURE_FLASH_ENC_ENABLED=y >> demos/esp32/sdkconfig.signed
+          # With both, the bootloader needs more than the 32 KiB in front of the usual partition table
+          printf '%s\n' CONFIG_SECURE_BOOT=y CONFIG_SECURE_FLASH_ENC_ENABLED=y CONFIG_PARTITION_TABLE_SINGLE_APP=y \
+            CONFIG_PARTITION_TABLE_OFFSET=0xC000 >> demos/esp32/sdkconfig.signed
           bash "$RUN_STEP" build build INPUT_BUILD_ARGS=
           bash "$RUN_STEP" build verify \
             --expect-failure 'turns on Secure Boot \(CONFIG_SECURE_BOOT\), flash encryption \(CONFIG_SECURE_FLASH_ENC_ENABLED\)'
