@@ -71,8 +71,12 @@ jobs:
       # of scopes and has not learned this one as of 1.7.12, so it reports every
       # workflow that declares it. Remove this line once a release knows the scope.
       # https://docs.github.com/en/copilot/how-tos/copilot-cli/use-copilot-cli-in-actions
+      #
+      # ubuntu-26.04 is a GitHub-hosted runner, and actionlint 1.7.12 has no such label
+      # (rhysd/actionlint#743). Remove this line as well once a release knows it.
       ignore-patterns: |
         unknown permission scope "copilot-requests"
+        label "ubuntu-26\.04" is unknown
 
   action-tests:
     name: "🧪 Action Tests"
