@@ -84,6 +84,7 @@ jobs:
           # run on assignment: a closing quote ends CALCULATED_VERSION= and hands
           # the rest to the shell, before any validation could look at it.
           INPUT_CUSTOM_VERSION: ${{ inputs.custom-version }}
+          INPUT_VERSION_BUMP: ${{ inputs.version-bump }}
         run: |
           # Get current version from manifest or git tags
           if [[ -f ".github/config/.release-please-manifest.json" ]]; then
@@ -103,7 +104,7 @@ jobs:
             # Parse current version
             IFS='.' read -r major minor patch <<< "$CURRENT_VERSION"
             
-            case "${{ inputs.version-bump }}" in
+            case "$INPUT_VERSION_BUMP" in
               major)
                 CALCULATED_VERSION="$((major + 1)).0.0"
                 ;;
@@ -115,7 +116,7 @@ jobs:
                 ;;
             esac
             
-            echo "Calculated version (${{ inputs.version-bump }} bump): $CALCULATED_VERSION"
+            echo "Calculated version ($INPUT_VERSION_BUMP bump): $CALCULATED_VERSION"
           fi
           
 
@@ -129,16 +130,22 @@ jobs:
           echo "calculated-version=$CALCULATED_VERSION" >> "$GITHUB_OUTPUT"
 
       - name: 📊 Input Validation Summary
+        env:
+          INPUT_RELEASE_TYPE: ${{ inputs.release-type }}
+          STEP_VERSION_CURRENT_VERSION: ${{ steps.version.outputs.current-version }}
+          STEP_VERSION_CALCULATED_VERSION: ${{ steps.version.outputs.calculated-version }}
+          VERSION_METHOD: ${{ inputs.custom-version && 'Custom' || inputs.version-bump }}
+          INPUT_ARTIFACT_TYPES: ${{ inputs.artifact-types }}
         run: |
           echo "### 📦 Manual Release Configuration" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "| Parameter | Value |" >> "$GITHUB_STEP_SUMMARY"
           echo "|-----------|-------|" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Release Type** | ${{ inputs.release-type }} |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Current Version** | ${{ steps.version.outputs.current-version }} |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Target Version** | ${{ steps.version.outputs.calculated-version }} |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Version Method** | ${{ inputs.custom-version && 'Custom' || inputs.version-bump }} |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Artifact Types** | ${{ inputs.artifact-types }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Release Type** | $INPUT_RELEASE_TYPE |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Current Version** | $STEP_VERSION_CURRENT_VERSION |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Target Version** | $STEP_VERSION_CALCULATED_VERSION |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Version Method** | $VERSION_METHOD |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Artifact Types** | $INPUT_ARTIFACT_TYPES |" >> "$GITHUB_STEP_SUMMARY"
           echo "| **Skip Security** | ${{ inputs.skip-security-scan }} |" >> "$GITHUB_STEP_SUMMARY"
           echo "| **Skip License Check** | ${{ inputs.skip-license-check }} |" >> "$GITHUB_STEP_SUMMARY"
 
@@ -192,8 +199,10 @@ jobs:
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
       - name: 📝 Update Version Files
+        env:
+          NEEDS_VALIDATE_INPUTS_CALCULATED_VERSION: ${{ needs.validate-inputs.outputs.calculated-version }}
         run: |
-          TARGET_VERSION="${{ needs.validate-inputs.outputs.calculated-version }}"
+          TARGET_VERSION="$NEEDS_VALIDATE_INPUTS_CALCULATED_VERSION"
           
           # Version will be handled by semantic-release or manual tag
           echo "Version: $TARGET_VERSION"
@@ -220,21 +229,26 @@ jobs:
           output-file: CHANGELOG_TEMP.md
 
       - name: 💾 Commit Version Changes
+        env:
+          NEEDS_VALIDATE_INPUTS_CALCULATED_VERSION: ${{ needs.validate-inputs.outputs.calculated-version }}
+          INPUT_RELEASE_TYPE: ${{ inputs.release-type }}
         run: |
-          TARGET_VERSION="${{ needs.validate-inputs.outputs.calculated-version }}"
+          TARGET_VERSION="$NEEDS_VALIDATE_INPUTS_CALCULATED_VERSION"
           
           git add -A
           git commit -m "chore: release v${TARGET_VERSION}
 
           - Update version to ${TARGET_VERSION}
           - Generated via manual release workflow
-          - Release type: ${{ inputs.release-type }}
+          - Release type: $INPUT_RELEASE_TYPE
           
           [manual-release]" || echo "No changes to commit"
 
       - name: 🏷️ Create Git Tag
+        env:
+          NEEDS_VALIDATE_INPUTS_CALCULATED_VERSION: ${{ needs.validate-inputs.outputs.calculated-version }}
         run: |
-          TARGET_VERSION="${{ needs.validate-inputs.outputs.calculated-version }}"
+          TARGET_VERSION="$NEEDS_VALIDATE_INPUTS_CALCULATED_VERSION"
           git tag -a "v${TARGET_VERSION}" -m "Release v${TARGET_VERSION}"
 
       - name: 📤 Push Changes
@@ -246,8 +260,9 @@ jobs:
         id: create-release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NEEDS_VALIDATE_INPUTS_CALCULATED_VERSION: ${{ needs.validate-inputs.outputs.calculated-version }}
         run: |
-          TARGET_VERSION="${{ needs.validate-inputs.outputs.calculated-version }}"
+          TARGET_VERSION="$NEEDS_VALIDATE_INPUTS_CALCULATED_VERSION"
           
           # Add release metadata to changelog
           {
@@ -293,6 +308,13 @@ jobs:
     
     steps:
       - name: 📊 Generate Release Summary
+        env:
+          CALCULATED_VERSION_OR_NA: ${{ needs.validate-inputs.outputs.calculated-version || 'N/A' }}
+          INPUT_ARTIFACT_TYPES: ${{ inputs.artifact-types }}
+          NEEDS_VALIDATE_INPUTS_CALCULATED_VERSION: ${{ needs.validate-inputs.outputs.calculated-version }}
+          NEEDS_CREATE_RELEASE_TAG_NAME: ${{ needs.create-release.outputs.tag-name }}
+          INPUT_RELEASE_TYPE: ${{ inputs.release-type }}
+          NEEDS_CREATE_RELEASE_RELEASE_URL: ${{ needs.create-release.outputs.release-url }}
         run: |
           echo "### 📦 Manual Release Summary" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
@@ -300,22 +322,22 @@ jobs:
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "| Component | Status | Details |" >> "$GITHUB_STEP_SUMMARY"
           echo "|-----------|--------|---------|" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Input Validation** | ${{ needs.validate-inputs.result == 'success' && '✅ PASS' || '❌ FAIL' }} | Version: ${{ needs.validate-inputs.outputs.calculated-version || 'N/A' }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Input Validation** | ${{ needs.validate-inputs.result == 'success' && '✅ PASS' || '❌ FAIL' }} | Version: $CALCULATED_VERSION_OR_NA |" >> "$GITHUB_STEP_SUMMARY"
           echo "| **Security Scan** | ${{ needs.security-scan.result == 'success' && '✅ PASS' || needs.security-scan.result == 'skipped' && '⏭️ SKIP' || '❌ FAIL' }} | ${{ inputs.skip-security-scan && 'Skipped by user' || 'Completed' }} |" >> "$GITHUB_STEP_SUMMARY"
           echo "| **License Compliance** | ${{ needs.license-compliance.result == 'success' && '✅ PASS' || needs.license-compliance.result == 'skipped' && '⏭️ SKIP' || '❌ FAIL' }} | ${{ inputs.skip-license-check && 'Skipped by user' || 'Completed' }} |" >> "$GITHUB_STEP_SUMMARY"
           echo "| **Release Creation** | ${{ needs.create-release.result == 'success' && '✅ PASS' || '❌ FAIL' }} | Manual process |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Artifact Generation** | ${{ needs.generate-artifacts.result == 'success' && '✅ PASS' || needs.generate-artifacts.result == 'skipped' && '⏭️ SKIP' || '❌ FAIL' }} | Type: ${{ inputs.artifact-types }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Artifact Generation** | ${{ needs.generate-artifacts.result == 'success' && '✅ PASS' || needs.generate-artifacts.result == 'skipped' && '⏭️ SKIP' || '❌ FAIL' }} | Type: $INPUT_ARTIFACT_TYPES |" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           
           if [ "${{ needs.create-release.result }}" = "success" ]; then
-            echo "🎉 **Manual Release v${{ needs.validate-inputs.outputs.calculated-version }} Created Successfully!**" >> "$GITHUB_STEP_SUMMARY"
+            echo "🎉 **Manual Release v$NEEDS_VALIDATE_INPUTS_CALCULATED_VERSION Created Successfully!**" >> "$GITHUB_STEP_SUMMARY"
             echo "" >> "$GITHUB_STEP_SUMMARY"
             echo "**Release Details:**" >> "$GITHUB_STEP_SUMMARY"
-            echo "- **Version:** ${{ needs.validate-inputs.outputs.calculated-version }}" >> "$GITHUB_STEP_SUMMARY"
-            echo "- **Tag:** ${{ needs.create-release.outputs.tag-name }}" >> "$GITHUB_STEP_SUMMARY"
-            echo "- **Type:** ${{ inputs.release-type }}" >> "$GITHUB_STEP_SUMMARY"
-            echo "- **URL:** ${{ needs.create-release.outputs.release-url }}" >> "$GITHUB_STEP_SUMMARY"
-            echo "- **Artifacts:** ${{ inputs.artifact-types }}" >> "$GITHUB_STEP_SUMMARY"
+            echo "- **Version:** $NEEDS_VALIDATE_INPUTS_CALCULATED_VERSION" >> "$GITHUB_STEP_SUMMARY"
+            echo "- **Tag:** $NEEDS_CREATE_RELEASE_TAG_NAME" >> "$GITHUB_STEP_SUMMARY"
+            echo "- **Type:** $INPUT_RELEASE_TYPE" >> "$GITHUB_STEP_SUMMARY"
+            echo "- **URL:** $NEEDS_CREATE_RELEASE_RELEASE_URL" >> "$GITHUB_STEP_SUMMARY"
+            echo "- **Artifacts:** $INPUT_ARTIFACT_TYPES" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "❌ **Manual release failed.** Check the logs for details." >> "$GITHUB_STEP_SUMMARY"
           fi

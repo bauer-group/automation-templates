@@ -61,6 +61,8 @@ runs:
       shell: bash
       env:
         DEFAULT_CHANGELOG_TITLE: ${{ inputs.changelog-title }}
+        INPUT_FORCE_RELEASE: ${{ inputs.force-release }}
+        INPUT_BRANCHES: ${{ inputs.branches }}
       run: |
         echo "Building semantic-release config..."
 
@@ -200,7 +202,7 @@ runs:
         # Determine final release rules
         if [ -n "$RELEASE_RULES" ]; then
           echo "Using: custom releaseRules from repo"
-        elif [ "${{ inputs.force-release }}" = "true" ]; then
+        elif [ "$INPUT_FORCE_RELEASE" = "true" ]; then
           echo "Using: force-release rules (all commit types trigger release)"
           RELEASE_RULES="$FORCE_RULES"
         else
@@ -211,7 +213,7 @@ runs:
         # Build the final config
         cat > .releaserc.json << EOF
         {
-          "branches": ["${{ inputs.branches }}"],
+          "branches": ["$INPUT_BRANCHES"],
           "plugins": [
             ["@semantic-release/commit-analyzer", {
               "preset": "conventionalcommits",
@@ -359,13 +361,16 @@ runs:
       id: tag
       shell: bash
       if: steps.release.outputs.new_release_published == 'true'
+      env:
+        STEP_RELEASE_NEW_RELEASE_GIT_TAG: ${{ steps.release.outputs.new_release_git_tag }}
+        STEP_RELEASE_NEW_RELEASE_VERSION: ${{ steps.release.outputs.new_release_version }}
       run: |
-        ACTUAL_TAG="${{ steps.release.outputs.new_release_git_tag }}"
+        ACTUAL_TAG="$STEP_RELEASE_NEW_RELEASE_GIT_TAG"
         if [ -n "$ACTUAL_TAG" ]; then
           echo "tag=$ACTUAL_TAG" >> "$GITHUB_OUTPUT"
         else
           # Fallback to v-prefix if output is empty (backwards-compatible)
-          echo "tag=v${{ steps.release.outputs.new_release_version }}" >> "$GITHUB_OUTPUT"
+          echo "tag=v$STEP_RELEASE_NEW_RELEASE_VERSION" >> "$GITHUB_OUTPUT"
         fi
 
 branding:

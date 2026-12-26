@@ -98,11 +98,12 @@ jobs:
           # so a caller-supplied ref can never be parsed as shell.
           PINNED_REF: ${{ inputs.ref }}
           TARGET_BRANCH: ${{ inputs.target-branch }}
+          SECRET_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           echo "🔄 Fetching latest changes to ensure branch is up-to-date"
           git config --global user.email "action@github.com"
           git config --global user.name "GitHub Actions"
-          git remote set-url origin https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git
+          git remote set-url origin "https://x-access-token:$SECRET_GITHUB_TOKEN@github.com/${{ github.repository }}.git"
           git fetch origin
 
           # With an explicit ref, stay on exactly that commit. Resetting to the branch
@@ -132,6 +133,10 @@ jobs:
           
       - name: 📊 Process Results
         id: release
+        env:
+          STEP_SEMANTIC_RELEASE_CREATED: ${{ steps.semantic.outputs.release-created }}
+          STEP_SEMANTIC_VERSION: ${{ steps.semantic.outputs.version }}
+          STEP_SEMANTIC_TAG: ${{ steps.semantic.outputs.tag }}
         run: |
           # Map outputs from action.
           #
@@ -140,8 +145,8 @@ jobs:
           #                                  Meaningful in dry-run, where nothing exists yet.
           #   release-created / version   -> what WAS actually published.
           #                                  Always false in dry-run.
-          PUBLISHED="${{ steps.semantic.outputs.release-created }}"
-          VERSION="${{ steps.semantic.outputs.version }}"
+          PUBLISHED="$STEP_SEMANTIC_RELEASE_CREATED"
+          VERSION="$STEP_SEMANTIC_VERSION"
           DRY_RUN="${{ inputs.dry-run }}"
 
           # Keyed on VERSION, not on PUBLISHED. In dry-run the underlying action reports
@@ -166,8 +171,8 @@ jobs:
           elif [ "$PUBLISHED" = "true" ]; then
             echo "release-created=true" >> "$GITHUB_OUTPUT"
             echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-            echo "tag=${{ steps.semantic.outputs.tag }}" >> "$GITHUB_OUTPUT"
-            echo "✅ Released version: ${{ steps.semantic.outputs.tag }}"
+            echo "tag=$STEP_SEMANTIC_TAG" >> "$GITHUB_OUTPUT"
+            echo "✅ Released version: $STEP_SEMANTIC_TAG"
           else
             echo "release-created=false" >> "$GITHUB_OUTPUT"
             echo "ℹ️ No release created (no releasable changes)"
@@ -175,6 +180,13 @@ jobs:
           
       - name: 📊 Summary
         if: always()
+        env:
+          STEP_RELEASE_WILL_RELEASE: ${{ steps.release.outputs.will-release }}
+          STEP_RELEASE_NEXT_VERSION: ${{ steps.release.outputs.next-version }}
+          INPUT_TARGET_BRANCH: ${{ inputs.target-branch }}
+          STEP_RELEASE_RELEASE_CREATED: ${{ steps.release.outputs.release-created }}
+          STEP_RELEASE_VERSION: ${{ steps.release.outputs.version }}
+          STEP_RELEASE_TAG: ${{ steps.release.outputs.tag }}
         run: |
           echo "### 🚀 Semantic Release Results" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
@@ -182,24 +194,24 @@ jobs:
           if [ "${{ inputs.dry-run }}" = "true" ]; then
             echo "🔎 **Dry Run - Nothing Published**" >> "$GITHUB_STEP_SUMMARY"
             echo "" >> "$GITHUB_STEP_SUMMARY"
-            if [ "${{ steps.release.outputs.will-release }}" = "true" ]; then
+            if [ "$STEP_RELEASE_WILL_RELEASE" = "true" ]; then
               echo "| Field | Value |" >> "$GITHUB_STEP_SUMMARY"
               echo "|-------|-------|" >> "$GITHUB_STEP_SUMMARY"
-              echo "| **Next version** | ${{ steps.release.outputs.next-version }} |" >> "$GITHUB_STEP_SUMMARY"
-              echo "| **Branch** | ${{ inputs.target-branch }} |" >> "$GITHUB_STEP_SUMMARY"
+              echo "| **Next version** | $STEP_RELEASE_NEXT_VERSION |" >> "$GITHUB_STEP_SUMMARY"
+              echo "| **Branch** | $INPUT_TARGET_BRANCH |" >> "$GITHUB_STEP_SUMMARY"
               echo "" >> "$GITHUB_STEP_SUMMARY"
               echo "No tag, no GitHub Release and no changelog commit were created." >> "$GITHUB_STEP_SUMMARY"
             else
               echo "No releasable changes found since the last release." >> "$GITHUB_STEP_SUMMARY"
             fi
-          elif [ "${{ steps.release.outputs.release-created }}" = "true" ]; then
+          elif [ "$STEP_RELEASE_RELEASE_CREATED" = "true" ]; then
             echo "✅ **Release Created Successfully**" >> "$GITHUB_STEP_SUMMARY"
             echo "" >> "$GITHUB_STEP_SUMMARY"
             echo "| Field | Value |" >> "$GITHUB_STEP_SUMMARY"
             echo "|-------|-------|" >> "$GITHUB_STEP_SUMMARY"
-            echo "| **Version** | ${{ steps.release.outputs.version }} |" >> "$GITHUB_STEP_SUMMARY"
-            echo "| **Tag** | ${{ steps.release.outputs.tag }} |" >> "$GITHUB_STEP_SUMMARY"
-            echo "| **Branch** | ${{ inputs.target-branch }} |" >> "$GITHUB_STEP_SUMMARY"
+            echo "| **Version** | $STEP_RELEASE_VERSION |" >> "$GITHUB_STEP_SUMMARY"
+            echo "| **Tag** | $STEP_RELEASE_TAG |" >> "$GITHUB_STEP_SUMMARY"
+            echo "| **Branch** | $INPUT_TARGET_BRANCH |" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "ℹ️ **No Release Created**" >> "$GITHUB_STEP_SUMMARY"
             echo "" >> "$GITHUB_STEP_SUMMARY"

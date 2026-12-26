@@ -34,9 +34,12 @@ runs:
     - name: Analyze Commits
       id: analyze
       shell: bash
+      env:
+        INPUT_FROM_TAG: ${{ inputs.from-tag }}
+        INPUT_TO_TAG: ${{ inputs.to-tag }}
       run: |
-        FROM_TAG="${{ inputs.from-tag }}"
-        TO_TAG="${{ inputs.to-tag }}"
+        FROM_TAG="$INPUT_FROM_TAG"
+        TO_TAG="$INPUT_TO_TAG"
         
         # Get last tag if not specified
         if [ -z "$FROM_TAG" ]; then
@@ -62,10 +65,14 @@ runs:
     - name: Generate Changelog
       id: generate
       shell: bash
+      env:
+        INPUT_FROM_TAG: ${{ inputs.from-tag }}
+        INPUT_TO_TAG: ${{ inputs.to-tag }}
+        INPUT_OUTPUT_FILE: ${{ inputs.output-file }}
       run: |
-        FROM_TAG="${{ inputs.from-tag }}"
-        TO_TAG="${{ inputs.to-tag }}"
-        OUTPUT_FILE="${{ inputs.output-file }}"
+        FROM_TAG="$INPUT_FROM_TAG"
+        TO_TAG="$INPUT_TO_TAG"
+        OUTPUT_FILE="$INPUT_OUTPUT_FILE"
         
         # Get last tag if not specified
         if [ -z "$FROM_TAG" ]; then
