@@ -563,6 +563,9 @@ def check_project(args: argparse.Namespace) -> None:
     Every call leaves its project.json in an artifact before it reads those of all calls. So of two
     calls at the same time, at least one sees both. The files stay when a job runs again. Then this
     call is in the list more than once, but each time with another attempt.
+
+    So two calls that make the same build are found only if both register in the same attempt. If one
+    gets this far only after "Re-run failed jobs", it looks like the other one, run again.
     """
     own = read_json(args.own, "Project")
     calls = [read_json(path, "Project") for path in sorted(args.dir.rglob("project.json"))]

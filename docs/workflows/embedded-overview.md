@@ -224,6 +224,11 @@ check for all. The other templates are called the same way.
 
 - The names come from the last part of the path. Two directories with the same last part, such as `a/app` and `b/app`,
   need a `project-name`. Without one the run stops, because the files of one would replace those of the other.
+- Several calls for the **same** project need different builds, for example other chips. Two calls with the same build stop
+  the run, but only if both start in the same attempt: after *Re-run failed jobs*, a second call looks like the first one,
+  run again.
+- Only one of several calls for the same project may have `host-tests`, because the reports have one name,
+  `reports-<project>@host-tests`. Otherwise give each call its own `project-name`.
 - The outputs of a call with a matrix come from only one of its runs; use the artifacts instead.
 - For tags such as `gateway-v1.4.0`, pass the `version` yourself.
 
