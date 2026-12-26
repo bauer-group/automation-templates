@@ -821,7 +821,9 @@ jobs:
             # Extra arguments: xargs reads quotes the way a shell does and prints one
             # word per line; nothing in the value is expanded or executed.
             TYPE_CHECK_ARGS=()
-            WORDS=$(printf '%s' "$INPUT_TYPE_CHECK_ARGS" | xargs printf '%s\n')
+            # A backslash at the end of a line joins it with the next one.
+            ARGS=${INPUT_TYPE_CHECK_ARGS//$'\\\n'/}
+            WORDS=$(printf '%s' "$ARGS" | xargs printf '%s\n')
             if [ -n "$WORDS" ]; then
               while IFS= read -r WORD; do TYPE_CHECK_ARGS+=("$WORD"); done <<< "$WORDS"
             fi
@@ -939,7 +941,9 @@ jobs:
             # Extra arguments: xargs reads quotes the way a shell does and prints one
             # word per line; nothing in the value is expanded or executed.
             TEST_ARGS=()
-            WORDS=$(printf '%s' "$INPUT_TEST_ARGS" | xargs printf '%s\n')
+            # A backslash at the end of a line joins it with the next one.
+            ARGS=${INPUT_TEST_ARGS//$'\\\n'/}
+            WORDS=$(printf '%s' "$ARGS" | xargs printf '%s\n')
             if [ -n "$WORDS" ]; then
               while IFS= read -r WORD; do TEST_ARGS+=("$WORD"); done <<< "$WORDS"
             fi

@@ -414,6 +414,7 @@ runs:
         # the quotes in -p:Name="a;b" itself; the escaped form \" stays accepted.
         QUOTE='"'
         EXTRA_PROPS="${INPUT_EXTRA_MSBUILD_PROPERTIES//\\$QUOTE/$QUOTE}"
+        EXTRA_PROPS=${EXTRA_PROPS//$'\\\n'/}  # a backslash at a line end joins the lines
         if [ -n "$EXTRA_PROPS" ]; then
           RESTORE_ARGS="$RESTORE_ARGS $EXTRA_PROPS"
         fi
@@ -480,6 +481,7 @@ runs:
         # the quotes in -p:Name="a;b" itself; the escaped form \" stays accepted.
         QUOTE='"'
         EXTRA_PROPS="${INPUT_EXTRA_MSBUILD_PROPERTIES//\\$QUOTE/$QUOTE}"
+        EXTRA_PROPS=${EXTRA_PROPS//$'\\\n'/}  # a backslash at a line end joins the lines
         if [ -n "$EXTRA_PROPS" ]; then
           BUILD_ARGS="$BUILD_ARGS $EXTRA_PROPS"
         fi
@@ -710,6 +712,7 @@ runs:
         # MSBuild reads the quotes in -p:Name="a;b" itself; the escaped form \" stays accepted.
         QUOTE='"'
         EXTRA_PROPS="${INPUT_EXTRA_MSBUILD_PROPERTIES//\\$QUOTE/$QUOTE}"
+        EXTRA_PROPS=${EXTRA_PROPS//$'\\\n'/}  # a backslash at a line end joins the lines
         if [ -n "$EXTRA_PROPS" ]; then
           PACK_ARGS="$PACK_ARGS $EXTRA_PROPS"
         fi

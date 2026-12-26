@@ -459,10 +459,13 @@ jobs:
           # Grouped like the shell groups words - "quoted text" stays one argument - but
           # nothing in the values is run or expanded. The first line fails the step when a
           # quote is not closed; the process substitution below it could not.
-          printf '%s\n' "$INPUT_EXTRA_MSBUILD_PROPERTIES" "$INPUT_EXTRA_PUBLISH_ARGS" | xargs -r true
+          # A backslash at the end of a line joins it with the next one.
+          ARGS="$INPUT_EXTRA_MSBUILD_PROPERTIES"$'\n'"$INPUT_EXTRA_PUBLISH_ARGS"
+          ARGS=${ARGS//$'\\\n'/}
+          printf '%s' "$ARGS" | xargs -r true
           EXTRA_ARGS=()
           while IFS= read -r -d '' ARG; do EXTRA_ARGS+=("$ARG"); done \
-            < <(printf '%s\n' "$INPUT_EXTRA_MSBUILD_PROPERTIES" "$INPUT_EXTRA_PUBLISH_ARGS" | xargs -r printf '%s\0')
+            < <(printf '%s' "$ARGS" | xargs -r printf '%s\0')
 
           dotnet publish "$INPUT_PROJECT_PATH" \
             --configuration "$INPUT_CONFIGURATION" \

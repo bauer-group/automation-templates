@@ -180,7 +180,7 @@ runs:
         echo "🎯 Running configuration..."
         
         CONFIGURE_SCRIPT="$INPUT_CONFIGURE_SCRIPT"
-        CONFIGURE_ARGS="$INPUT_CONFIGURE_ARGS"
+        CONFIGURE_ARGS=${INPUT_CONFIGURE_ARGS//$'\\\n'/}  # a backslash at a line end joins the lines
         
         if [[ -x "$CONFIGURE_SCRIPT" ]]; then
           echo "📝 Running: $CONFIGURE_SCRIPT $CONFIGURE_ARGS"
@@ -208,7 +208,7 @@ runs:
       run: |
         echo "🔨 Building project..."
         
-        MAKE_TARGETS="$INPUT_MAKE_TARGETS"
+        MAKE_TARGETS=${INPUT_MAKE_TARGETS//$'\\\n'/}  # a backslash at a line end joins the lines
         
         if [[ "$INPUT_FAIL_ON_WARNINGS" == "true" ]]; then
           export CFLAGS="$CFLAGS -Werror"
@@ -228,7 +228,7 @@ runs:
       run: |
         echo "🧪 Running tests..."
         
-        CHECK_TARGETS="$INPUT_CHECK_TARGETS"
+        CHECK_TARGETS=${INPUT_CHECK_TARGETS//$'\\\n'/}  # a backslash at a line end joins the lines
 
         # Existence is tested with `make -n` (dry run), NOT `make -q`.
         #

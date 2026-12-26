@@ -167,6 +167,14 @@ jobs:
         shell: bash
         run: bash .github/workflows/tests/nodejs-build-audit.test.sh
 
+      # Inputs such as build-args or composer-options used to be split by the shell
+      # they were pasted into; each step now splits its own. Pins for every one of
+      # them: quotes group, nothing in the value runs, empty adds no argument,
+      # several lines work, an open quote fails the step.
+      - name: "🧪 build templates: argument inputs are split, never run"
+        shell: bash
+        run: bash .github/workflows/tests/argument-inputs.test.sh
+
       - name: "🧪 dotnet-nuget-auth: private feed credentials"
         shell: bash
         run: bash .github/actions/dotnet-nuget-auth/tests/configure-credentials.test.sh

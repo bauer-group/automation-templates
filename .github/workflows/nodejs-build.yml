@@ -1327,7 +1327,9 @@ jobs:
             # quotes the way a shell does and prints one word per line; the
             # unquoted $WORDS then expands patterns such as packages/*/dist.
             # Nothing in the value is executed.
-            WORDS=$(printf '%s' "$INPUT_ARTIFACT_PATH" | xargs printf '%s\n')
+            # A backslash at the end of a line joins it with the next one.
+            ARGS=${INPUT_ARTIFACT_PATH//$'\\\n'/}
+            WORDS=$(printf '%s' "$ARGS" | xargs printf '%s\n')
             # shellcheck disable=SC2086 # split at newlines only, patterns expand
             (IFS=$'\n'; cp -r $WORDS "$ARTIFACT_DIR/")
           fi
