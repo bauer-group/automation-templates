@@ -346,7 +346,8 @@ def signing_parameters(place):
 
 @case("zephyr-preprocess: the compiler of the build expands each file with its own options")
 def preprocess(place):
-    compiler = place.write("cc.py", "import sys\nopen(sys.argv[-1], 'w').write(' '.join(sys.argv[1:-1]))\n")
+    compiler = place.write("cc.py", "import sys\nopen(sys.argv[-1], 'w').write(' '.join(sys.argv[1:-1])\n"
+                           "    + '\\n# 1 \"a.h\" 1 3 4\\n# 7 \"main.c\" 2\\n# 9 \"main.c\"')\n")
     python = Path(sys.executable).as_posix()
     command = (f'"{python}" "{compiler.as_posix()}" -DNAME=\\"a\\" -Iinclude -imacros autoconf.h -MD -MT x.o -MF x.d -o x.o '
                "-c {}")
@@ -355,7 +356,7 @@ def preprocess(place):
     place.run("zephyr-preprocess", "--in", database, "--out", place.workspace / "out")
     for number, name in enumerate(("src/main.c", "b/main.c")):
         equal((place.workspace / f"out/{number}/main.c").read_text(),
-              f'-DNAME="a" -Iinclude -imacros autoconf.h {name} -E -C -o')
+              f'-DNAME="a" -Iinclude -imacros autoconf.h {name} -E -C -o\n# 1 "a.h"\n# 7 "main.c"\n# 9 "main.c"')
     compiler.write_text("import sys\nsys.exit('no such header')\n")
     place.run("zephyr-preprocess", "--in", database, "--out", place.workspace / "new", code=1,
               match="src/main.c cannot be preprocessed: no such header")

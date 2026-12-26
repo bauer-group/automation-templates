@@ -610,9 +610,8 @@ jobs:
           python3 -I "$FIRMWARE_TOOLS/firmware.py" zephyr-preprocess --in firmware-build/filtered.json --out firmware-build/preprocessed
           PLATFORM=unix32
           ! grep -q '^CONFIG_64BIT=y' "$FIRMWARE_APP_BUILD/zephyr/.config" || PLATFORM=unix64
-          cppcheck --enable=warning,performance,portability --inline-suppr --platform="$PLATFORM" --library=gnu \
+          cppcheck --enable=warning,performance,portability --inline-suppr --platform="$PLATFORM" \
             --xml --output-file=firmware-reports/cppcheck.xml firmware-build/preprocessed
-          cp -r firmware-build/preprocessed firmware-reports/   # PROBE
           python3 -I "$FIRMWARE_TOOLS/firmware.py" findings --cppcheck-xml firmware-reports/cppcheck.xml
 
       - name: "📤 Upload Reports"

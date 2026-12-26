@@ -313,7 +313,7 @@ def preprocess(args: argparse.Namespace) -> None:
 
     cppcheck cannot do it itself: it does not know -imacros, by which Zephyr passes the configuration,
     and it gives up at the macros of the devicetree. The compiler keeps the comments and the names of
-    the files, so findings and "cppcheck-suppress" still belong to the right line.
+    the files. So findings and "cppcheck-suppress" still belong to the right line.
     """
     for number, entry in enumerate(firmware.read_json(args.input, "Compilation database")):
         words, command = iter(shlex.split(entry["command"])), []
@@ -328,6 +328,8 @@ def preprocess(args: argparse.Namespace) -> None:
                               text=True, encoding="utf-8", errors="replace", timeout=300)
         if done.returncode:
             raise Failure(f"{entry['file']} cannot be preprocessed: {done.stderr.strip()}", "Static analysis")
+        # cppcheck overlooks a line marker with the flags of GCC and reports the wrong file and line then
+        target.write_bytes(re.sub(rb'^(# \d+ ".*")( \d)+\r?$', rb"\1", target.read_bytes(), flags=re.M))
 
 
 # --- Messages for a failed build ------------------------------------------------------------------------
