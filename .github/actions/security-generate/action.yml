@@ -89,7 +89,7 @@ runs:
         if os.path.isfile(sys.argv[1]):
             try:
                 import yaml
-        
+
                 with open(sys.argv[1], encoding="utf-8") as source:
                     config = yaml.safe_load(source)
                 template = config.get("template", {})
@@ -101,11 +101,11 @@ runs:
             except Exception as e:
                 print(f"Error parsing config: {e}", file=sys.stderr)
                 sys.exit(1)
-        
+
         # An input that is set overrides the config file.
         for name in ("template_path", "output_path", "policy_version"):
             values[name] = os.environ.get(f"INPUT_{name.upper()}") or values[name]
-        
+
         # name<<delimiter, so a line break in a value cannot start another output.
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8", errors="surrogateescape") as output:
             for name, value in values.items():
@@ -307,7 +307,7 @@ runs:
             "SUPPORTED_VERSIONS_TABLE": "VERSION_TABLE",
         }
         values = {name.encode(): os.fsencode(os.environ.get(variable, "")) for name, variable in VARIABLES.items()}
-        
+
         with open(sys.argv[1], "rb") as source:
             template = source.read().replace(b"\r\n", b"\n").replace(b"\r", b"\n")
         # A function as replacement: re.sub inserts its result as it is.

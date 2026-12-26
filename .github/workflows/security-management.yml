@@ -389,7 +389,7 @@ jobs:
             skipped) VALIDATION_STATUS="⏭️ Skipped" ;;
             *) VALIDATION_STATUS="❌ Failed" ;;
           esac
-          
+
           echo "### 🛡️ Security Policy Management Summary" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           

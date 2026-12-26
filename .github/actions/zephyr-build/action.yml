@@ -241,7 +241,7 @@ runs:
           echo "::error title=Invalid Zephyr SDK version::zephyr-version '$SDK_VERSION' is not a plain version string (letters, digits, dot, underscore, plus, hyphen)."
           exit 1
         fi
-        
+
         SDK_DIR="$HOME/zephyr-sdk-${SDK_VERSION}"
         
         echo "SDK_VERSION=$SDK_VERSION" >> "$GITHUB_ENV"
