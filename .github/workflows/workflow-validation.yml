@@ -500,6 +500,11 @@ jobs:
         shell: bash
         run: bash .github/workflows/tests/validate-workflows-install.test.sh
 
+      # JSON or plain text, names with spaces, paths as additional files.
+      - name: "🧪 validate-shellscript, validate-dockerfile: list inputs and file names"
+        shell: bash
+        run: bash .github/workflows/tests/validate-list-inputs.test.sh
+
       # The weekly check for a newer actionlint release writes to the issue tracker
       # unattended. Pins one issue per release, no reaction to a declined or an
       # incomplete one, and that a new release never fails the run. The release it

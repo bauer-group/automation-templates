@@ -10,7 +10,7 @@ on:
         default: '.'
 
       scan-paths:
-        description: 'Specific paths to scan (JSON array, e.g., ["scripts/", "bin/"])'
+        description: 'Specific paths to scan (JSON array or plain text separated by newlines or commas, e.g., ["scripts/", "bin/"])'
         required: false
         type: string
         default: ''
@@ -28,19 +28,19 @@ on:
         default: 'auto'
 
       exclude-patterns:
-        description: 'Patterns to exclude (JSON array, e.g., ["*.bak", "vendor/*"])'
+        description: 'Patterns to exclude (JSON array or plain text separated by newlines or commas, e.g., ["*.bak", "vendor/*"])'
         required: false
         type: string
         default: ''
 
       exclude-codes:
-        description: 'ShellCheck codes to exclude (JSON array, e.g., ["SC1091", "SC2034"])'
+        description: 'ShellCheck codes to exclude (JSON array or plain text separated by newlines or commas, e.g., ["SC1091", "SC2034"])'
         required: false
         type: string
         default: ''
 
       enable-optional:
-        description: 'Enable optional checks (JSON array, e.g., ["require-variable-braces", "check-unassigned-uppercase"])'
+        description: 'Enable optional checks (JSON array or plain text separated by newlines or commas, e.g., ["require-variable-braces", "check-unassigned-uppercase"])'
         required: false
         type: string
         default: ''
@@ -64,7 +64,12 @@ on:
         default: true
 
       additional-files:
-        description: 'Additional file patterns to check (JSON array, e.g., ["*.sh.tpl", "Dockerfile.tmpl"])'
+        description: >-
+          Additional files to check (JSON array or plain text separated by newlines or
+          commas, e.g., ["*.sh.tpl", "share/completion/tool.bash"]). An entry without a
+          slash is a file name pattern searched for in the scan paths; one with a slash
+          is a path pattern from the repository root, where ** matches any number of
+          directories.
         required: false
         type: string
         default: ''
@@ -115,93 +120,142 @@ jobs:
       - name: 🚀 Checkout Repository
         uses: actions/checkout@v7
 
+      # A list input is a JSON array of strings, or plain text separated by newlines
+      # or commas. It is passed on with one entry per line. Anything else stops the
+      # run: a value that cannot be read must not pass for an empty list.
+      - name: 📥 Read List Inputs
+        id: lists
+        shell: bash
+        env:
+          INPUTS: ${{ toJSON(inputs) }}
+        run: |
+          python3 -I -X utf8 - scan-paths exclude-patterns exclude-codes enable-optional additional-files <<'PYEOF'
+          import json
+          import os
+          import sys
+
+          inputs = json.loads(os.environ["INPUTS"])
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8", newline="\n") as output:
+              for name in sys.argv[1:]:
+                  raw = (inputs[name] or "").strip()
+                  if raw[:1] in ("[", "{", '"'):
+                      try:
+                          entries = json.loads(raw)
+                      except ValueError:
+                          entries = None
+                      if not isinstance(entries, list) or not all(isinstance(e, str) and "\n" not in e for e in entries):
+                          sys.exit(f"::error title={name}::{name} is neither a JSON array of strings nor plain text "
+                                   f"separated by newlines or commas: {json.dumps(raw[:200], ensure_ascii=False)}")
+                  else:
+                      entries = [entry.strip() for entry in raw.replace(",", "\n").split("\n")]
+                  output.write(f"{name}<<EOF_{name}\n" + "".join(f"{e}\n" for e in entries if e) + f"EOF_{name}\n")
+          PYEOF
+
       - name: 📋 Find Shell Scripts
         id: find-scripts
         shell: bash
         env:
-          INPUT_SCAN_PATHS: ${{ inputs.scan-paths }}
-          INPUT_EXCLUDE_PATTERNS: ${{ inputs.exclude-patterns }}
-          INPUT_ADDITIONAL_FILES: ${{ inputs.additional-files }}
-          INPUT_SCAN_DIRECTORY: ${{ inputs.scan-directory }}
+          SCAN_PATHS: ${{ steps.lists.outputs.scan-paths || inputs.scan-directory }}
+          EXCLUDE_PATTERNS: ${{ steps.lists.outputs.exclude-patterns }}
+          ADDITIONAL_FILES: ${{ steps.lists.outputs.additional-files }}
         run: |
           echo "🔍 Searching for shell scripts..."
 
-          # Prepare scan paths
-          SCAN_PATHS="$INPUT_SCAN_DIRECTORY"
-          if [ -n "$INPUT_SCAN_PATHS" ]; then
-            SCAN_PATHS=$(echo "$INPUT_SCAN_PATHS" | python3 -c "
-          import sys, json
-          paths = json.load(sys.stdin)
-          print(' '.join(paths))
-          ")
-          fi
+          # A path is used as it is if it exists, spaces included. If not, the shell
+          # splits and expands it ("bin tools/*").
+          PATHS=()
+          while IFS= read -r entry; do
+            if [ -e "$entry" ]; then
+              CANDIDATES=("$entry")
+            else
+              # shellcheck disable=SC2206 # splitting and globbing are the point
+              CANDIDATES=($entry)
+            fi
+            for path in "${CANDIDATES[@]}"; do
+              if [ ! -e "$path" ]; then
+                echo "::warning title=Scan path::'$path' does not exist, so nothing in it is checked."
+                continue
+              fi
+              PATHS+=("$path")
+            done
+          done <<< "$SCAN_PATHS"
 
-          echo "📂 Scan paths: $SCAN_PATHS"
+          echo "📂 Scan paths:"
+          printf '   - %s\n' "${PATHS[@]}"
 
-          # Prepare exclude patterns for find command
+          # Prepare exclude patterns for find command. In find, * also matches a slash.
           EXCLUDE_FIND=()
-          if [ -n "$INPUT_EXCLUDE_PATTERNS" ]; then
-            while IFS= read -r pattern; do
+          while IFS= read -r pattern; do
+            if [ -n "$pattern" ]; then
               EXCLUDE_FIND+=(-not -path "*${pattern}*")
-            done < <(echo "$INPUT_EXCLUDE_PATTERNS" | python3 -c "
-          import sys, json
-          for p in json.load(sys.stdin):
-              print(p)
-          ")
-          fi
+            fi
+          done <<< "$EXCLUDE_PATTERNS"
 
           # Always exclude common non-shell directories
           EXCLUDE_FIND+=(-not -path '*/.git/*' -not -path '*/node_modules/*' -not -path '*/__pycache__/*')
 
-          # Find shell scripts - ONLY .sh files by default
-          SCRIPT_FILES=""
+          # find_files <name pattern> - matching files in the scan paths
+          find_files() {
+            local path
+            for path in "${PATHS[@]}"; do
+              if [ -d "$path" ]; then
+                find "$path" -type f -name "$1" "${EXCLUDE_FIND[@]}" 2>/dev/null || true
+              fi
+            done
+          }
 
-          for path in $SCAN_PATHS; do
-            if [ -d "$path" ]; then
-              # Find .sh files only
-              while IFS= read -r file; do
-                [ -n "$file" ] && SCRIPT_FILES="$SCRIPT_FILES $file"
-              done < <(find "$path" -type f -name '*.sh' "${EXCLUDE_FIND[@]}" 2>/dev/null)
-            elif [ -f "$path" ]; then
-              SCRIPT_FILES="$SCRIPT_FILES $path"
+          # find_path <path pattern> - matching files from the repository root. In a
+          # subshell, for its shell options and the IFS that keeps spaces together.
+          find_path() (
+            pattern="${1#./}"
+            pattern="./${pattern#/}"
+            shopt -s globstar nullglob dotglob 2>/dev/null || true
+            IFS=
+            [ ! -f "$pattern" ] || set -f # an existing file is meant literally
+            for path in $pattern; do
+              if [ -f "$path" ]; then
+                find "$path" -maxdepth 0 "${EXCLUDE_FIND[@]}"
+              fi
+            done
+          )
+
+          # Find shell scripts - ONLY .sh files by default, and files named as scan path
+          SCRIPT_FILES=$(find_files '*.sh')
+          for path in "${PATHS[@]}"; do
+            if [ -f "$path" ]; then
+              SCRIPT_FILES+=$'\n'"$path"
             fi
           done
 
-          # Add additional file patterns if specified
-          if [ -n "$INPUT_ADDITIONAL_FILES" ]; then
-            while IFS= read -r pattern; do
-              for path in $SCAN_PATHS; do
-                if [ -d "$path" ]; then
-                  while IFS= read -r file; do
-                    [ -n "$file" ] && SCRIPT_FILES="$SCRIPT_FILES $file"
-                  done < <(find "$path" -type f -name "$pattern" "${EXCLUDE_FIND[@]}" 2>/dev/null)
-                fi
-              done
-            done < <(echo "$INPUT_ADDITIONAL_FILES" | python3 -c "
-          import sys, json
-          for p in json.load(sys.stdin):
-              print(p)
-          ")
-          fi
+          # Add additional files if specified
+          while IFS= read -r pattern; do
+            case "$pattern" in
+              '') continue ;;
+              */*) FOUND=$(find_path "$pattern") ;;
+              *) FOUND=$(find_files "$pattern") ;;
+            esac
+            if [ -z "$FOUND" ]; then
+              echo "::warning title=additional-files::No file matches '$pattern' (exclude-patterns apply here too), so nothing is checked for it."
+            fi
+            SCRIPT_FILES+=$'\n'"$FOUND"
+          done <<< "$ADDITIONAL_FILES"
 
-          # Remove duplicates and count (use || true to prevent grep exit code 1 on empty input)
-          SCRIPT_FILES=$(echo "$SCRIPT_FILES" | tr ' ' '\n' | sort -u | grep -v '^$' || true)
-          SCRIPT_FILES=$(echo "$SCRIPT_FILES" | tr '\n' ' ')
-          FILE_COUNT=$(echo "$SCRIPT_FILES" | wc -w | tr -d ' ')
+          # One name per file: every relative path starts with ./, which also keeps a
+          # name from being read as an option. Then drop empty lines and duplicates.
+          SCRIPT_FILES=$(sed -e '/^$/d' -e '/^\.\{0,2\}\//!s#^#./#' <<< "$SCRIPT_FILES" | sort -u)
+          FILE_COUNT=$(grep -c . <<< "$SCRIPT_FILES" || true)
 
           if [ "$FILE_COUNT" -gt 0 ]; then
             echo "📄 Found $FILE_COUNT shell script(s):"
-            echo "$SCRIPT_FILES" | tr ' ' '\n' | grep -v '^$' | head -30 | while read -r f; do
-              echo "   - $f"
-            done
+            sed -n '1,30s/^/   - /p' <<< "$SCRIPT_FILES"
 
             if [ "$FILE_COUNT" -gt 30 ]; then
               echo "   ... and $((FILE_COUNT - 30)) more"
             fi
           fi
 
-          # Save to file for next step
-          echo "$SCRIPT_FILES" > /tmp/script-files.txt
+          # Save to file for next step, one file per line
+          printf '%s\n' "$SCRIPT_FILES" > /tmp/script-files.txt
           echo "file-count=$FILE_COUNT" >> "$GITHUB_OUTPUT"
 
           # Handle no files found
@@ -217,8 +271,8 @@ jobs:
         if: steps.find-scripts.outputs.no-files != 'true'
         shell: bash
         env:
-          INPUT_EXCLUDE_CODES: ${{ inputs.exclude-codes }}
-          INPUT_ENABLE_OPTIONAL: ${{ inputs.enable-optional }}
+          EXCLUDE_CODES: ${{ steps.lists.outputs.exclude-codes }}
+          ENABLE_OPTIONAL: ${{ steps.lists.outputs.enable-optional }}
           SCAN_FILE_COUNT: ${{ steps.find-scripts.outputs.file-count }}
           INPUT_FORMAT: ${{ inputs.format }}
           INPUT_SEVERITY: ${{ inputs.severity }}
@@ -227,43 +281,36 @@ jobs:
           echo "🔍 Running ShellCheck analysis..."
 
           # Build shellcheck arguments (without format - we'll add it per-use)
-          SHELLCHECK_ARGS="--severity=$INPUT_SEVERITY"
+          SHELLCHECK_ARGS=("--severity=$INPUT_SEVERITY")
 
           # Shell dialect
           if [ "$INPUT_SHELL_DIALECT" != "auto" ]; then
-            SHELLCHECK_ARGS="$SHELLCHECK_ARGS --shell=$INPUT_SHELL_DIALECT"
+            SHELLCHECK_ARGS+=("--shell=$INPUT_SHELL_DIALECT")
           fi
 
           # External sources
           if [ "${{ inputs.external-sources }}" = "true" ]; then
-            SHELLCHECK_ARGS="$SHELLCHECK_ARGS --external-sources"
+            SHELLCHECK_ARGS+=(--external-sources)
           fi
 
           # Exclude codes
-          if [ -n "$INPUT_EXCLUDE_CODES" ]; then
-            EXCLUDE_CODES=$(echo "$INPUT_EXCLUDE_CODES" | python3 -c "
-          import sys, json
-          codes = json.load(sys.stdin)
-          print(','.join(codes))
-          ")
-            SHELLCHECK_ARGS="$SHELLCHECK_ARGS --exclude=$EXCLUDE_CODES"
+          if [ -n "$EXCLUDE_CODES" ]; then
+            SHELLCHECK_ARGS+=("--exclude=${EXCLUDE_CODES//$'\n'/,}")
           fi
 
           # Enable optional checks
-          if [ -n "$INPUT_ENABLE_OPTIONAL" ]; then
-            ENABLE_OPTS=$(echo "$INPUT_ENABLE_OPTIONAL" | python3 -c "
-          import sys, json
-          opts = json.load(sys.stdin)
-          print(','.join(opts))
-          ")
-            SHELLCHECK_ARGS="$SHELLCHECK_ARGS --enable=$ENABLE_OPTS"
+          if [ -n "$ENABLE_OPTIONAL" ]; then
+            SHELLCHECK_ARGS+=("--enable=${ENABLE_OPTIONAL//$'\n'/,}")
           fi
 
-          echo "📋 ShellCheck arguments: $SHELLCHECK_ARGS"
+          echo "📋 ShellCheck arguments: ${SHELLCHECK_ARGS[*]}"
           echo ""
 
           # Read script files
-          SCRIPT_FILES=$(cat /tmp/script-files.txt | tr '\n' ' ')
+          SCRIPT_FILES=()
+          while IFS= read -r file; do
+            SCRIPT_FILES+=("$file")
+          done < /tmp/script-files.txt
           FILE_COUNT="$SCAN_FILE_COUNT"
 
           # Run shellcheck once with JSON format for counting.
@@ -281,8 +328,7 @@ jobs:
           # above 1 fails the step. set +e is required here: "if ! cmd; then rc=$?"
           # would capture the status of the negation (always 0), not of ShellCheck.
           set +e
-          # shellcheck disable=SC2086
-          JSON_OUTPUT=$(shellcheck --format=json $SHELLCHECK_ARGS $SCRIPT_FILES 2>/tmp/shellcheck-stderr.txt)
+          JSON_OUTPUT=$(shellcheck --format=json "${SHELLCHECK_ARGS[@]}" "${SCRIPT_FILES[@]}" 2>/tmp/shellcheck-stderr.txt)
           SHELLCHECK_RC=$?
           set -e
 
@@ -342,8 +388,7 @@ jobs:
 
           # Now run with TTY format for human-readable display
           echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-          # shellcheck disable=SC2086
-          shellcheck --format="$INPUT_FORMAT" $SHELLCHECK_ARGS $SCRIPT_FILES 2>&1 || true
+          shellcheck --format="$INPUT_FORMAT" "${SHELLCHECK_ARGS[@]}" "${SCRIPT_FILES[@]}" 2>&1 || true
           echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 
           # Summary
@@ -390,7 +435,7 @@ jobs:
         if: always()
         shell: bash
         env:
-          SCAN_PASSED: ${{ steps.shellcheck.outputs.passed || steps.no-files.outputs.passed || 'true' }}
+          SCAN_PASSED: ${{ steps.shellcheck.outputs.passed || steps.no-files.outputs.passed || 'false' }}
           SCAN_FILES_CHECKED: ${{ steps.shellcheck.outputs.files-checked || steps.no-files.outputs.files-checked || '0' }}
           SCAN_ISSUES_FOUND: ${{ steps.shellcheck.outputs.issues-found || steps.no-files.outputs.issues-found || '0' }}
           SCAN_ERROR_COUNT: ${{ steps.shellcheck.outputs.error-count || steps.no-files.outputs.error-count || '0' }}

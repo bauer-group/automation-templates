@@ -48,16 +48,18 @@ jobs:
 | Parameter | Description | Default |
 |-----------|-------------|---------|
 | `scan-directory` | Directory to scan for shell scripts | `'.'` |
-| `scan-paths` | Specific paths as JSON array | `''` |
-| `additional-files` | Extra file patterns as JSON array | `''` |
+| `scan-paths` | Specific paths (list) | `''` |
+| `additional-files` | Extra files (list): a name pattern searched for in the scan paths, or a path pattern from the repository root | `''` |
+
+Every list input accepts a JSON array (`'["vendor/*", "*.bak"]'`) or plain text separated by newlines or commas (`'vendor/*, *.bak'`). An entry that contains a comma needs the JSON array. A value that is neither stops the run.
 
 ### Severity & Filtering
 
 | Parameter | Description | Default |
 |-----------|-------------|---------|
 | `severity` | Minimum level: `error`, `warning`, `info`, `style` | `'warning'` |
-| `exclude-patterns` | Patterns to exclude as JSON array | `''` |
-| `exclude-codes` | ShellCheck codes to ignore as JSON array | `''` |
+| `exclude-patterns` | Patterns to exclude (list), matched anywhere in the path | `''` |
+| `exclude-codes` | ShellCheck codes to ignore (list) | `''` |
 
 ### Shell Configuration
 
@@ -65,7 +67,7 @@ jobs:
 |-----------|-------------|---------|
 | `shell-dialect` | Shell to check: `sh`, `bash`, `dash`, `ksh`, `auto` | `'auto'` |
 | `external-sources` | Follow source statements | `true` |
-| `enable-optional` | Optional checks as JSON array | `''` |
+| `enable-optional` | Optional checks (list) | `''` |
 
 ### Output & Behavior
 
@@ -172,6 +174,16 @@ jobs:
     with:
       additional-files: '["*.sh.tpl", "*.sh.j2", "Makefile.include"]'
 ```
+
+An entry with a slash is a path from the repository root, and `**` matches any number of directories:
+
+```yaml
+      additional-files: |
+        share/completion/tool.bash
+        hooks/**/pre-commit
+```
+
+An entry that matches no file is reported as a warning.
 
 ### Example 7: Warnings Only (Non-Blocking)
 
@@ -337,7 +349,7 @@ enable-optional: '["require-variable-braces"]'
 If validation reports 0 files:
 
 1. Check `scan-directory` or `scan-paths` are correct
-2. Ensure scripts have `.sh` extension or proper shebang
+2. Ensure scripts have the `.sh` extension, or name them in `additional-files`
 3. Verify `exclude-patterns` isn't too broad
 
 ### False Positives on Sourced Files

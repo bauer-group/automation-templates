@@ -55,20 +55,22 @@ jobs:
 | Input | Typ | Default | Beschreibung |
 |-------|-----|---------|--------------|
 | `scan-directory` | string | `.` | Verzeichnis zum Scannen |
-| `scan-paths` | string (JSON) | `''` | Spezifische Pfade `["docker/", "services/"]` |
-| `dockerfile-patterns` | string (JSON) | `["Dockerfile", "Dockerfile.*", "*.Dockerfile"]` | Dateinamenmuster |
+| `scan-paths` | Liste | `''` | Spezifische Pfade `["docker/", "services/"]` |
+| `dockerfile-patterns` | Liste | `["Dockerfile", "Dockerfile.*", "*.Dockerfile"]` | Dateinamenmuster |
 | `recursive` | boolean | `true` | Rekursive Suche |
 | `failure-threshold` | string | `warning` | Schwellenwert: `error`, `warning`, `info`, `style`, `ignore` |
-| `ignore-rules` | string (JSON) | `''` | Zu ignorierende Regeln `["DL3008", "DL3013"]` |
-| `trusted-registries` | string (JSON) | `''` | Vertrauenswürdige Registries `["docker.io", "ghcr.io"]` |
+| `ignore-rules` | Liste | `''` | Zu ignorierende Regeln `["DL3008", "DL3013"]` |
+| `trusted-registries` | Liste | `''` | Vertrauenswürdige Registries `["docker.io", "ghcr.io"]` |
 | `config-file` | string | `''` | Pfad zur `.hadolint.yaml` |
 | `format` | string | `tty` | Ausgabeformat |
 | `fail-on-findings` | boolean | `true` | Bei Findings fehlschlagen |
-| `override-error` | string (JSON) | `''` | Regeln als Error behandeln |
-| `override-warning` | string (JSON) | `''` | Regeln als Warning behandeln |
-| `override-info` | string (JSON) | `''` | Regeln als Info behandeln |
-| `override-style` | string (JSON) | `''` | Regeln als Style behandeln |
+| `override-error` | Liste | `''` | Regeln als Error behandeln |
+| `override-warning` | Liste | `''` | Regeln als Warning behandeln |
+| `override-info` | Liste | `''` | Regeln als Info behandeln |
+| `override-style` | Liste | `''` | Regeln als Style behandeln |
 | `runs-on` | string | `ubuntu-latest` | Runner-Konfiguration |
+
+Eine Liste ist ein JSON-Array (`'["DL3008", "DL3013"]'`) oder Text, getrennt durch Zeilenumbrüche oder Kommas (`'DL3008, DL3013'`). Ein Wert, der keins von beiden ist, bricht den Lauf ab.
 
 ## Outputs
 

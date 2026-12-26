@@ -10,13 +10,13 @@ on:
         default: '.'
 
       scan-paths:
-        description: 'Specific paths to scan (JSON array, e.g., ["docker/", "services/"])'
+        description: 'Specific paths to scan (JSON array or plain text separated by newlines or commas, e.g., ["docker/", "services/"])'
         required: false
         type: string
         default: ''
 
       dockerfile-patterns:
-        description: 'File patterns to match (JSON array, e.g., ["Dockerfile", "Dockerfile.*", "*.dockerfile"])'
+        description: 'File patterns to match (JSON array or plain text separated by newlines or commas, e.g., ["Dockerfile", "Dockerfile.*", "*.dockerfile"])'
         required: false
         type: string
         default: '["Dockerfile", "Dockerfile.*", "*.Dockerfile"]'
@@ -34,13 +34,13 @@ on:
         default: 'warning'
 
       ignore-rules:
-        description: 'Hadolint rules to ignore (JSON array, e.g., ["DL3008", "DL3013"])'
+        description: 'Hadolint rules to ignore (JSON array or plain text separated by newlines or commas, e.g., ["DL3008", "DL3013"])'
         required: false
         type: string
         default: ''
 
       trusted-registries:
-        description: 'Trusted Docker registries (JSON array, e.g., ["docker.io", "ghcr.io"])'
+        description: 'Trusted Docker registries (JSON array or plain text separated by newlines or commas, e.g., ["docker.io", "ghcr.io"])'
         required: false
         type: string
         default: ''
@@ -64,25 +64,25 @@ on:
         default: true
 
       override-error:
-        description: 'Rules to treat as errors (JSON array, e.g., ["DL3001", "DL3002"])'
+        description: 'Rules to treat as errors (JSON array or plain text separated by newlines or commas, e.g., ["DL3001", "DL3002"])'
         required: false
         type: string
         default: ''
 
       override-warning:
-        description: 'Rules to treat as warnings (JSON array)'
+        description: 'Rules to treat as warnings (JSON array or plain text separated by newlines or commas)'
         required: false
         type: string
         default: ''
 
       override-info:
-        description: 'Rules to treat as info (JSON array)'
+        description: 'Rules to treat as info (JSON array or plain text separated by newlines or commas)'
         required: false
         type: string
         default: ''
 
       override-style:
-        description: 'Rules to treat as style (JSON array)'
+        description: 'Rules to treat as style (JSON array or plain text separated by newlines or commas)'
         required: false
         type: string
         default: ''
@@ -143,35 +143,76 @@ jobs:
       - name: 🚀 Checkout Repository
         uses: actions/checkout@v7
 
+      # A list input is a JSON array of strings, or plain text separated by newlines
+      # or commas. It is passed on with one entry per line. Anything else stops the
+      # run: a value that cannot be read must not pass for an empty list.
+      - name: 📥 Read List Inputs
+        id: lists
+        shell: bash
+        env:
+          INPUTS: ${{ toJSON(inputs) }}
+        run: |
+          python3 -I -X utf8 - scan-paths dockerfile-patterns ignore-rules trusted-registries \
+            override-error override-warning override-info override-style <<'PYEOF'
+          import json
+          import os
+          import sys
+
+          inputs = json.loads(os.environ["INPUTS"])
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8", newline="\n") as output:
+              for name in sys.argv[1:]:
+                  raw = (inputs[name] or "").strip()
+                  if raw[:1] in ("[", "{", '"'):
+                      try:
+                          entries = json.loads(raw)
+                      except ValueError:
+                          entries = None
+                      if not isinstance(entries, list) or not all(isinstance(e, str) and "\n" not in e for e in entries):
+                          sys.exit(f"::error title={name}::{name} is neither a JSON array of strings nor plain text "
+                                   f"separated by newlines or commas: {json.dumps(raw[:200], ensure_ascii=False)}")
+                  else:
+                      entries = [entry.strip() for entry in raw.replace(",", "\n").split("\n")]
+                  output.write(f"{name}<<EOF_{name}\n" + "".join(f"{e}\n" for e in entries if e) + f"EOF_{name}\n")
+          PYEOF
+
       - name: 📋 Find Dockerfiles
         id: find-dockerfiles
         shell: bash
         env:
-          INPUT_SCAN_DIRECTORY: ${{ inputs.scan-directory }}
-          INPUT_SCAN_PATHS: ${{ inputs.scan-paths }}
-          INPUT_DOCKERFILE_PATTERNS: ${{ inputs.dockerfile-patterns }}
+          SCAN_PATHS: ${{ steps.lists.outputs.scan-paths || inputs.scan-directory }}
+          PATTERNS: ${{ steps.lists.outputs.dockerfile-patterns }}
         run: |
           echo "🔍 Searching for Dockerfiles..."
 
-          # Prepare scan paths
-          SCAN_PATHS="$INPUT_SCAN_DIRECTORY"
-          if [ -n "$INPUT_SCAN_PATHS" ]; then
-            SCAN_PATHS=$(echo "$INPUT_SCAN_PATHS" | python3 -c "
-          import sys, json
-          paths = json.load(sys.stdin)
-          print(' '.join(paths))
-          ")
-          fi
+          # A path is used as it is if it exists, spaces included. If not, the shell
+          # splits and expands it ("bin tools/*").
+          PATHS=()
+          while IFS= read -r entry; do
+            if [ -e "$entry" ]; then
+              CANDIDATES=("$entry")
+            else
+              # shellcheck disable=SC2206 # splitting and globbing are the point
+              CANDIDATES=($entry)
+            fi
+            for path in "${CANDIDATES[@]}"; do
+              if [ ! -e "$path" ]; then
+                echo "::warning title=Scan path::'$path' does not exist, so nothing in it is checked."
+                continue
+              fi
+              PATHS+=("$path")
+            done
+          done <<< "$SCAN_PATHS"
 
-          echo "📂 Scan paths: $SCAN_PATHS"
+          echo "📂 Scan paths:"
+          printf '   - %s\n' "${PATHS[@]}"
 
           # Get dockerfile patterns
-          PATTERNS="$INPUT_DOCKERFILE_PATTERNS"
-          if [ -z "$PATTERNS" ] || [ "$PATTERNS" = '' ]; then
-            PATTERNS='["Dockerfile", "Dockerfile.*", "*.Dockerfile"]'
+          if [ -z "$PATTERNS" ]; then
+            PATTERNS=$'Dockerfile\nDockerfile.*\n*.Dockerfile'
           fi
 
-          echo "📄 Patterns: $PATTERNS"
+          echo "📄 Patterns:"
+          sed 's/^/   - /' <<< "$PATTERNS"
 
           # Prepare find depth option
           DEPTH_OPT=()
@@ -182,44 +223,41 @@ jobs:
           # Always exclude common non-project directories
           EXCLUDE_FIND=(-not -path '*/.git/*' -not -path '*/node_modules/*' -not -path '*/__pycache__/*' -not -path '*/vendor/*')
 
-          # Find Dockerfiles
+          # Find the files matching each pattern, and files named as scan path
           DOCKERFILE_FILES=""
-
-          for path in $SCAN_PATHS; do
-            if [ -d "$path" ]; then
-              # Find files matching each pattern
-              while IFS= read -r pattern; do
-                while IFS= read -r file; do
-                  [ -n "$file" ] && DOCKERFILE_FILES="$DOCKERFILE_FILES $file"
-                done < <(find "$path" "${DEPTH_OPT[@]}" -type f -name "$pattern" "${EXCLUDE_FIND[@]}" 2>/dev/null)
-              done < <(echo "$PATTERNS" | python3 -c "
-          import sys, json
-          for p in json.load(sys.stdin):
-              print(p)
-          ")
-            elif [ -f "$path" ]; then
-              DOCKERFILE_FILES="$DOCKERFILE_FILES $path"
+          while IFS= read -r pattern; do
+            case "$pattern" in
+              '') continue ;;
+              */*) echo "::warning title=dockerfile-patterns::'$pattern' contains a slash, but a pattern is compared with file names only. Name the file or its directory in scan-paths." ;;
+            esac
+            for path in "${PATHS[@]}"; do
+              if [ -d "$path" ]; then
+                DOCKERFILE_FILES+=$'\n'$(find "$path" "${DEPTH_OPT[@]}" -type f -name "$pattern" "${EXCLUDE_FIND[@]}" 2>/dev/null || true)
+              fi
+            done
+          done <<< "$PATTERNS"
+          for path in "${PATHS[@]}"; do
+            if [ -f "$path" ]; then
+              DOCKERFILE_FILES+=$'\n'"$path"
             fi
           done
 
-          # Remove duplicates and count
-          DOCKERFILE_FILES=$(echo "$DOCKERFILE_FILES" | tr ' ' '\n' | sort -u | grep -v '^$' || true)
-          DOCKERFILE_FILES=$(echo "$DOCKERFILE_FILES" | tr '\n' ' ')
-          FILE_COUNT=$(echo "$DOCKERFILE_FILES" | wc -w | tr -d ' ')
+          # One name per file: every relative path starts with ./, which also keeps a
+          # name from being read as an option. Then drop empty lines and duplicates.
+          DOCKERFILE_FILES=$(sed -e '/^$/d' -e '/^\.\{0,2\}\//!s#^#./#' <<< "$DOCKERFILE_FILES" | sort -u)
+          FILE_COUNT=$(grep -c . <<< "$DOCKERFILE_FILES" || true)
 
           if [ "$FILE_COUNT" -gt 0 ]; then
             echo "📄 Found $FILE_COUNT Dockerfile(s):"
-            echo "$DOCKERFILE_FILES" | tr ' ' '\n' | grep -v '^$' | head -30 | while read -r f; do
-              echo "   - $f"
-            done
+            sed -n '1,30s/^/   - /p' <<< "$DOCKERFILE_FILES"
 
             if [ "$FILE_COUNT" -gt 30 ]; then
               echo "   ... and $((FILE_COUNT - 30)) more"
             fi
           fi
 
-          # Save to file for next step
-          echo "$DOCKERFILE_FILES" > /tmp/dockerfile-files.txt
+          # Save to file for next step, one file per line
+          printf '%s\n' "$DOCKERFILE_FILES" > /tmp/dockerfile-files.txt
           echo "file-count=$FILE_COUNT" >> "$GITHUB_OUTPUT"
 
           # Handle no files found
@@ -239,12 +277,12 @@ jobs:
           # interpolated into the script body.
           FAILURE_THRESHOLD: ${{ inputs.failure-threshold }}
           INPUT_CONFIG_FILE: ${{ inputs.config-file }}
-          INPUT_IGNORE_RULES: ${{ inputs.ignore-rules }}
-          INPUT_TRUSTED_REGISTRIES: ${{ inputs.trusted-registries }}
-          INPUT_OVERRIDE_ERROR: ${{ inputs.override-error }}
-          INPUT_OVERRIDE_WARNING: ${{ inputs.override-warning }}
-          INPUT_OVERRIDE_INFO: ${{ inputs.override-info }}
-          INPUT_OVERRIDE_STYLE: ${{ inputs.override-style }}
+          IGNORE_RULES: ${{ steps.lists.outputs.ignore-rules }}
+          TRUSTED_REGISTRIES: ${{ steps.lists.outputs.trusted-registries }}
+          OVERRIDE_ERROR: ${{ steps.lists.outputs.override-error }}
+          OVERRIDE_WARNING: ${{ steps.lists.outputs.override-warning }}
+          OVERRIDE_INFO: ${{ steps.lists.outputs.override-info }}
+          OVERRIDE_STYLE: ${{ steps.lists.outputs.override-style }}
           OUT_FIND_DOCKERFILES_FILE_COUNT: ${{ steps.find-dockerfiles.outputs.file-count }}
           INPUT_FORMAT: ${{ inputs.format }}
         run: |
@@ -285,89 +323,44 @@ jobs:
           fi
 
           # Build hadolint arguments
-          HADOLINT_ARGS=""
+          HADOLINT_ARGS=()
 
           # Failure threshold
           if [ -n "$FAILURE_THRESHOLD" ]; then
-            HADOLINT_ARGS="$HADOLINT_ARGS --failure-threshold $FAILURE_THRESHOLD"
+            HADOLINT_ARGS+=(--failure-threshold "$FAILURE_THRESHOLD")
           fi
 
           # Config file
-          if [ -n "$INPUT_CONFIG_FILE" ] && [ -f "$INPUT_CONFIG_FILE" ]; then
-            HADOLINT_ARGS="$HADOLINT_ARGS --config $INPUT_CONFIG_FILE"
+          if [ -f "$INPUT_CONFIG_FILE" ]; then
+            HADOLINT_ARGS+=(--config "$INPUT_CONFIG_FILE")
+          elif [ -n "$INPUT_CONFIG_FILE" ]; then
+            echo "::warning title=config-file::'$INPUT_CONFIG_FILE' does not exist, so it is not used."
           fi
 
-          # Ignore rules
-          if [ -n "$INPUT_IGNORE_RULES" ]; then
-            while IFS= read -r rule; do
-              HADOLINT_ARGS="$HADOLINT_ARGS --ignore $rule"
-            done < <(echo "$INPUT_IGNORE_RULES" | python3 -c "
-          import sys, json
-          for r in json.load(sys.stdin):
-              print(r)
-          ")
-          fi
+          # add_args <option> <list> - the option once per entry of the list
+          add_args() {
+            local entry
+            while IFS= read -r entry; do
+              if [ -n "$entry" ]; then
+                HADOLINT_ARGS+=("$1" "$entry")
+              fi
+            done <<< "$2"
+          }
+          add_args --ignore "$IGNORE_RULES"
+          add_args --trusted-registry "$TRUSTED_REGISTRIES"
+          add_args --error "$OVERRIDE_ERROR"
+          add_args --warning "$OVERRIDE_WARNING"
+          add_args --info "$OVERRIDE_INFO"
+          add_args --style "$OVERRIDE_STYLE"
 
-          # Trusted registries
-          if [ -n "$INPUT_TRUSTED_REGISTRIES" ]; then
-            while IFS= read -r registry; do
-              HADOLINT_ARGS="$HADOLINT_ARGS --trusted-registry $registry"
-            done < <(echo "$INPUT_TRUSTED_REGISTRIES" | python3 -c "
-          import sys, json
-          for r in json.load(sys.stdin):
-              print(r)
-          ")
-          fi
-
-          # Override error
-          if [ -n "$INPUT_OVERRIDE_ERROR" ]; then
-            while IFS= read -r rule; do
-              HADOLINT_ARGS="$HADOLINT_ARGS --error $rule"
-            done < <(echo "$INPUT_OVERRIDE_ERROR" | python3 -c "
-          import sys, json
-          for r in json.load(sys.stdin):
-              print(r)
-          ")
-          fi
-
-          # Override warning
-          if [ -n "$INPUT_OVERRIDE_WARNING" ]; then
-            while IFS= read -r rule; do
-              HADOLINT_ARGS="$HADOLINT_ARGS --warning $rule"
-            done < <(echo "$INPUT_OVERRIDE_WARNING" | python3 -c "
-          import sys, json
-          for r in json.load(sys.stdin):
-              print(r)
-          ")
-          fi
-
-          # Override info
-          if [ -n "$INPUT_OVERRIDE_INFO" ]; then
-            while IFS= read -r rule; do
-              HADOLINT_ARGS="$HADOLINT_ARGS --info $rule"
-            done < <(echo "$INPUT_OVERRIDE_INFO" | python3 -c "
-          import sys, json
-          for r in json.load(sys.stdin):
-              print(r)
-          ")
-          fi
-
-          # Override style
-          if [ -n "$INPUT_OVERRIDE_STYLE" ]; then
-            while IFS= read -r rule; do
-              HADOLINT_ARGS="$HADOLINT_ARGS --style $rule"
-            done < <(echo "$INPUT_OVERRIDE_STYLE" | python3 -c "
-          import sys, json
-          for r in json.load(sys.stdin):
-              print(r)
-          ")
-          fi
-
-          echo "📋 Hadolint arguments: $HADOLINT_ARGS"
+          echo "📋 Hadolint arguments: ${HADOLINT_ARGS[*]}"
           echo ""
 
           # Read dockerfile files
-          DOCKERFILE_FILES=$(cat /tmp/dockerfile-files.txt | tr '\n' ' ')
+          DOCKERFILE_FILES=()
+          while IFS= read -r file; do
+            DOCKERFILE_FILES+=("$file")
+          done < /tmp/dockerfile-files.txt
           FILE_COUNT="$OUT_FIND_DOCKERFILES_FILE_COUNT"
 
           # Initialize counters
@@ -383,8 +376,7 @@ jobs:
           # Process each dockerfile and collect results
           echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 
-          for dockerfile in $DOCKERFILE_FILES; do
-            [ -z "$dockerfile" ] && continue
+          for dockerfile in "${DOCKERFILE_FILES[@]}"; do
             echo "📄 Checking: $dockerfile"
 
             # Run hadolint with JSON format to count issues.
@@ -396,7 +388,7 @@ jobs:
             # was actually checked - and the exit code alone is not, because hadolint exits 1
             # both for real findings and for usage errors.
             set +e
-            JSON_OUTPUT=$("$HADOLINT_CMD" --format json $HADOLINT_ARGS "$dockerfile" 2>/tmp/hadolint-stderr.txt)
+            JSON_OUTPUT=$("$HADOLINT_CMD" --format json "${HADOLINT_ARGS[@]}" "$dockerfile" 2>/tmp/hadolint-stderr.txt)
             HADOLINT_RC=$?
 
             # Parse JSON to count issues by level
@@ -438,7 +430,7 @@ jobs:
 
             if [ "$FILE_ISSUES" -gt 0 ]; then
               # Show issues with TTY format
-              "$HADOLINT_CMD" --format "$INPUT_FORMAT" $HADOLINT_ARGS "$dockerfile" 2>&1 || true
+              "$HADOLINT_CMD" --format "$INPUT_FORMAT" "${HADOLINT_ARGS[@]}" "$dockerfile" 2>&1 || true
               echo ""
             else
               echo "   ✅ No issues found"
@@ -563,7 +555,7 @@ jobs:
         if: always()
         shell: bash
         env:
-          RESULT_PASSED: ${{ steps.hadolint.outputs.passed || steps.no-files.outputs.passed || 'true' }}
+          RESULT_PASSED: ${{ steps.hadolint.outputs.passed || steps.no-files.outputs.passed || 'false' }}
           RESULT_FILES: ${{ steps.hadolint.outputs.files-checked || steps.no-files.outputs.files-checked || '0' }}
           RESULT_ISSUES: ${{ steps.hadolint.outputs.issues-found || steps.no-files.outputs.issues-found || '0' }}
           RESULT_ERRORS: ${{ steps.hadolint.outputs.error-count || steps.no-files.outputs.error-count || '0' }}
@@ -572,7 +564,7 @@ jobs:
           RESULT_STYLE: ${{ steps.hadolint.outputs.style-count || steps.no-files.outputs.style-count || '0' }}
           INPUT_FAILURE_THRESHOLD: ${{ inputs.failure-threshold }}
           INPUT_SCAN_DIRECTORY: ${{ inputs.scan-directory }}
-          INPUT_IGNORE_RULES: ${{ inputs.ignore-rules }}
+          IGNORE_RULES: ${{ steps.lists.outputs.ignore-rules }}
         run: |
           echo "### 🐳 Dockerfile Validation Results (Hadolint)" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
@@ -612,10 +604,8 @@ jobs:
           echo "| **Fail on Findings** | \`${{ inputs.fail-on-findings }}\` |" >> "$GITHUB_STEP_SUMMARY"
 
           # Show ignored rules if any
-          IGNORED="$INPUT_IGNORE_RULES"
-          if [ -n "$IGNORED" ] && [ "$IGNORED" != '' ]; then
-            IGNORED_LIST=$(echo "$IGNORED" | python3 -c "import sys, json; print(', '.join(json.load(sys.stdin)))" 2>/dev/null || echo "$IGNORED")
-            echo "| **Ignored Rules** | \`$IGNORED_LIST\` |" >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$IGNORE_RULES" ]; then
+            echo "| **Ignored Rules** | \`${IGNORE_RULES//$'\n'/, }\` |" >> "$GITHUB_STEP_SUMMARY"
           fi
 
           echo "" >> "$GITHUB_STEP_SUMMARY"
