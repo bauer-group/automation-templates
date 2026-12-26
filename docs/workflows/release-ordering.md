@@ -171,7 +171,7 @@ release record for a wrong *and duplicated* changelog.
 
 ## Firmware
 
-The firmware templates follow the same order: `determine` → build with `next-version` → `publish`. The files are
+The [firmware templates](embedded-overview.md) follow the same order: `determine` → build with `next-version` → `publish`. The files are
 attached afterwards by `firmware-release.yml`, with the `tag-name` of `publish`. A failed build therefore leaves no
 release and uses no version number.
 

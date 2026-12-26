@@ -458,7 +458,7 @@ image, compare the size with a budget and describe the files in `firmware.json` 
 | Your project has | Template |
 |------------------|----------|
 | `sdkconfig` and `idf_component_register` | `esp32-build.yml` |
-| A `.ioc` file, or CMake with `arm-none-eabi-gcc` for STM32 | `stm32-build.yml` |
+| A `.ioc` file, or CMake with `arm-none-eabi-gcc` for STM32 | [`stm32-build.yml`](docs/workflows/stm32-build.md) |
 | `platformio.ini` | `platformio-build.yml`, also for ESP32 and STM32 |
 | `prj.conf` and `west.yml` | `zephyr-build.yml` |
 | Its own build container, the Pico SDK, or driver plus firmware | `containerized-embedded-build.yml` |
@@ -484,8 +484,9 @@ jobs:
       targets: '["esp32c3"]'
 ```
 
-`demos/` contains one project per template. They run on each change of a template, so their workflows are examples that
-work.
+What the templates have in common - inputs, file names, size budget, release builds, required check - is in
+[Which Firmware Template Do I Choose?](docs/workflows/embedded-overview.md). [`demos/`](demos/README.md) contains one
+project per template. They run on each change of a template, so their workflows are examples that work.
 
 ### 🏗️ Additional Build Systems
 
@@ -986,6 +987,8 @@ gh auth status --show-token
 - [🐘 **PHP Build System**](docs/workflows/php-build.md) - PHP and Composer automation
 - [🛒 **Shopware 5 Plugin Build System**](docs/workflows/shopware5-build.md) - Shopware 5 plugin automation with store integration
 - [🔧 **Makefile Build System**](docs/workflows/makefile-build.md) - Makefile-based build automation
+- [📟 **Which Firmware Template Do I Choose?**](docs/workflows/embedded-overview.md) - ESP32, STM32, PlatformIO, Zephyr: inputs, files, size budget and release builds they have in common
+- [🔌 **STM32 Build**](docs/workflows/stm32-build.md) - CMake presets as CubeMX writes them, unit tests, boot test in Renode
 - [🧠 **AI Issue Summary**](docs/workflows/ai-issue-summary.md) - Copilot-powered issue and PR summaries (**paused**, being reworked in [#105](https://github.com/bauer-group/automation-templates/issues/105))
 - [🤖 **Claude Code AI Assistant**](docs/workflows/claude-code.md) - AI-powered code assistant
 - [🚀 **Coolify Deploy**](docs/workflows/coolify-deploy.md) - Coolify deployment automation
@@ -1072,6 +1075,7 @@ gh auth status --show-token
 - [🐘 **PHP Examples**](github/workflows/examples/php-build/) - PHP project examples
 - [🛒 **Shopware 5 Examples**](github/workflows/examples/shopware5-build/) - Shopware 5 plugin workflow examples
 - [🔧 **Makefile Examples**](github/workflows/examples/makefile-build/) - Makefile project examples
+- [🔌 **STM32 Examples**](github/workflows/examples/stm32-build/) - One preset, or every check of the template
 - [🤖 **Claude Code Examples**](github/workflows/examples/claude-code/) - Claude Code AI assistant examples
 - [🚀 **Coolify Deploy Examples**](github/workflows/examples/coolify-deploy/) - Coolify deployment examples
 - [🔄 **Meta Repository Examples**](github/workflows/examples/meta-repository/) - Meta repository sync examples

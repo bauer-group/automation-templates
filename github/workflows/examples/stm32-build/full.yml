@@ -1,0 +1,51 @@
+# Every check of the template: two presets, unit tests with coverage, a boot test in the simulator, a size
+# budget and static analysis. The project is in firmware/, so all other paths start there.
+#
+# Mark "firmware / ✅ Firmware Gate" as the required check of your branch.
+name: 🔌 Firmware
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+# A new push to a pull request replaces the running check. Builds of main and of tags always finish
+concurrency:
+  group: firmware-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  firmware:
+    permissions:
+      contents: read
+    uses: bauer-group/automation-templates/.github/workflows/stm32-build.yml@main
+    with:
+      toolchain-version: 16.2.rel1
+      project-path: firmware
+      # Appears in the file names, for example gateway-1.4.0-Release.hex
+      project-name: gateway
+      presets: '["Debug", "Release"]'
+
+      # A CMake preset without a toolchain file, whose tests are registered with add_test
+      host-tests: host-tests
+      coverage-minimum: 80
+
+      # Boots the finished ELF file in Renode
+      simulation-tests: simulation/boot.robot
+      simulation-builds: '["Release"]'
+
+      # Region names come from the linker script. The Debug build may be larger
+      size-budget: |
+        FLASH=80%
+        RAM=75%
+        Debug/FLASH=95%
+
+      # Vendor code in Drivers/ and Middlewares/ is left out anyway
+      static-analysis-exclude: |
+        Lib/third-party/**
+
+      artifact-retention-days: 90

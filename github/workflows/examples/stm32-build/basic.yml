@@ -1,0 +1,20 @@
+# Builds the preset "Release" of a CubeMX project (Toolchain / IDE: CMake) in the root of the repository.
+name: 🔌 Firmware
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  firmware:
+    permissions:
+      contents: read
+    uses: bauer-group/automation-templates/.github/workflows/stm32-build.yml@main
+    with:
+      # Your compiler. It changes only when you change this line
+      toolchain-version: 16.2.rel1

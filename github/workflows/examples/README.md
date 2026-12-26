@@ -206,8 +206,15 @@ Base image digests and dependency updates (npm, pip, .NET, Go) in one scheduled 
 ### Embedded Firmware (`esp32-build.yml`, `stm32-build.yml`, `platformio-build.yml`, `zephyr-build.yml`)
 Build, test, simulate, sign and release firmware. Every directory has a README with a table of its files.
 
-The projects in `demos/` run with the same templates on each change, so the workflows `demo-*.yml` in
-`.github/workflows/` show each input in use.
+Which template fits, and what they have in common:
+[Which Firmware Template Do I Choose?](../../../docs/workflows/embedded-overview.md)
+
+**Examples:**
+- `stm32-build/basic.yml` - One CubeMX preset, one input
+- `stm32-build/full.yml` - Unit tests with coverage, boot test in the simulator, size budget, project in a subdirectory
+
+The projects in [`demos/`](../../../demos/README.md) run with the same templates on each change, so the workflows
+`demo-*.yml` in `.github/workflows/` show each input in use.
 
 ### CI/CD Pipelines
 Complete CI/CD pipeline configurations
