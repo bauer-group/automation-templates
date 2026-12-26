@@ -69,14 +69,20 @@ runs:
     - name: 📋 Generate OpenVEX document
       id: generate
       shell: bash
+      env:
+        INPUT_VULNERABILITY_REPORT_PATH: ${{ inputs.vulnerability-report-path }}
+        INPUT_VEX_OVERRIDES: ${{ inputs.vex-overrides }}
+        INPUT_OUTPUT_FILE: ${{ inputs.output-file }}
+        INPUT_PRODUCT_ID: ${{ inputs.product-id }}
+        INPUT_AUTHOR_NAME: ${{ inputs.author-name }}
       run: |
         set -euo pipefail
 
-        REPORT_PATH="${{ inputs.vulnerability-report-path }}"
-        OVERRIDES_PATH="${{ inputs.vex-overrides }}"
-        OUTPUT_FILE="${{ inputs.output-file }}"
-        PRODUCT_ID="${{ inputs.product-id }}"
-        AUTHOR="${{ inputs.author-name }}"
+        REPORT_PATH="$INPUT_VULNERABILITY_REPORT_PATH"
+        OVERRIDES_PATH="$INPUT_VEX_OVERRIDES"
+        OUTPUT_FILE="$INPUT_OUTPUT_FILE"
+        PRODUCT_ID="$INPUT_PRODUCT_ID"
+        AUTHOR="$INPUT_AUTHOR_NAME"
         TIMESTAMP=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
 
         # ── Auto-detect product ID ──
@@ -215,10 +221,14 @@ runs:
 
     - name: 📊 VEX generation summary
       shell: bash
+      env:
+        OUT_GENERATE_TOTAL_STATEMENTS: ${{ steps.generate.outputs.total-statements }}
+        OUT_GENERATE_AUTO_GENERATED_COUNT: ${{ steps.generate.outputs.auto-generated-count }}
+        OUT_GENERATE_OVERRIDE_COUNT: ${{ steps.generate.outputs.override-count }}
       run: |
-        TOTAL="${{ steps.generate.outputs.total-statements }}"
-        AUTO="${{ steps.generate.outputs.auto-generated-count }}"
-        OVERRIDES="${{ steps.generate.outputs.override-count }}"
+        TOTAL="$OUT_GENERATE_TOTAL_STATEMENTS"
+        AUTO="$OUT_GENERATE_AUTO_GENERATED_COUNT"
+        OVERRIDES="$OUT_GENERATE_OVERRIDE_COUNT"
 
         echo "### 📋 OpenVEX Document" >> "$GITHUB_STEP_SUMMARY"
         echo "" >> "$GITHUB_STEP_SUMMARY"
