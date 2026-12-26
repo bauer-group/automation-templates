@@ -179,7 +179,8 @@ repository. How to make a key is on the page of the template.
 ## Require the Gate Before a Merge
 
 Mark only the gate as a required check. The names of the build jobs change with the list of builds, the name of the gate
-does not: `<name of your job> / ✅ Firmware Gate`.
+does not: `<name of your job> / ✅ Firmware Gate`. If you call the template in a matrix, add a job of your own behind
+it, as in [`monorepo.yml`](../../github/workflows/examples/platformio-build/monorepo.yml).
 
 Do not combine a required check with `paths:` under `pull_request:`. If no file matches, the workflow does not start and
 the check stays pending for ever.
@@ -197,8 +198,15 @@ artifacts are kept apart by it. If a tag has the form `gateway-v1.4.0`, pass the
 
 ## Self-Hosted Runners
 
-Set `runs-on`, for example `'["self-hosted", "linux", "x64"]'`. The runner needs Linux x86_64 and `sudo` for missing
-Ubuntu packages, and Docker for ESP32. Each job deletes the folders `firmware-*` of the last run before it starts.
+Set `runs-on`, for example `'["self-hosted", "linux", "x64"]'`. The runner needs Linux x86_64, and:
+
+| Template | Also needs |
+| --- | --- |
+| ESP32 | Docker |
+| STM32, Zephyr | `sudo`, to install missing Ubuntu packages |
+| PlatformIO | `gcc` for the tests on the PC |
+
+Each job deletes the folders `firmware-*` of the last run before it starts.
 
 * Never let pull requests from forks run on your own runner: they execute their code there.
 * **Not tested:** our CI uses only the runners of GitHub.

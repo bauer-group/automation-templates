@@ -205,6 +205,11 @@ Base image digests and dependency updates (npm, pip, .NET, Go) in one scheduled 
 
 ### Embedded Firmware (`esp32-build.yml`, `stm32-build.yml`, `platformio-build.yml`, `zephyr-build.yml`)
 Build, test, simulate, sign and release firmware. Every directory has a README with a table of its files.
+[Which template do I choose?](../../../docs/workflows/embedded-overview.md)
+
+**Examples:**
+- [`platformio-build/`](platformio-build/README.md) - One project, or several in one repository
+- [`firmware-release/`](firmware-release/README.md) - Attach the files to a release, test them on a real board
 
 The projects in `demos/` run with the same templates on each change, so the workflows `demo-*.yml` in
 `.github/workflows/` show each input in use.

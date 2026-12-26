@@ -162,9 +162,9 @@ All reusable workflows support the `runs-on` parameter:
 | `makefile-build.yml` | `ubuntu-latest` | Make required |
 | `esp32-build.yml` | `ubuntu-24.04` | Linux x86_64 with Docker: the build runs in the ESP-IDF image |
 | `stm32-build.yml` | `ubuntu-24.04` | Linux x86_64, `sudo` for missing packages |
-| `platformio-build.yml` | `ubuntu-24.04` | Linux x86_64, `sudo` for missing packages |
+| [`platformio-build.yml`](workflows/platformio-build.md) | `ubuntu-24.04` | Linux x86_64, `gcc` for the tests on the PC |
 | `zephyr-build.yml` | `ubuntu-24.04` | Linux x86_64, `sudo` for missing packages |
-| `firmware-release.yml` | `ubuntu-24.04` | Linux, GitHub CLI |
+| [`firmware-release.yml`](workflows/firmware-release.md) | `ubuntu-24.04` | Linux, GitHub CLI |
 
 ### Module Workflows
 

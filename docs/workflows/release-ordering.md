@@ -172,14 +172,15 @@ release record for a wrong *and duplicated* changelog.
 ## Firmware
 
 The firmware templates follow the same order: `determine` → build with `next-version` → `publish`. The files are
-attached afterwards by `firmware-release.yml`, with the `tag-name` of `publish`. A failed build therefore leaves no
+attached afterwards by [`firmware-release.yml`](firmware-release.md), with the `tag-name` of `publish`. A failed build therefore leaves no
 release and uses no version number.
 
 The upload is the one step after publication. If it fails, run that job again: it is repeatable. It cannot work with
 immutable releases, because GitHub then accepts no file after publication.
 
 Without semantic-release, push a tag: build, then `firmware-release.yml` with `github.ref_name`. It creates the release
-as a draft, uploads the files and publishes it last.
+as a draft, uploads the files and publishes it last. Both ways as files:
+[firmware release examples](../../github/workflows/examples/firmware-release/README.md).
 
 ## Migration
 

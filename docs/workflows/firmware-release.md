@@ -158,7 +158,7 @@ Build all of them in the same run with the same `version`. Each needs its own `p
 ## How It Is Tested
 
 * [`demo-firmware-release.yml`](../../.github/workflows/demo-firmware-release.yml) builds a demo, attaches it to a real
-  draft twice, downloads the files, compares names and checksums, and deletes the draft. It takes about 4 minutes, of which the
-  release job is 9 to 14 seconds.
+  draft twice, downloads the files, compares names and checksums, and deletes the draft. It takes about 4 minutes; the
+  release job itself 9 to 14 seconds.
 * [`firmware-release.test.sh`](../../.github/workflows/tests/firmware-release.test.sh) runs the publishing step against a
   stand-in for `gh`, with all states of the table above and an upload that breaks off.

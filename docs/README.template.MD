@@ -459,7 +459,7 @@ image, compare the size with a budget and describe the files in `firmware.json` 
 |------------------|----------|
 | `sdkconfig` and `idf_component_register` | `esp32-build.yml` |
 | A `.ioc` file, or CMake with `arm-none-eabi-gcc` for STM32 | `stm32-build.yml` |
-| `platformio.ini` | `platformio-build.yml`, also for ESP32 and STM32 |
+| `platformio.ini` | [`platformio-build.yml`](docs/workflows/platformio-build.md), also for ESP32 and STM32 |
 | `prj.conf` and `west.yml` | `zephyr-build.yml` |
 | Its own build container, the Pico SDK, or driver plus firmware | `containerized-embedded-build.yml` |
 | Only a `Makefile` for a PC program | `makefile-build.yml` |
@@ -484,8 +484,9 @@ jobs:
       targets: '["esp32c3"]'
 ```
 
-`demos/` contains one project per template. They run on each change of a template, so their workflows are examples that
-work.
+[Which template do I choose?](docs/workflows/embedded-overview.md) explains the common inputs, the files and the signing.
+[`firmware-release.yml`](docs/workflows/firmware-release.md) attaches the files to a release. [`demos/`](demos/README.md)
+contains one project per template. They run on each change of a template, so their workflows are examples that work.
 
 ### 🏗️ Additional Build Systems
 
