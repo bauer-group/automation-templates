@@ -66,28 +66,38 @@ runs:
   steps:
     - name: 🛡️ Setup Gitleaks Scan
       shell: bash
+      env:
+        INPUT_GITLEAKS_VERSION: ${{ inputs.gitleaks-version }}
+        INPUT_SCAN_HISTORY: ${{ inputs.scan-history }}
+        INPUT_FAIL_ON_FINDINGS: ${{ inputs.fail-on-findings }}
+        INPUT_REDACT_SECRETS: ${{ inputs.redact-secrets }}
+        INPUT_FORMAT: ${{ inputs.format }}
+        INPUT_EXCLUDE_PATHS: ${{ inputs.exclude-paths }}
       run: |
         echo "🛡️ Initializing Gitleaks Security Scan"
-        echo "Version: ${{ inputs.gitleaks-version }}"
-        echo "Scan History: ${{ inputs.scan-history }}"
-        echo "Fail on Findings: ${{ inputs.fail-on-findings }}"
-        echo "Redact Secrets: ${{ inputs.redact-secrets }}"
-        echo "Format: ${{ inputs.format }}"
-        echo "Exclude Paths: ${{ inputs.exclude-paths }}"
+        echo "Version: $INPUT_GITLEAKS_VERSION"
+        echo "Scan History: $INPUT_SCAN_HISTORY"
+        echo "Fail on Findings: $INPUT_FAIL_ON_FINDINGS"
+        echo "Redact Secrets: $INPUT_REDACT_SECRETS"
+        echo "Format: $INPUT_FORMAT"
+        echo "Exclude Paths: $INPUT_EXCLUDE_PATHS"
         
         mkdir -p gitleaks-reports
 
     - name: 🔧 Install Gitleaks
       shell: bash
+      env:
+        INPUT_GITLEAKS_VERSION: ${{ inputs.gitleaks-version }}
+        INPUT_GITHUB_TOKEN: ${{ inputs.github-token }}
       run: |
         echo "🔧 Installing Gitleaks..."
         
         # Determine version to install
-        GITLEAKS_VERSION="${{ inputs.gitleaks-version }}"
+        GITLEAKS_VERSION="$INPUT_GITLEAKS_VERSION"
         if [ "$GITLEAKS_VERSION" == "latest" ]; then
           # Get latest version from GitHub API
-          if [ -n "${{ inputs.github-token }}" ]; then
-            GITLEAKS_VERSION=$(curl -s -H "Authorization: token ${{ inputs.github-token }}" \
+          if [ -n "$INPUT_GITHUB_TOKEN" ]; then
+            GITLEAKS_VERSION=$(curl -s -H "Authorization: token $INPUT_GITHUB_TOKEN" \
               https://api.github.com/repos/gitleaks/gitleaks/releases/latest | \
               grep '"tag_name":' | sed -E 's/.*"v([^"]+)".*/\1/')
           else
@@ -184,13 +194,16 @@ runs:
 
     - name: 📝 Configure Gitleaks
       shell: bash
+      env:
+        INPUT_CONFIG_PATH: ${{ inputs.config-path }}
+        INPUT_EXCLUDE_PATHS: ${{ inputs.exclude-paths }}
       run: |
         echo "📝 Configuring Gitleaks..."
         
         # Use custom config if provided
-        if [ -n "${{ inputs.config-path }}" ] && [ -f "${{ inputs.config-path }}" ]; then
-          echo "ℹ️ Using custom configuration: ${{ inputs.config-path }}"
-          CONFIG_PATH="${{ inputs.config-path }}"
+        if [ -n "$INPUT_CONFIG_PATH" ] && [ -f "$INPUT_CONFIG_PATH" ]; then
+          echo "ℹ️ Using custom configuration: $INPUT_CONFIG_PATH"
+          CONFIG_PATH="$INPUT_CONFIG_PATH"
         else
           # Create default .gitleaks.toml if it doesn't exist
           if [ ! -f ".gitleaks.toml" ]; then
@@ -214,7 +227,7 @@ runs:
         EOF
             
             # Add exclude paths
-            IFS=',' read -ra EXCLUDES <<< "${{ inputs.exclude-paths }}"
+            IFS=',' read -ra EXCLUDES <<< "$INPUT_EXCLUDE_PATHS"
             for exclude in "${EXCLUDES[@]}"; do
               echo "  \"$exclude\"," >> .gitleaks.toml
             done
@@ -274,38 +287,44 @@ runs:
       shell: bash
       env:
         GITHUB_TOKEN: ${{ inputs.github-token }}
+        INPUT_FORMAT: ${{ inputs.format }}
+        INPUT_CONFIG_PATH: ${{ inputs.config-path }}
+        INPUT_BASELINE_PATH: ${{ inputs.baseline-path }}
+        INPUT_VERBOSE: ${{ inputs.verbose }}
+        INPUT_REDACT_SECRETS: ${{ inputs.redact-secrets }}
+        INPUT_SCAN_HISTORY: ${{ inputs.scan-history }}
       run: |
         echo "🔍 Running Gitleaks security scan..."
         
         # Prepare scan parameters
         SCAN_ARGS=""
-        OUTPUT_FILE="gitleaks-reports/gitleaks-report.${{ inputs.format }}"
+        OUTPUT_FILE="gitleaks-reports/gitleaks-report.$INPUT_FORMAT"
         
         # Add configuration file
         if [ -f ".gitleaks.toml" ]; then
           SCAN_ARGS="$SCAN_ARGS --config=.gitleaks.toml"
-        elif [ -n "${{ inputs.config-path }}" ] && [ -f "${{ inputs.config-path }}" ]; then
-          SCAN_ARGS="$SCAN_ARGS --config=${{ inputs.config-path }}"
+        elif [ -n "$INPUT_CONFIG_PATH" ] && [ -f "$INPUT_CONFIG_PATH" ]; then
+          SCAN_ARGS="$SCAN_ARGS --config=$INPUT_CONFIG_PATH"
         fi
         
         # Add baseline file if provided
-        if [ -n "${{ inputs.baseline-path }}" ] && [ -f "${{ inputs.baseline-path }}" ]; then
-          SCAN_ARGS="$SCAN_ARGS --baseline-path=${{ inputs.baseline-path }}"
-          echo "📋 Using baseline file: ${{ inputs.baseline-path }}"
+        if [ -n "$INPUT_BASELINE_PATH" ] && [ -f "$INPUT_BASELINE_PATH" ]; then
+          SCAN_ARGS="$SCAN_ARGS --baseline-path=$INPUT_BASELINE_PATH"
+          echo "📋 Using baseline file: $INPUT_BASELINE_PATH"
         fi
         
         # Add verbose flag
-        if [ "${{ inputs.verbose }}" == "true" ]; then
+        if [ "$INPUT_VERBOSE" == "true" ]; then
           SCAN_ARGS="$SCAN_ARGS --verbose"
         fi
         
         # Add redact flag
-        if [ "${{ inputs.redact-secrets }}" == "true" ]; then
+        if [ "$INPUT_REDACT_SECRETS" == "true" ]; then
           SCAN_ARGS="$SCAN_ARGS --redact"
         fi
         
         # Add format
-        SCAN_ARGS="$SCAN_ARGS --format=${{ inputs.format }}"
+        SCAN_ARGS="$SCAN_ARGS --format=$INPUT_FORMAT"
         
         # Add output file
         SCAN_ARGS="$SCAN_ARGS --report-path=$OUTPUT_FILE"
@@ -327,7 +346,7 @@ runs:
         # gitleaks exit codes: 0 = no leaks, 1 = leaks found, anything else = the scan
         # itself failed. A failed scan must never be reported as a clean repository.
         set +e
-        if [ "${{ inputs.scan-history }}" == "true" ]; then
+        if [ "$INPUT_SCAN_HISTORY" == "true" ]; then
           echo "🕒 Scanning entire git history..."
           gitleaks detect $SCAN_ARGS .
           SCAN_EXIT_CODE=$?
@@ -361,7 +380,7 @@ runs:
           echo "📊 Parsing scan results..."
           
           # Count secrets based on format
-          case "${{ inputs.format }}" in
+          case "$INPUT_FORMAT" in
             "json")
               if command -v jq &> /dev/null; then
                 # Try to count secrets from JSON
@@ -448,11 +467,22 @@ runs:
     - name: 📊 Generate Security Summary
       id: summary
       shell: bash
+      env:
+        SCAN_SECRETS_FOUND: ${{ steps.gitleaks-scan.outputs.secrets-found }}
+        SCAN_SECRETS_COUNT: ${{ steps.gitleaks-scan.outputs.secrets-count }}
+        INPUT_FAIL_ON_FINDINGS: ${{ inputs.fail-on-findings }}
+        INPUT_GITLEAKS_VERSION: ${{ inputs.gitleaks-version }}
+        INPUT_SCAN_HISTORY: ${{ inputs.scan-history }}
+        INPUT_FORMAT: ${{ inputs.format }}
+        INPUT_REDACT_SECRETS: ${{ inputs.redact-secrets }}
+        INPUT_EXCLUDE_PATHS: ${{ inputs.exclude-paths }}
+        INPUT_CONFIG_PATH: ${{ inputs.config-path }}
+        INPUT_BASELINE_PATH: ${{ inputs.baseline-path }}
       run: |
         echo "📊 Generating security summary..."
         
-        SECRETS_FOUND="${{ steps.gitleaks-scan.outputs.secrets-found }}"
-        SECRETS_COUNT="${{ steps.gitleaks-scan.outputs.secrets-count }}"
+        SECRETS_FOUND="$SCAN_SECRETS_FOUND"
+        SECRETS_COUNT="$SCAN_SECRETS_COUNT"
         
         # Calculate security score (0-100)
         SECURITY_SCORE=100
@@ -474,7 +504,7 @@ runs:
         
         # Determine scan status
         SCAN_STATUS="pass"
-        if [ "$SECRETS_FOUND" == "true" ] && [ "${{ inputs.fail-on-findings }}" == "true" ]; then
+        if [ "$SECRETS_FOUND" == "true" ] && [ "$INPUT_FAIL_ON_FINDINGS" == "true" ]; then
           SCAN_STATUS="fail"
         elif [ "$SECRETS_FOUND" == "true" ]; then
           SCAN_STATUS="warning"
@@ -500,13 +530,13 @@ runs:
         
         ## 🔧 Scan Configuration
         
-        - **Gitleaks Version:** ${{ inputs.gitleaks-version }}
-        - **Scan History:** ${{ inputs.scan-history }}
-        - **Output Format:** ${{ inputs.format }}
-        - **Redact Secrets:** ${{ inputs.redact-secrets }}
-        - **Excluded Paths:** ${{ inputs.exclude-paths }}
-        - **Custom Config:** $([[ -n "${{ inputs.config-path }}" ]] && echo "Yes (${{ inputs.config-path }})" || echo "Default")
-        - **Baseline Used:** $([[ -n "${{ inputs.baseline-path }}" ]] && echo "Yes (${{ inputs.baseline-path }})" || echo "No")
+        - **Gitleaks Version:** $INPUT_GITLEAKS_VERSION
+        - **Scan History:** $INPUT_SCAN_HISTORY
+        - **Output Format:** $INPUT_FORMAT
+        - **Redact Secrets:** $INPUT_REDACT_SECRETS
+        - **Excluded Paths:** $INPUT_EXCLUDE_PATHS
+        - **Custom Config:** $([[ -n "$INPUT_CONFIG_PATH" ]] && echo "Yes ($INPUT_CONFIG_PATH)" || echo "Default")
+        - **Baseline Used:** $([[ -n "$INPUT_BASELINE_PATH" ]] && echo "Yes ($INPUT_BASELINE_PATH)" || echo "No")
         
         ## 📋 Results Details
         
@@ -564,10 +594,10 @@ runs:
         | Feature | Description | Status |
         |---------|-------------|---------|
         | **Speed** | Fast regex-based scanning | ✅ Active |
-        | **Git History** | Scan entire repository history | $([[ "${{ inputs.scan-history }}" == "true" ]] && echo "✅ Enabled" || echo "❌ Disabled") |
+        | **Git History** | Scan entire repository history | $([[ "$INPUT_SCAN_HISTORY" == "true" ]] && echo "✅ Enabled" || echo "❌ Disabled") |
         | **Custom Rules** | Configurable detection patterns | $([[ -f ".gitleaks.toml" ]] && echo "✅ Configured" || echo "⚠️ Default") |
         | **Multiple Formats** | JSON, CSV, SARIF, JUnit output | ✅ Available |
-        | **Baseline Support** | Ignore existing findings | $([[ -n "${{ inputs.baseline-path }}" ]] && echo "✅ Used" || echo "❌ Not Used") |
+        | **Baseline Support** | Ignore existing findings | $([[ -n "$INPUT_BASELINE_PATH" ]] && echo "✅ Used" || echo "❌ Not Used") |
         | **Pre-commit Hook** | Git hook integration | ⚡ Available |
         
         ## 🔗 Resources
@@ -601,19 +631,24 @@ runs:
     - name: 🚨 Fail on Security Findings
       if: inputs.fail-on-findings == 'true' && steps.gitleaks-scan.outputs.secrets-found == 'true'
       shell: bash
+      env:
+        SCAN_SECRETS_FOUND: ${{ steps.gitleaks-scan.outputs.secrets-found }}
+        SCAN_SECRETS_COUNT: ${{ steps.gitleaks-scan.outputs.secrets-count }}
+        SUMMARY_SECURITY_SCORE: ${{ steps.summary.outputs.security-score }}
+        INPUT_FORMAT: ${{ inputs.format }}
       run: |
         echo "❌ Gitleaks security scan failed due to secrets detection"
         echo ""
         echo "📊 Summary:"
-        echo "  • Secrets Found: ${{ steps.gitleaks-scan.outputs.secrets-found }}"
-        echo "  • Secrets Count: ${{ steps.gitleaks-scan.outputs.secrets-count }}"
-        echo "  • Security Score: ${{ steps.summary.outputs.security-score }}/100"
+        echo "  • Secrets Found: $SCAN_SECRETS_FOUND"
+        echo "  • Secrets Count: $SCAN_SECRETS_COUNT"
+        echo "  • Security Score: $SUMMARY_SECURITY_SCORE/100"
         echo ""
         echo "🔗 Review the detailed reports in the Gitleaks artifacts for more information."
         echo ""
         echo "⚡ Quick Actions:"
         echo "  1. Download the gitleaks-security-reports artifact"
-        echo "  2. Review the gitleaks-report.${{ inputs.format }} file"
+        echo "  2. Review the gitleaks-report.$INPUT_FORMAT file"
         echo "  3. Remove or rotate any exposed secrets"
         echo "  4. Update .gitleaks.toml to ignore false positives"
         echo "  5. Re-run the scan after fixes"
