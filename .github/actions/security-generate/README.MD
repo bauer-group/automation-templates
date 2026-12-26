@@ -20,7 +20,7 @@ This action processes a `SECURITY.template.MD` file and generates a complete `SE
 | `output-path` | Path where the generated SECURITY.MD should be saved | No | `SECURITY.MD` |
 | `force-update` | Force update even if no changes detected | No | `false` |
 | `custom-version` | Custom version to use instead of auto-detected | No | `` |
-| `policy-version` | Security policy version (semantic versioning: x.y.z) | No | `1.0.0` |
+| `policy-version` | Security policy version (semantic versioning: x.y.z); overrides `policy.version` of the config file | No | `policy.version`, else `1.0.0` |
 
 ## Outputs
 

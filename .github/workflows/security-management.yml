@@ -26,9 +26,9 @@ on:
         type: string
         default: ''
       policy-version:
-        description: 'Security policy version (semantic versioning: x.y.z)'
+        description: 'Security policy version, x.y.z (empty: policy.version of the config file, else 1.0.0)'
         type: string
-        default: '1.0.0'
+        default: ''
   
   workflow_call:
     inputs:
@@ -48,10 +48,10 @@ on:
         required: false
         default: ''
       policy-version:
-        description: 'Security policy version (semantic versioning: x.y.z)'
+        description: 'Security policy version, x.y.z (empty: policy.version of the config file, else 1.0.0)'
         type: string
         required: false
-        default: '1.0.0'
+        default: ''
       runs-on:
         description: 'Runner to use. Use string for GitHub-hosted (e.g., "ubuntu-latest") or JSON array for self-hosted (e.g., ["self-hosted", "linux"])'
         required: false

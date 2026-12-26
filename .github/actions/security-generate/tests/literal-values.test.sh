@@ -29,6 +29,12 @@
 #     on PYTHONPATH, is not loaded;
 #   - this repository's docs/SECURITY.template.MD renders exactly as it says.
 #
+# One more defect of the same steps is pinned here:
+#
+#   - security-management.yml passed policy-version 1.0.0 by default, which the action
+#     takes for an override, so policy.version of the config file never had an effect.
+#     Its default is empty now: an input goes first, then the config file, then 1.0.0.
+#
 # Needs bash, git and python3 with PyYAML (all on ubuntu-latest).
 #
 # Usage: bash .github/actions/security-generate/tests/literal-values.test.sh
@@ -305,6 +311,22 @@ config = yaml.safe_load(open(os.path.join(REPO, CONFIG), encoding="utf-8"))
 prepare("real", real, config=config, tags=["v11.15.0", "v11.14.0"])
 run_case("real", "force-update, version of a release", {"custom-version": "11.15.0", "force-update": "true"}, real,
          "11.15.0", config["policy"]["version"], ["11.14.0"])
+
+print("policy-version of security-management.yml")
+workflow = yaml.safe_load(open(os.path.join(REPO, ".github/workflows/security-management.yml"), encoding="utf-8"))
+step = next(s for s in workflow["jobs"]["generate-security-policy"]["steps"] if s.get("id") == "generate")
+check("the workflow passes its input on", step["with"]["policy-version"] == "${{ inputs.policy-version || '' }}",
+      step["with"]["policy-version"])
+for trigger in ("workflow_call", "workflow_dispatch"):
+    default = workflow[True][trigger]["inputs"]["policy-version"]["default"]
+    for config, given, want in ((None, default, "1.0.0"), ({"version": "2.1.0"}, default, "2.1.0"),
+                                ({"review_cycle": 6}, default, "1.0.0"), ({"version": "2.1.0"}, "3.0.0", "3.0.0"),
+                                ({"version": "2.1.0"}, "1.0.0", "1.0.0")):
+        case = f"{trigger}-{bool(config)}-{given}-{want}"
+        prepare(case, TEMPLATE, config=config and {"policy": config})
+        step, outputs, log = run_action(case, {"policy-version": given})
+        check(f"{trigger}: config file {config}, input {'not set' if given is default else given}: policy version {want}",
+              step is None and outputs["generate"]["policy_version"] == want, f"failed: {step}", *log.splitlines()[-3:])
 
 print()
 print("all checks passed" if failed == 0 else f"{failed} check(s) failed")
