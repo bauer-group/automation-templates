@@ -53,66 +53,71 @@ runs:
     - name: 📋 Load Configuration
       id: config
       shell: bash
+      # Every value in this action reaches the scripts through the environment,
+      # never through their text: paths and versions come from the caller's
+      # inputs and config file, and a tag name may contain $ ` ; | & ( ).
+      env:
+        CONFIG_FILE: ${{ inputs.config-file }}
+        INPUT_TEMPLATE_PATH: ${{ inputs.template-path }}
+        INPUT_OUTPUT_PATH: ${{ inputs.output-path }}
+        INPUT_POLICY_VERSION: ${{ inputs.policy-version }}
       run: |
-        CONFIG_FILE="${{ inputs.config-file }}"
-        
         echo "📋 Loading security policy configuration..."
         echo "Config file: $CONFIG_FILE"
         
         if [ ! -f "$CONFIG_FILE" ]; then
           echo "⚠️ Config file not found: $CONFIG_FILE"
           echo "Using default values"
-          echo "template_path=docs/SECURITY.template.MD" >> "$GITHUB_OUTPUT"
-          echo "output_path=SECURITY.MD" >> "$GITHUB_OUTPUT"
-          echo "policy_version=1.0.0" >> "$GITHUB_OUTPUT"
-          echo "review_cycle=12" >> "$GITHUB_OUTPUT"
         else
           echo "✅ Config file found: $CONFIG_FILE"
-          
-          # Parse YAML config using python
-          python3 -c "
-        import yaml
+        fi
+        
+        # -I (isolated mode): a script read from stdin would otherwise import from
+        # the current directory first - the caller's checkout - so a file there
+        # named like a module the script imports would be loaded instead.
+        python3 -I - "$CONFIG_FILE" <<'PYEOF'
+        import os
+        import secrets
         import sys
         
-        try:
-            with open('$CONFIG_FILE', 'r') as f:
-                config = yaml.safe_load(f)
-            
-            # Extract values with defaults
-            template_path = config.get('template', {}).get('path', 'docs/SECURITY.template.MD')
-            output_path = config.get('template', {}).get('output', 'SECURITY.MD')
-            policy_version = config.get('policy', {}).get('version', '1.0.0')
-            review_cycle = config.get('policy', {}).get('review_cycle', 12)
-            
-            print(f'template_path={template_path}')
-            print(f'output_path={output_path}')
-            print(f'policy_version={policy_version}')
-            print(f'review_cycle={review_cycle}')
-            
-        except Exception as e:
-            print(f'Error parsing config: {e}', file=sys.stderr)
-            sys.exit(1)
-        " >> "$GITHUB_OUTPUT"
-        fi
+        values = {
+            "template_path": "docs/SECURITY.template.MD",
+            "output_path": "SECURITY.MD",
+            "policy_version": "1.0.0",
+            "review_cycle": 12,
+        }
+        if os.path.isfile(sys.argv[1]):
+            try:
+                import yaml
         
-        # Override with input parameters if provided
-        if [ -n "${{ inputs.template-path }}" ]; then
-          sed -i 's/template_path=.*/template_path=${{ inputs.template-path }}/' $GITHUB_OUTPUT
-        fi
+                with open(sys.argv[1], encoding="utf-8") as source:
+                    config = yaml.safe_load(source)
+                template = config.get("template", {})
+                policy = config.get("policy", {})
+                values["template_path"] = template.get("path", values["template_path"])
+                values["output_path"] = template.get("output", values["output_path"])
+                values["policy_version"] = policy.get("version", values["policy_version"])
+                values["review_cycle"] = policy.get("review_cycle", values["review_cycle"])
+            except Exception as e:
+                print(f"Error parsing config: {e}", file=sys.stderr)
+                sys.exit(1)
         
-        if [ -n "${{ inputs.output-path }}" ]; then
-          sed -i 's/output_path=.*/output_path=${{ inputs.output-path }}/' $GITHUB_OUTPUT
-        fi
+        # An input that is set overrides the config file.
+        for name in ("template_path", "output_path", "policy_version"):
+            values[name] = os.environ.get(f"INPUT_{name.upper()}") or values[name]
         
-        if [ -n "${{ inputs.policy-version }}" ]; then
-          sed -i 's/policy_version=.*/policy_version=${{ inputs.policy-version }}/' $GITHUB_OUTPUT
-        fi
+        # name<<delimiter, so a line break in a value cannot start another output.
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8", errors="surrogateescape") as output:
+            for name, value in values.items():
+                delimiter = f"EOF_{secrets.token_hex(16)}"
+                output.write(f"{name}<<{delimiter}\n{value}\n{delimiter}\n")
+        PYEOF
 
     - name: 🔍 Validate Template
       shell: bash
+      env:
+        TEMPLATE_PATH: ${{ steps.config.outputs.template_path }}
       run: |
-        TEMPLATE_PATH="${{ steps.config.outputs.template_path }}"
-        
         if [ ! -f "$TEMPLATE_PATH" ]; then
           echo "❌ Template file not found: $TEMPLATE_PATH"
           exit 1
@@ -131,7 +136,7 @@ runs:
         
         MISSING_PLACEHOLDERS=()
         for placeholder in "${REQUIRED_PLACEHOLDERS[@]}"; do
-          if ! grep -q "$placeholder" "$TEMPLATE_PATH"; then
+          if ! grep -qF -- "$placeholder" "$TEMPLATE_PATH"; then
             MISSING_PLACEHOLDERS+=("$placeholder")
           fi
         done
@@ -175,8 +180,9 @@ runs:
         # without one. Strip it so SECURITY.MD shows the same form either way.
         CURRENT_VERSION="${CURRENT_VERSION#v}"
 
-        # This becomes a step output that later run: bodies interpolate, so a
-        # metacharacter here would execute there. A version never contains one.
+        # This is written to GITHUB_OUTPUT as name=value, where a line break would
+        # start outputs of its own, and it is the version SECURITY.MD shows. A
+        # version never contains anything but these characters.
         if [[ ! "$CURRENT_VERSION" =~ ^[A-Za-z0-9._+-]+$ ]]; then
           echo "::error title=Invalid version::Resolved version '$CURRENT_VERSION' is not a plain version string (letters, digits, dot, underscore, plus, hyphen)."
           exit 1
@@ -231,31 +237,26 @@ runs:
     - name: 🔢 Build Version Support Table
       id: version-table
       shell: bash
+      env:
+        CURRENT_VERSION: ${{ steps.version-info.outputs.current_version }}
+        ALL_TAGS: ${{ steps.version-info.outputs.all_tags }}
       run: |
-        CURRENT_VERSION="${{ steps.version-info.outputs.current_version }}"
-        ALL_TAGS="${{ steps.version-info.outputs.all_tags }}"
-        
         # Build version support table
-        cat > version_table.md << 'EOF'
-        | Version | Support Status | Security Updates |
-        |---------|---------------|------------------|
-        EOF
+        TABLE_CONTENT=$(
+          echo "| Version | Support Status | Security Updates |"
+          echo "|---------|---------------|------------------|"
         
-        # Current version (always supported)
-        echo "| $CURRENT_VERSION (current) | ✅ Full Support | ✅ Yes |" >> version_table.md
+          # Current version (always supported)
+          echo "| $CURRENT_VERSION (current) | ✅ Full Support | ✅ Yes |"
         
-        # Previous versions (not supported)
-        if [ -n "$ALL_TAGS" ]; then
+          # Previous versions (not supported)
           echo "$ALL_TAGS" | head -5 | tail -n +2 | while read -r tag; do
             tag="${tag#v}"  # same form as the current version above
             if [ -n "$tag" ] && [ "$tag" != "$CURRENT_VERSION" ]; then
-              echo "| $tag | ❌ End of Life | ❌ No |" >> version_table.md
+              echo "| $tag | ❌ End of Life | ❌ No |"
             fi
           done
-        fi
-        
-        # Read the generated table
-        TABLE_CONTENT=$(cat version_table.md)
+        )
         
         # Store in output (escape for GitHub Actions)
         TABLE_DELIMITER="EOF_${RANDOM}${RANDOM}${RANDOM}${RANDOM}"
@@ -270,17 +271,16 @@ runs:
     - name: 🛡️ Generate Security Policy
       id: generate
       shell: bash
+      env:
+        TEMPLATE_PATH: ${{ steps.config.outputs.template_path }}
+        OUTPUT_PATH: ${{ steps.config.outputs.output_path }}
+        FORCE_UPDATE: ${{ inputs.force-update }}
+        CURRENT_VERSION: ${{ steps.version-info.outputs.current_version }}
+        LAST_UPDATED: ${{ steps.dates.outputs.last_updated }}
+        NEXT_REVIEW: ${{ steps.dates.outputs.next_review }}
+        POLICY_VERSION: ${{ steps.config.outputs.policy_version }}
+        VERSION_TABLE: ${{ steps.version-table.outputs.table_content }}
       run: |
-        TEMPLATE_PATH="${{ steps.config.outputs.template_path }}"
-        OUTPUT_PATH="${{ steps.config.outputs.output_path }}"
-        FORCE_UPDATE="${{ inputs.force-update }}"
-        
-        CURRENT_VERSION="${{ steps.version-info.outputs.current_version }}"
-        LAST_UPDATED="${{ steps.dates.outputs.last_updated }}"
-        NEXT_REVIEW="${{ steps.dates.outputs.next_review }}"
-        POLICY_VERSION="${{ steps.config.outputs.policy_version }}"
-        VERSION_TABLE="${{ steps.version-table.outputs.table_content }}"
-        
         echo "🛡️ Generating security policy..."
         echo "Template: $TEMPLATE_PATH"
         echo "Output: $OUTPUT_PATH"
@@ -290,35 +290,31 @@ runs:
         # Create temporary file for processing
         TEMP_FILE=$(mktemp)
         
-        # Copy template and replace placeholders
-        cp "$TEMPLATE_PATH" "$TEMP_FILE"
-        
-        # Replace placeholders
-        sed -i "s|{{CURRENT_VERSION}}|$CURRENT_VERSION|g" "$TEMP_FILE"
-        sed -i "s|{{LAST_UPDATED}}|$LAST_UPDATED|g" "$TEMP_FILE"
-        sed -i "s|{{NEXT_REVIEW}}|$NEXT_REVIEW|g" "$TEMP_FILE"
-        sed -i "s|{{POLICY_VERSION}}|$POLICY_VERSION|g" "$TEMP_FILE"
-        
-        # Replace version table (more complex replacement)
-        python3 -c "
-        import sys
+        # One pass over the template: each {{NAME}} below is replaced by its value
+        # byte for byte, and an inserted value is never scanned again; any other
+        # {{...}} stays. The template's line endings come out as LF. -I as in Load
+        # Configuration above.
+        python3 -I - "$TEMPLATE_PATH" "$TEMP_FILE" <<'PYEOF'
+        import os
         import re
+        import sys
         
-        # Read template content
-        with open('$TEMP_FILE', 'r') as f:
-            content = f.read()
+        VARIABLES = {
+            "CURRENT_VERSION": "CURRENT_VERSION",
+            "LAST_UPDATED": "LAST_UPDATED",
+            "NEXT_REVIEW": "NEXT_REVIEW",
+            "POLICY_VERSION": "POLICY_VERSION",
+            "SUPPORTED_VERSIONS_TABLE": "VERSION_TABLE",
+        }
+        values = {name.encode(): os.fsencode(os.environ.get(variable, "")) for name, variable in VARIABLES.items()}
         
-        # Read version table
-        with open('version_table.md', 'r') as f:
-            table = f.read()
-        
-        # Replace placeholder
-        content = content.replace('{{SUPPORTED_VERSIONS_TABLE}}', table.strip())
-        
-        # Write result
-        with open('$TEMP_FILE', 'w') as f:
-            f.write(content)
-        "
+        with open(sys.argv[1], "rb") as source:
+            template = source.read().replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+        # A function as replacement: re.sub inserts its result as it is.
+        filled = re.sub(rb"\{\{([A-Z_]+)\}\}", lambda m: values.get(m.group(1), m.group(0)), template)
+        with open(sys.argv[2], "wb") as target:
+            target.write(filled)
+        PYEOF
         
         # Check if output file exists and compare
         CHANGES_DETECTED="true"
@@ -354,10 +350,17 @@ runs:
         echo "changes_detected=$CHANGES_DETECTED" >> "$GITHUB_OUTPUT"
         echo "validation_passed=true" >> "$GITHUB_OUTPUT"
         echo "current_version=$CURRENT_VERSION" >> "$GITHUB_OUTPUT"
-        echo "policy_version=$POLICY_VERSION" >> "$GITHUB_OUTPUT"
+        # Free text from the config file or an input, so not as name=value: a line
+        # break in it would start another output.
+        POLICY_DELIMITER="EOF_${RANDOM}${RANDOM}${RANDOM}${RANDOM}"
+        {
+          echo "policy_version<<$POLICY_DELIMITER"
+          echo "$POLICY_VERSION"
+          echo "$POLICY_DELIMITER"
+        } >> "$GITHUB_OUTPUT"
         echo "next_review_date=$NEXT_REVIEW" >> "$GITHUB_OUTPUT"
         
         # Cleanup
-        rm -f "$TEMP_FILE" version_table.md
+        rm -f "$TEMP_FILE"
         
         echo "🛡️ Security policy generation completed"

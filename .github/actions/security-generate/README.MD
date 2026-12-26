@@ -35,7 +35,7 @@ This action processes a `SECURITY.template.MD` file and generates a complete `SE
 
 ## Template Placeholders
 
-The action processes the following placeholders in your `SECURITY.template.MD`:
+The action processes the following placeholders in your `SECURITY.template.MD`. Each value is inserted as it is, whatever characters it contains:
 
 | Placeholder | Description | Example Output |
 |-------------|-------------|----------------|

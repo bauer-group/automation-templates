@@ -265,6 +265,15 @@ jobs:
         shell: bash
         run: bash .github/actions/security-generate/tests/next-review.test.sh
 
+      # security-generate pasted its inputs, the caller's config values and tag
+      # names into its scripts, sed expressions and python3 -c source. Runs the
+      # real steps with such values and pins that they come out literally, that
+      # nothing else in the template changes, and that both Python scripts load
+      # no module from the caller's checkout.
+      - name: "🧪 security-generate: values are inserted literally"
+        shell: bash
+        run: bash .github/actions/security-generate/tests/literal-values.test.sh
+
       # readme-generate pasted its inputs and the branch name into its script and
       # into |-delimited sed expressions, so documentation.yml had to reject any
       # value with " ` $ \ | & or a line break. Runs the action's real steps with
