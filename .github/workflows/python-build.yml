@@ -461,11 +461,13 @@ jobs:
       
       - name: 🔧 Setup Package Manager
         shell: bash
+        env:
+          INPUT_PACKAGE_MANAGER: ${{ inputs.package-manager }}
         run: |
-          if [ "${{ inputs.package-manager }}" = "poetry" ]; then
+          if [ "$INPUT_PACKAGE_MANAGER" = "poetry" ]; then
             curl -sSL https://install.python-poetry.org | python3 -
             echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-          elif [ "${{ inputs.package-manager }}" = "pipenv" ]; then
+          elif [ "$INPUT_PACKAGE_MANAGER" = "pipenv" ]; then
             pip install pipenv
           fi
       
@@ -524,13 +526,17 @@ jobs:
       - name: 📚 Install Dependencies
         shell: bash
         working-directory: ${{ inputs.working-directory }}
+        env:
+          # allow-in-run: $INPUT_INSTALL_COMMAND - the input is the command to run
+          INPUT_INSTALL_COMMAND: ${{ inputs.install-command }}
+          INPUT_PACKAGE_MANAGER: ${{ inputs.package-manager }}
+          INPUT_REQUIREMENTS_FILES: ${{ inputs.requirements-files }}
         run: |
-          CUSTOM_CMD="${{ inputs.install-command }}"
-          if [ -n "$CUSTOM_CMD" ]; then
-            eval "$CUSTOM_CMD"
-          elif [ "${{ inputs.package-manager }}" = "poetry" ]; then
+          if [ -n "$INPUT_INSTALL_COMMAND" ]; then
+            eval "$INPUT_INSTALL_COMMAND"
+          elif [ "$INPUT_PACKAGE_MANAGER" = "poetry" ]; then
             poetry install
-          elif [ "${{ inputs.package-manager }}" = "pipenv" ]; then
+          elif [ "$INPUT_PACKAGE_MANAGER" = "pipenv" ]; then
             pipenv install --dev
           else
             # Modern pyproject.toml-based project
@@ -544,7 +550,7 @@ jobs:
               else
                 echo "⚠️ No dependencies found in pyproject.toml, trying requirements files"
                 # Fallback to requirements files if pyproject.toml has no dependencies
-                REQUIREMENTS_FILES='${{ inputs.requirements-files }}'
+                REQUIREMENTS_FILES="$INPUT_REQUIREMENTS_FILES"
                 echo "$REQUIREMENTS_FILES" | jq -r '.[]' | while read -r file; do
                   if [ -f "$file" ]; then
                     echo "Installing from $file"
@@ -568,7 +574,7 @@ jobs:
               echo "🔧 Detected setup.py - using legacy Python packaging"
               
               # Install from requirements files first
-              REQUIREMENTS_FILES='${{ inputs.requirements-files }}'
+              REQUIREMENTS_FILES="$INPUT_REQUIREMENTS_FILES"
               echo "$REQUIREMENTS_FILES" | jq -r '.[]' | while read -r file; do
                 if [ -f "$file" ]; then
                   echo "Installing from $file"
@@ -586,7 +592,7 @@ jobs:
             # Requirements-only project (no package)
             else
               echo "📦 Installing from requirements files only"
-              REQUIREMENTS_FILES='${{ inputs.requirements-files }}'
+              REQUIREMENTS_FILES="$INPUT_REQUIREMENTS_FILES"
               echo "$REQUIREMENTS_FILES" | jq -r '.[]' | while read -r file; do
                 if [ -f "$file" ]; then
                   echo "Installing from $file"
@@ -603,8 +609,10 @@ jobs:
       - name: 📦 Install Build Tools
         if: inputs.build-package
         shell: bash
+        env:
+          INPUT_BUILD_TOOLS: ${{ inputs.build-tools }}
         run: |
-          BUILD_TOOLS='${{ inputs.build-tools }}'
+          BUILD_TOOLS="$INPUT_BUILD_TOOLS"
           echo "$BUILD_TOOLS" | jq -r '.[]' | while read -r tool; do
             pip install "$tool"
           done
@@ -697,8 +705,10 @@ jobs:
         if: inputs.run-lint
         shell: bash
         working-directory: ${{ inputs.working-directory }}
+        env:
+          INPUT_LINTER: ${{ inputs.linter }}
         run: |
-          if [ "${{ inputs.linter }}" = "ruff" ]; then
+          if [ "$INPUT_LINTER" = "ruff" ]; then
             pip install ruff
             # Report for the artifact - informational, never gates.
             ruff check . --output-format=json --output-file=ruff-report.json || true
@@ -711,7 +721,7 @@ jobs:
             # `fix = true` config from repairing violations and exiting 0, and a
             # ruff that cannot run (exit 2) now fails instead of reading as clean.
             ruff check . --select=E9,F63,F7,F82 --no-fix
-          elif [ "${{ inputs.linter }}" = "pylint" ]; then
+          elif [ "$INPUT_LINTER" = "pylint" ]; then
             pip install pylint
             # Collect files into an array: paths with spaces stay intact and a
             # single pylint invocation still produces one valid JSON report.
@@ -766,15 +776,17 @@ jobs:
         if: inputs.run-format-check
         shell: bash
         working-directory: ${{ inputs.working-directory }}
+        env:
+          INPUT_FORMATTER: ${{ inputs.formatter }}
         run: |
-          if [ "${{ inputs.formatter }}" = "black" ]; then
+          if [ "$INPUT_FORMATTER" = "black" ]; then
             pip install black
             if [ "${{ inputs.format-check-only }}" = "true" ]; then
               black --check --diff .
             else
               black .
             fi
-          elif [ "${{ inputs.formatter }}" = "autopep8" ]; then
+          elif [ "$INPUT_FORMATTER" = "autopep8" ]; then
             pip install autopep8
             if [ "${{ inputs.format-check-only }}" = "true" ]; then
               autopep8 --diff --recursive .
@@ -800,11 +812,21 @@ jobs:
         shell: bash
         working-directory: ${{ inputs.working-directory }}
         continue-on-error: true
+        env:
+          INPUT_TYPE_CHECKER: ${{ inputs.type-checker }}
+          INPUT_TYPE_CHECK_ARGS: ${{ inputs.type-check-args }}
         run: |
-          if [ "${{ inputs.type-checker }}" = "mypy" ]; then
+          if [ "$INPUT_TYPE_CHECKER" = "mypy" ]; then
             pip install mypy
-            mypy . ${{ inputs.type-check-args }}
-          elif [ "${{ inputs.type-checker }}" = "pyright" ]; then
+            # Extra arguments: xargs reads quotes the way a shell does and prints one
+            # word per line; nothing in the value is expanded or executed.
+            TYPE_CHECK_ARGS=()
+            WORDS=$(printf '%s' "$INPUT_TYPE_CHECK_ARGS" | xargs printf '%s\n')
+            if [ -n "$WORDS" ]; then
+              while IFS= read -r WORD; do TYPE_CHECK_ARGS+=("$WORD"); done <<< "$WORDS"
+            fi
+            mypy . "${TYPE_CHECK_ARGS[@]}"
+          elif [ "$INPUT_TYPE_CHECKER" = "pyright" ]; then
             npm install -g pyright
             pyright .
           fi
@@ -820,20 +842,26 @@ jobs:
           # breaks the surrounding [ -n ... ] test. Every other eval in this repo
           # goes through a variable first; this one was the outlier.
           CUSTOM_TEST_CMD: ${{ inputs.test-command }}
+          # allow-in-run: $CUSTOM_TEST_CMD - the input is the command to run
+          INPUT_TEST_FRAMEWORK: ${{ inputs.test-framework }}
+          INPUT_TEST_PATH: ${{ inputs.test-path }}
+          INPUT_PACKAGE_SOURCE_PATH: ${{ inputs.package-source-path }}
+          INPUT_COVERAGE_FORMAT: ${{ inputs.coverage-format }}
+          INPUT_TEST_ARGS: ${{ inputs.test-args }}
         run: |
           TEST_RESULTS_DIR="${{ runner.temp }}/test-results"
           mkdir -p "$TEST_RESULTS_DIR"
           
           if [ -n "$CUSTOM_TEST_CMD" ]; then
             eval "$CUSTOM_TEST_CMD"
-          elif [ "${{ inputs.test-framework }}" = "pytest" ]; then
+          elif [ "$INPUT_TEST_FRAMEWORK" = "pytest" ]; then
             # Intelligente Test-Pfad-Erkennung
             TEST_PATH=""
             
             # 1. Expliziter test-path Parameter
-            if [ -n "${{ inputs.test-path }}" ] && [ "${{ inputs.test-path }}" != "tests" ]; then
-              if [ -d "${{ inputs.test-path }}" ] || [ -f "${{ inputs.test-path }}" ]; then
-                TEST_PATH="${{ inputs.test-path }}"
+            if [ -n "$INPUT_TEST_PATH" ] && [ "$INPUT_TEST_PATH" != "tests" ]; then
+              if [ -d "$INPUT_TEST_PATH" ] || [ -f "$INPUT_TEST_PATH" ]; then
+                TEST_PATH="$INPUT_TEST_PATH"
               fi
             fi
             
@@ -883,8 +911,8 @@ jobs:
             fi
             
             # 4. Package-source-path Tests
-            if [ -z "$TEST_PATH" ] && [ -n "${{ inputs.package-source-path }}" ]; then
-              for path in "${{ inputs.package-source-path }}/tests" "${{ inputs.package-source-path }}/test"; do
+            if [ -z "$TEST_PATH" ] && [ -n "$INPUT_PACKAGE_SOURCE_PATH" ]; then
+              for path in "$INPUT_PACKAGE_SOURCE_PATH/tests" "$INPUT_PACKAGE_SOURCE_PATH/test"; do
                 if [ -d "$path" ]; then
                   TEST_PATH="$path"
                   break
@@ -908,6 +936,14 @@ jobs:
             # Install tomli for Python <3.11 compatibility  
             python3 -c "import sys; sys.exit(0 if sys.version_info >= (3,11) else 1)" || pip install tomli
             
+            # Extra arguments: xargs reads quotes the way a shell does and prints one
+            # word per line; nothing in the value is expanded or executed.
+            TEST_ARGS=()
+            WORDS=$(printf '%s' "$INPUT_TEST_ARGS" | xargs printf '%s\n')
+            if [ -n "$WORDS" ]; then
+              while IFS= read -r WORD; do TEST_ARGS+=("$WORD"); done <<< "$WORDS"
+            fi
+
             if [ "${{ inputs.collect-coverage }}" = "true" ]; then
               # Install coverage dependencies
               pip install pytest-cov coverage[toml]
@@ -949,9 +985,9 @@ jobs:
               fi
               
               # 2. Expliziter package-source-path
-              if [ -z "$COVERAGE_SOURCE" ] && [ -n "${{ inputs.package-source-path }}" ]; then
-                if [ -d "${{ inputs.package-source-path }}" ]; then
-                  COVERAGE_SOURCE="${{ inputs.package-source-path }}"
+              if [ -z "$COVERAGE_SOURCE" ] && [ -n "$INPUT_PACKAGE_SOURCE_PATH" ]; then
+                if [ -d "$INPUT_PACKAGE_SOURCE_PATH" ]; then
+                  COVERAGE_SOURCE="$INPUT_PACKAGE_SOURCE_PATH"
                 fi
               fi
               
@@ -960,7 +996,7 @@ jobs:
                 COVERAGE_SOURCE="."
               fi
               
-              COVERAGE_ARGS="--cov=$COVERAGE_SOURCE --cov-report=${{ inputs.coverage-format }}"
+              COVERAGE_ARGS="--cov=$COVERAGE_SOURCE --cov-report=$INPUT_COVERAGE_FORMAT"
               if [ "${{ inputs.coverage-fail-under }}" = "true" ]; then
                 COVERAGE_ARGS="$COVERAGE_ARGS --cov-fail-under=${{ inputs.coverage-threshold }}"
               fi
@@ -975,7 +1011,7 @@ jobs:
                 --junitxml="$TEST_RESULTS_DIR/pytest-report.xml" \
                 -n auto \
                 $COVERAGE_ARGS \
-                ${{ inputs.test-args }} \
+                "${TEST_ARGS[@]}" \
                 --tb=short \
                 --disable-warnings || {
                 
@@ -985,7 +1021,7 @@ jobs:
                 pytest "$TEST_PATH" \
                   --junitxml="$TEST_RESULTS_DIR/pytest-report.xml" \
                   $COVERAGE_ARGS \
-                  ${{ inputs.test-args }} \
+                  "${TEST_ARGS[@]}" \
                   --tb=short \
                   --disable-warnings || {
                   
@@ -994,7 +1030,7 @@ jobs:
                   
                   pytest "$TEST_PATH" \
                     --junitxml="$TEST_RESULTS_DIR/pytest-report.xml" \
-                    ${{ inputs.test-args }} \
+                    "${TEST_ARGS[@]}" \
                     --tb=short \
                     --disable-warnings
                 }
@@ -1006,7 +1042,7 @@ jobs:
               pytest "$TEST_PATH" \
                 --junitxml="$TEST_RESULTS_DIR/pytest-report.xml" \
                 -n auto \
-                ${{ inputs.test-args }} \
+                "${TEST_ARGS[@]}" \
                 --tb=short \
                 --disable-warnings || {
                 
@@ -1015,14 +1051,14 @@ jobs:
                 
                 pytest "$TEST_PATH" \
                   --junitxml="$TEST_RESULTS_DIR/pytest-report.xml" \
-                  ${{ inputs.test-args }} \
+                  "${TEST_ARGS[@]}" \
                   --tb=short \
                   --disable-warnings
               }
             fi
-          elif [ "${{ inputs.test-framework }}" = "unittest" ]; then
+          elif [ "$INPUT_TEST_FRAMEWORK" = "unittest" ]; then
             pip install xmlrunner
-            python -c "import sys, os, unittest, xmlrunner; sys.path.insert(0, '${{ inputs.test-path }}'); loader = unittest.TestLoader(); suite = loader.discover('${{ inputs.test-path }}', pattern='test*.py'); output = open('\$TEST_RESULTS_DIR/unittest-report.xml', 'wb'); runner = xmlrunner.XMLTestRunner(output=output); result = runner.run(suite); output.close(); sys.exit(0 if result.wasSuccessful() else 1)"
+            python -c "import sys, os, unittest, xmlrunner; sys.path.insert(0, os.environ['INPUT_TEST_PATH']); loader = unittest.TestLoader(); suite = loader.discover(os.environ['INPUT_TEST_PATH'], pattern='test*.py'); output = open('\$TEST_RESULTS_DIR/unittest-report.xml', 'wb'); runner = xmlrunner.XMLTestRunner(output=output); result = runner.run(suite); output.close(); sys.exit(0 if result.wasSuccessful() else 1)"
           fi
           
           echo "results=success" >> "$GITHUB_OUTPUT"
@@ -1060,6 +1096,8 @@ jobs:
         id: package
         if: inputs.build-package
         shell: bash
+        env:
+          INPUT_PACKAGE_MANAGER: ${{ inputs.package-manager }}
         run: |
           PACKAGE_OUTPUT_DIR="${{ runner.temp }}/packages"
           mkdir -p "$PACKAGE_OUTPUT_DIR"
@@ -1067,7 +1105,7 @@ jobs:
           # pyproject.toml und setup.py sind üblicherweise im Repository-Root
           # Daher immer vom Root aus bauen, nicht vom working-directory
           
-          if [ "${{ inputs.package-manager }}" = "poetry" ]; then
+          if [ "$INPUT_PACKAGE_MANAGER" = "poetry" ]; then
             poetry build
             cp dist/* "$PACKAGE_OUTPUT_DIR/"
           else
