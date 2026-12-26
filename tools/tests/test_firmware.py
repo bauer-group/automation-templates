@@ -902,7 +902,9 @@ def summary(place):
     out = place.workspace / "firmware-out"
     options = ("--ccache", FIXTURES / "arm/ccache-stats.txt", "--symbols", FIXTURES / "arm/symbols.txt", "--flash",
                "esptool write-flash 0x0 <file>")
-    text = place.run("summary", "--dir", out, *options, INPUT_SIZE_BUDGET="APP=90%").summary
+    got = place.run("summary", "--dir", out, *options, INPUT_SIZE_BUDGET="APP=90%")
+    assert "| Compiler cache | 1 of 2 hits |" in got.out and "| APP | 100 |" in got.out, got.out
+    text = got.summary
     for part in ("### 📦 esp32c3-release - 1.4.0", "| APP | 100 | 1,048,576 | 0.0 | ✅ 90% | no baseline yet |",
                  "| Compiler cache | 1 of 2 hits |", "| Signing | waits for the job Sign (<code>esp-v2-rsa3072</code>) |",
                  "| <code>demo-esp32-1.4.0-esp32c3-release.bin</code> | app | 0x10000 |",

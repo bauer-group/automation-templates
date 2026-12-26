@@ -1133,6 +1133,7 @@ def summary(args: argparse.Namespace) -> None:
     rows.append(["Signing", SIGNING_TEXT[signing["state"]] + (f" ({code(signing['scheme'])})" if signing["scheme"] else "")])
     parts = [f"### 📦 {md(package['build'])} - {md(package['version'])}\n",
              size_table(package["size"], budget, args.baseline), table(["Build", ""], rows)]
+    print(parts[1] + "\n" + parts[2])   # also in the log: "gh run view --log" does not show summaries
     files = [[code(entry["name"]), md(entry["role"]), entry["offset"] or "", f"{entry['size']:,}", code(entry["sha256"])]
              for entry in package["files"]]
     parts.append(details("Files and checksums", table(["File", "Role", "Offset", "Bytes", "SHA-256"], files)))
