@@ -612,6 +612,7 @@ jobs:
     env:
       FIRMWARE_VERSION: ${{ needs.prepare.outputs.version }}
       FIRMWARE_BUILD: ${{ matrix.id }}
+      FIRMWARE_RENODE_VERSION: '1.17.1'
     steps:
       - name: "🧹 Clean Working Directories"
         shell: bash
@@ -647,7 +648,6 @@ jobs:
         id: workspace
         env:
           INPUT_PROJECT_PATH: ${{ inputs.project-path }}
-          FIRMWARE_RENODE_VERSION: '1.17.1'
         run: |
           set -euo pipefail
           grep -qxF "/firmware-*/" .git/info/exclude || echo "/firmware-*/" >> .git/info/exclude
@@ -655,10 +655,7 @@ jobs:
           PROJECT_DIR="$(realpath "$INPUT_PROJECT_PATH")"
           KEY="$(python3 -I "$FIRMWARE_TOOLS/firmware.py" fetch-key renode "$FIRMWARE_RENODE_VERSION")"
           echo "renode-key=$KEY" >> "$GITHUB_OUTPUT"
-          {
-            echo "FIRMWARE_PROJECT_DIR=$PROJECT_DIR"
-            echo "FIRMWARE_RENODE_VERSION=$FIRMWARE_RENODE_VERSION"
-          } >> "$GITHUB_ENV"
+          echo "FIRMWARE_PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
       # The program itself, not a new build of it
       - name: "📥 Download Program"
