@@ -1075,6 +1075,12 @@ jobs:
                   --tb=short \
                   --disable-warnings || {
                   
+                  # A threshold that was missed or could not be measured must not pass
+                  if [ "${{ inputs.coverage-fail-under }}" = "true" ]; then
+                    echo "::error::Tests failed or coverage is below the threshold of ${{ inputs.coverage-threshold }}%"
+                    exit 1
+                  fi
+
                   # Final fallback: run without coverage
                   echo "⚠️ Coverage collection failed, running tests without coverage..."
                   

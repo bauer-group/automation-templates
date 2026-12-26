@@ -6,7 +6,9 @@
 #     run failed with FileNotFoundError, and installed xmlrunner, a different package
 #     than the unittest-xml-reporting the code was written for;
 #   - nose2 is documented but had no branch, like any misspelled framework: no test
-#     ran and the step was green.
+#     ran and the step was green;
+#   - pytest runs once more without coverage when the run with coverage fails, so a
+#     build below coverage-threshold passed although coverage-fail-under was true.
 #
 # The step body is extracted from the workflow at runtime and run against stand-ins
 # for pip, python and pytest that record their arguments.
@@ -104,6 +106,13 @@ check "succeeds" "$STATUS $(success)" "0 1"
 check "reports into the results directory" "$(calls | grep -c '^pytest<unit tests><--junitxml=WORK/temp/test-results/pytest-report.xml>')" 1
 run_step pytest COVERAGE_RC=1 TEST_RC=1
 check "failing tests fail the step" "$STATUS $(success)" "1 0"
+run_step pytest COVERAGE_RC=1
+check "without coverage-fail-under a coverage problem does not fail the step" "$STATUS $(success)" "0 1"
+run_step pytest COVERAGE_RC=1 FAIL_UNDER=true
+check "with coverage-fail-under it does" "$STATUS $(success)" "1 0"
+check "...and the threshold is named" "$(grep -c '^::error::.*threshold of 80%' "$WORK/log")" 1
+run_step pytest FAIL_UNDER=true
+check "enough coverage passes" "$STATUS $(success)" "0 1"
 
 echo
 if [ "$FAILED" -gt 0 ]; then echo "$FAILED check(s) failed"; exit 1; fi
