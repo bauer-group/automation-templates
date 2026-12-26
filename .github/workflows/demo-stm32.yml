@@ -1,0 +1,288 @@
+# Runs stm32-build.yml with the project in demos/stm32: once with every check switched on, and once
+# with the inputs that the first call leaves at their defaults. Then it looks at the results from
+# outside, and shows that each check really fails when it should.
+#
+# As an example for an own workflow, the job "main" is enough.
+name: "🔌 Demo: STM32"
+
+on:
+  push:
+    branches: [main, 'embedded/**']
+    paths: &paths
+      - '.github/workflows/demo-stm32.yml'
+      - '.github/workflows/stm32-build.yml'
+      - '.github/firmware/**'
+      - 'demos/stm32/**'
+      - 'tools/run_workflow_step.py'
+  pull_request:
+    paths: *paths
+  # Finds what changes outside of this repository: downloads, runner images, Python packages
+  schedule:
+    - cron: '30 2 * * 0'
+  workflow_dispatch:
+    inputs:
+      break:
+        description: 'Break something on purpose. The run must turn red, and so must the job Firmware Gate'
+        type: choice
+        options: [none, size-budget, host-tests]
+        default: none
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo-stm32-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  main:
+    name: "🔌 Demo"
+    permissions:
+      contents: read
+    uses: ./.github/workflows/stm32-build.yml
+    with:
+      toolchain-version: 16.2.rel1
+      project-path: demos/stm32
+      project-name: demo-stm32
+      presets: '["Debug", "Release"]'
+      pre-build-command: ${{ inputs.break == 'host-tests' && 'bash break.sh' || '' }}
+      host-tests: host-tests
+      coverage-minimum: 80
+      simulation-tests: simulation/boot.robot
+      # The first matching line with a build name wins
+      size-budget: |
+        Release/FLASH=${{ inputs.break == 'size-budget' && '1K' || '8K' }}
+        FLASH=16K
+        RAM=5%
+
+  # A release build with a compiler that the template does not know, and the inputs not used above
+  other-inputs:
+    name: "🔌 Other Inputs"
+    permissions:
+      contents: read
+    uses: ./.github/workflows/stm32-build.yml
+    with:
+      toolchain-version: 15.3.rel1
+      toolchain-sha256: 563bebb2b97d53382b956d6ee1fe61e2cae26699901417234a37df505ef9b5fa
+      project-path: demos/stm32
+      version: v1.4.0-rc.1
+      build-args: -DCMAKE_BUILD_TYPE=MinSizeRel "-DCMAKE_C_FLAGS_MINSIZEREL=-Os -g3 -DEXTRA_ARGUMENT"
+      pre-build-command: |
+        test -f CMakePresets.json
+        echo 'pre-build-command ran' > Core/Inc/generated.txt
+      simulation-tests: simulation
+      simulation-builds: '["Release"]'
+      static-analysis-exclude: |
+        Core/**
+      # As an expression, because actionlint takes 'false' for a boolean
+      submodules: ${{ 'false' }}
+      artifact-retention-days: 1
+      runs-on: '["ubuntu-24.04"]'
+      timeout-minutes: 20
+
+  verify:
+    name: "🔍 Verify Artifacts"
+    needs: [main, other-inputs]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: "📥 Download Firmware"
+        uses: actions/download-artifact@v8
+        with:
+          pattern: firmware-*@*
+          path: artifacts
+
+      - name: "🔍 Checksums, File Names and Metadata"
+        shell: bash
+        env:
+          MAIN_OUTPUTS: ${{ toJSON(needs.main.outputs) }}
+          OTHER_OUTPUTS: ${{ toJSON(needs.other-inputs.outputs) }}
+          HEAD_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          IS_PULL_REQUEST: ${{ github.event_name == 'pull_request' }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error title=Verify::$1"; exit 1; }
+
+          # check <project> <build> <version> <text in the compiler version>
+          check() {
+            local base="$1-$3-$2" folder="artifacts/firmware-$1@$2" found
+            echo "::group::$folder"
+            (cd "$folder" && sha256sum -c SHA256SUMS)
+            found="$(cd "$folder" && printf '%s ' *)"
+            [ "$found" = "SHA256SUMS $base.bin $base.elf $base.hex $base.map firmware.json " ] || fail "$folder contains $found"
+            jq -e --arg project "$1" --arg build "$2" --arg version "$3" --arg compiler "$4" --arg commit "$HEAD_COMMIT" '
+              .project == $project and .build == $build and .config == $build and .version == $version
+              and .platform == "stm32" and .target == "" and .framework.name == "cmake"
+              and (.toolchain | contains($compiler)) and .source.commit == $commit
+              and .signing.state == "none" and .flash.chip == null
+              and ([.size.regions[].name] == ["CCMRAM", "RAM", "FLASH"]) and (.size.regions[2] | .used > 2000 and .total == 1048576)
+              and ([.files[] | [.role, .offset]] == [["app", "0x8000000"], ["app-hex", null], ["elf", null], ["map", null]])
+            ' "$folder/firmware.json" || fail "$folder/firmware.json is wrong: $(cat "$folder/firmware.json")"
+            grep -qaF "demo $3" "$folder/$base.bin" || fail "$base.bin does not contain the version"
+            echo "::endgroup::"
+          }
+
+          DEVELOPMENT="0.0.0-dev.g${HEAD_COMMIT:0:7}"
+          RELEASE=true; [ "$IS_PULL_REQUEST" = false ] || RELEASE=false
+          jq -e --arg version "$DEVELOPMENT" '. == {project: "demo-stm32", version: $version, builds: "[\"Debug\",\"Release\"]",
+            "release-build": "false", "artifact-pattern": "firmware-demo-stm32@*"}' <<< "$MAIN_OUTPUTS" || fail "outputs of main"
+          jq -e --arg release "$RELEASE" '. == {project: "stm32", version: "1.4.0-rc.1", builds: "[\"Release\"]",
+            "release-build": $release, "artifact-pattern": "firmware-stm32@*"}' <<< "$OTHER_OUTPUTS" || fail "outputs of other-inputs"
+
+          check demo-stm32 Debug "$DEVELOPMENT" 16.2
+          check demo-stm32 Release "$DEVELOPMENT" 16.2
+          check stm32 Release 1.4.0-rc.1 15.3
+          [ "$(find artifacts -mindepth 1 -maxdepth 1 | wc -l)" -eq 3 ] || fail "more artifacts than expected: $(ls artifacts)"
+
+  # The real steps of the template, taken from its file, run on a broken project. A step that does
+  # not fail, or fails for another reason, makes this job red.
+  expected-failures:
+    name: "🧪 Expected Failures"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: "📥 Checkout Repository"
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: "🔧 Define the Command template-step"
+        shell: bash
+        run: |
+          mkdir "$RUNNER_TEMP/bin"
+          cat > "$RUNNER_TEMP/bin/template-step" <<'SHELL'
+          #!/usr/bin/env bash
+          # template-step <job> <step id> [options of tools/run_workflow_step.py]
+          # Adds the values that the job gives to all its steps. FW replaces the version.
+          set -euo pipefail
+          VALUES=()
+          case "$1" in
+            build) VALUES=(--env FIRMWARE_VERSION="${FW:-1.4.0}" --env FIRMWARE_PROJECT=demo-stm32
+              --env FIRMWARE_COMMIT="$GITHUB_SHA" --env FIRMWARE_BUILD=Release) ;;
+            simulation) VALUES=(--env FIRMWARE_VERSION="${FW:-1.4.0}" --env FIRMWARE_BUILD=Release) ;;
+          esac
+          case "$1/$2" in
+            build/build) VALUES+=(--env MATRIX_CONFIG=Release --env INPUT_BUILD_ARGS=) ;;
+            build/verify) VALUES+=(--env FIRMWARE_RELEASE_BUILD=true) ;;
+          esac
+          exec python3 -I tools/run_workflow_step.py .github/workflows/stm32-build.yml "$1" "$2" "${VALUES[@]}" "${@:3}"
+          SHELL
+          chmod +x "$RUNNER_TEMP/bin/template-step"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          echo "FIRMWARE_TOOLS=$GITHUB_WORKSPACE/.github/firmware" >> "$GITHUB_ENV"
+          bash .github/firmware/apt-install.sh python3-yaml
+
+      - name: "❌ A Preset That Does Not Exist"
+        shell: bash
+        run: |
+          template-step prepare plan --env INPUT_PROJECT_PATH=demos/stm32 --env INPUT_PROJECT_NAME= --env INPUT_VERSION= \
+            --env 'INPUT_PRESETS=["release"]' --env INPUT_HOST_TESTS= --env INPUT_COVERAGE_MINIMUM=0 \
+            --env INPUT_SIMULATION_TESTS= --env 'INPUT_SIMULATION_BUILDS=[]' --env INPUT_SIZE_BUDGET= \
+            --env INPUT_TOOLCHAIN_VERSION=16.2.rel1 --env INPUT_TOOLCHAIN_SHA256= \
+            --expect-failure 'preset "release" does not exist\. Available: Debug, Release, host-tests'
+
+      - name: "🏗️ Build Once Without an Error"
+        shell: bash
+        run: |
+          TOOLCHAIN=(--env INPUT_TOOLCHAIN_VERSION=16.2.rel1 --env INPUT_TOOLCHAIN_SHA256=)
+          template-step build workspace --env INPUT_PROJECT_PATH=demos/stm32 "${TOOLCHAIN[@]}"
+          template-step build toolchain "${TOOLCHAIN[@]}"
+          template-step build packages
+
+      - name: "🏗️ Compile, Verify, Measure"
+        shell: bash
+        run: |
+          template-step build build
+          template-step build verify
+          template-step build size
+          mkdir firmware-simulation
+          cp firmware-build/image/app.elf firmware-simulation/
+
+      - name: "❌ Size Budget Exceeded"
+        shell: bash
+        run: |
+          template-step build size-budget --env INPUT_SIZE_BUDGET=FLASH=1K --expect-failure 'FLASH uses \d+ bytes .*over budget'
+
+      - name: "❌ Unknown Region in the Budget"
+        shell: bash
+        run: |
+          template-step build size-budget --env INPUT_SIZE_BUDGET=FLSH=90% --expect-failure 'no region "FLSH"\. Regions: CCMRAM, RAM, FLASH'
+
+      - name: "❌ Another Version in the Binary"
+        shell: bash
+        run: |
+          FW=9.9.9 template-step build verify \
+            --expect-failure 'flash image does not contain the version 9\.9\.9'
+
+      - name: "❌ Version Only in the Debug Data"
+        shell: bash
+        run: |
+          sed -i 's/"demo " FIRMWARE_VERSION/"demo"/' demos/stm32/Core/Src/main.c
+          template-step build build
+          # The ELF file has it, because -g3 stores every macro
+          grep -qaF '1.4.0' firmware-build/demo.elf
+          template-step build verify \
+            --expect-failure 'flash image does not contain the version 1\.4\.0'
+          git checkout --quiet -- demos/stm32
+
+      # The caches of GitHub are written only on the default branch. This shows that ccache itself works:
+      # the second build of the same files has to come from it.
+      - name: "🔍 Compiler Cache"
+        shell: bash
+        run: |
+          ccache --zero-stats > /dev/null
+          rm -rf firmware-build
+          mkdir firmware-build
+          template-step build build
+          ccache --print-stats | tee "$RUNNER_TEMP/ccache.txt"
+          grep -qP '^cache_miss\t0$' "$RUNNER_TEMP/ccache.txt"
+          grep -qP '^direct_cache_hit\t[1-9]' "$RUNNER_TEMP/ccache.txt"
+
+      # In the file that includes the HAL. cppcheck gives up on CMSIS if it does not know the compiler
+      - name: "❌ Defect Found by cppcheck"
+        shell: bash
+        run: |
+          template-step build static-analysis --env INPUT_STATIC_ANALYSIS_EXCLUDE=
+          cat >> demos/stm32/Core/Src/main.c <<'C'
+
+          int planted(void)
+          {
+              int values[2] = {1, 2};
+              return values[2];
+          }
+          C
+          template-step build build
+          template-step build static-analysis --env INPUT_STATIC_ANALYSIS_EXCLUDE= \
+            --expect-failure "main\.c.*values\[2\]' accessed at index 2"
+          git checkout --quiet -- demos/stm32
+
+      - name: "🧰 Install the Simulator"
+        shell: bash
+        run: template-step simulation workspace --env INPUT_PROJECT_PATH=demos/stm32
+
+      - name: "❌ Another Version in the Simulator"
+        shell: bash
+        run: |
+          template-step simulation renode
+          FW=9.9.9 template-step simulation simulation --env INPUT_SIMULATION_TESTS=simulation/boot.robot \
+            --expect-failure 'Line containing >>demo 9\.9\.9<<'
+
+      - name: "❌ Coverage Too Low"
+        shell: bash
+        run: |
+          rm -rf firmware-build
+          template-step host-tests host-tests --env INPUT_HOST_TESTS=host-tests
+          template-step host-tests coverage --env INPUT_COVERAGE_MINIMUM=100 \
+            --expect-failure 'Line coverage \d+\.\d %.*minimum 100 %'
+
+      - name: "❌ Failing Unit Test"
+        shell: bash
+        run: |
+          bash demos/stm32/break.sh
+          template-step host-tests host-tests --env INPUT_HOST_TESTS=host-tests \
+            --expect-failure 'title=Host tests::ringbuf: .*test_refuses_a_byte_when_full:FAIL'
+          git checkout --quiet -- demos/stm32
