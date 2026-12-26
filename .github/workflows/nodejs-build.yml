@@ -512,9 +512,11 @@ jobs:
       - name: 🔧 Detect Package Manager
         id: detect-pm
         working-directory: ${{ inputs.working-directory }}
+        env:
+          INPUT_PACKAGE_MANAGER: ${{ inputs.package-manager }}
         run: |
-          if [ -n "${{ inputs.package-manager }}" ]; then
-            PM="${{ inputs.package-manager }}"
+          if [ -n "$INPUT_PACKAGE_MANAGER" ]; then
+            PM="$INPUT_PACKAGE_MANAGER"
           elif [ -f "bun.lockb" ]; then
             PM="bun"
           elif [ -f "pnpm-lock.yaml" ]; then
@@ -525,7 +527,8 @@ jobs:
             PM="npm"
           fi
           
-          echo "package-manager=$PM" >> "$GITHUB_OUTPUT"
+          DELIMITER="EOF_$RANDOM$RANDOM"
+          printf 'package-manager<<%s\n%s\n%s\n' "$DELIMITER" "$PM" "$DELIMITER" >> "$GITHUB_OUTPUT"
           echo "Using package manager: $PM"
           
           # Determine lockfile
@@ -560,8 +563,10 @@ jobs:
       
       - name: 🔧 Setup Yarn
         if: steps.detect-pm.outputs.package-manager == 'yarn' && inputs.package-manager-version != ''
+        env:
+          INPUT_PACKAGE_MANAGER_VERSION: ${{ inputs.package-manager-version }}
         run: |
-          npm install -g yarn@${{ inputs.package-manager-version }}
+          npm install -g "yarn@$INPUT_PACKAGE_MANAGER_VERSION"
       
       - name: 📦 Cache Build Output
         if: inputs.cache-build
@@ -580,10 +585,14 @@ jobs:
       - name: 🏷️ Determine Version
         id: version
         working-directory: ${{ inputs.working-directory }}
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_VERSION_STRATEGY: ${{ inputs.version-strategy }}
+          INPUT_PRERELEASE_IDENTIFIER: ${{ inputs.prerelease-identifier }}
         run: |
-          if [ -n "${{ inputs.version }}" ]; then
-            VERSION="${{ inputs.version }}"
-          elif [ "${{ inputs.version-strategy }}" = "semantic" ]; then
+          if [ -n "$INPUT_VERSION" ]; then
+            VERSION="$INPUT_VERSION"
+          elif [ "$INPUT_VERSION_STRATEGY" = "semantic" ]; then
             # Extract from git tag or generate
             if [[ "$GITHUB_REF" =~ ^refs/tags/v?([0-9]+\.[0-9]+\.[0-9]+) ]]; then
               VERSION="${BASH_REMATCH[1]}"
@@ -596,20 +605,24 @@ jobs:
           
           # Add prerelease identifier if needed
           if [ "${{ inputs.prerelease }}" = "true" ]; then
-            VERSION="$VERSION-${{ inputs.prerelease-identifier }}.${{ github.run_number }}"
+            VERSION="$VERSION-$INPUT_PRERELEASE_IDENTIFIER.${{ github.run_number }}"
           fi
           
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          DELIMITER="EOF_$RANDOM$RANDOM"
+          printf 'version<<%s\n%s\n%s\n' "$DELIMITER" "$VERSION" "$DELIMITER" >> "$GITHUB_OUTPUT"
           echo "Version: $VERSION"
       
       - name: 📚 Install Dependencies
         working-directory: ${{ inputs.working-directory }}
+        env:
+          # allow-in-run: $INPUT_INSTALL_COMMAND - the input is the command to run
+          INPUT_INSTALL_COMMAND: ${{ inputs.install-command }}
+          DETECTED_PACKAGE_MANAGER: ${{ steps.detect-pm.outputs.package-manager }}
         run: |
-          PM="${{ steps.detect-pm.outputs.package-manager }}"
-          CUSTOM_CMD="${{ inputs.install-command }}"
+          PM="$DETECTED_PACKAGE_MANAGER"
 
-          if [ -n "$CUSTOM_CMD" ]; then
-            eval "$CUSTOM_CMD"
+          if [ -n "$INPUT_INSTALL_COMMAND" ]; then
+            eval "$INPUT_INSTALL_COMMAND"
           else
             case $PM in
               npm)
@@ -662,9 +675,10 @@ jobs:
           # workflow_dispatch, workflow_run and schedule carry no pull request, so
           # this is "false" there and the audit blocks, as on every other PR.
           AUDIT_REPORT_ONLY: ${{ inputs.audit-dependabot-report-only && github.event.pull_request.user.login == 'dependabot[bot]' }}
+          DETECTED_PACKAGE_MANAGER: ${{ steps.detect-pm.outputs.package-manager }}
         # Tested by .github/workflows/tests/nodejs-build-audit.test.sh
         run: |
-          PM="${{ steps.detect-pm.outputs.package-manager }}"
+          PM="$DETECTED_PACKAGE_MANAGER"
           AUDIT_FILE="${{ runner.temp }}/audit-output.txt"
           CRITICAL_FILE="${{ runner.temp }}/audit-critical.txt"
           AUDIT_EXIT=0
@@ -810,12 +824,15 @@ jobs:
         id: lint
         if: inputs.run-lint
         working-directory: ${{ inputs.working-directory }}
+        env:
+          # allow-in-run: $INPUT_LINT_COMMAND - the input is the command to run
+          INPUT_LINT_COMMAND: ${{ inputs.lint-command }}
+          DETECTED_PACKAGE_MANAGER: ${{ steps.detect-pm.outputs.package-manager }}
         run: |
-          CUSTOM_CMD="${{ inputs.lint-command }}"
-          if [ -n "$CUSTOM_CMD" ]; then
-            eval "$CUSTOM_CMD"
+          if [ -n "$INPUT_LINT_COMMAND" ]; then
+            eval "$INPUT_LINT_COMMAND"
           else
-            PM="${{ steps.detect-pm.outputs.package-manager }}"
+            PM="$DETECTED_PACKAGE_MANAGER"
             case $PM in
               npm) npm run lint ;;
               yarn) yarn lint ;;
@@ -828,12 +845,15 @@ jobs:
         id: format
         if: inputs.run-format-check
         working-directory: ${{ inputs.working-directory }}
+        env:
+          # allow-in-run: $INPUT_FORMAT_COMMAND - the input is the command to run
+          INPUT_FORMAT_COMMAND: ${{ inputs.format-command }}
+          DETECTED_PACKAGE_MANAGER: ${{ steps.detect-pm.outputs.package-manager }}
         run: |
-          CUSTOM_CMD="${{ inputs.format-command }}"
-          if [ -n "$CUSTOM_CMD" ]; then
-            eval "$CUSTOM_CMD"
+          if [ -n "$INPUT_FORMAT_COMMAND" ]; then
+            eval "$INPUT_FORMAT_COMMAND"
           else
-            PM="${{ steps.detect-pm.outputs.package-manager }}"
+            PM="$DETECTED_PACKAGE_MANAGER"
             case $PM in
               npm) npm run format:check ;;
               yarn) yarn format:check ;;
@@ -846,12 +866,15 @@ jobs:
         id: typecheck
         if: inputs.run-typecheck
         working-directory: ${{ inputs.working-directory }}
+        env:
+          # allow-in-run: $INPUT_TYPECHECK_COMMAND - the input is the command to run
+          INPUT_TYPECHECK_COMMAND: ${{ inputs.typecheck-command }}
+          DETECTED_PACKAGE_MANAGER: ${{ steps.detect-pm.outputs.package-manager }}
         run: |
-          CUSTOM_CMD="${{ inputs.typecheck-command }}"
-          if [ -n "$CUSTOM_CMD" ]; then
-            eval "$CUSTOM_CMD"
+          if [ -n "$INPUT_TYPECHECK_COMMAND" ]; then
+            eval "$INPUT_TYPECHECK_COMMAND"
           else
-            PM="${{ steps.detect-pm.outputs.package-manager }}"
+            PM="$DETECTED_PACKAGE_MANAGER"
             case $PM in
               npm) npm run typecheck ;;
               yarn) yarn typecheck ;;
@@ -866,12 +889,14 @@ jobs:
         working-directory: ${{ inputs.working-directory }}
         env:
           NODE_ENV: ${{ inputs.build-env }}
+          # allow-in-run: $INPUT_BUILD_COMMAND - the input is the command to run
+          INPUT_BUILD_COMMAND: ${{ inputs.build-command }}
+          DETECTED_PACKAGE_MANAGER: ${{ steps.detect-pm.outputs.package-manager }}
         run: |
-          CUSTOM_CMD="${{ inputs.build-command }}"
-          if [ -n "$CUSTOM_CMD" ]; then
-            eval "$CUSTOM_CMD"
+          if [ -n "$INPUT_BUILD_COMMAND" ]; then
+            eval "$INPUT_BUILD_COMMAND"
           else
-            PM="${{ steps.detect-pm.outputs.package-manager }}"
+            PM="$DETECTED_PACKAGE_MANAGER"
             case $PM in
               npm) npm run build --if-present ;;
               yarn) yarn build --if-present ;;
@@ -884,12 +909,15 @@ jobs:
         id: tests
         if: inputs.run-tests
         working-directory: ${{ inputs.working-directory }}
+        env:
+          # allow-in-run: $INPUT_TEST_COMMAND - the input is the command to run
+          INPUT_TEST_COMMAND: ${{ inputs.test-command }}
+          DETECTED_PACKAGE_MANAGER: ${{ steps.detect-pm.outputs.package-manager }}
         run: |
-          CUSTOM_CMD="${{ inputs.test-command }}"
-          if [ -n "$CUSTOM_CMD" ]; then
-            eval "$CUSTOM_CMD"
+          if [ -n "$INPUT_TEST_COMMAND" ]; then
+            eval "$INPUT_TEST_COMMAND"
           else
-            PM="${{ steps.detect-pm.outputs.package-manager }}"
+            PM="$DETECTED_PACKAGE_MANAGER"
             case $PM in
               npm) npm test ;;
               yarn) yarn test ;;
@@ -905,12 +933,14 @@ jobs:
         env:
           # Caller-supplied value - kept out of the script body.
           COVERAGE_THRESHOLD: ${{ inputs.coverage-threshold }}
+          # allow-in-run: $INPUT_COVERAGE_COMMAND - the input is the command to run
+          INPUT_COVERAGE_COMMAND: ${{ inputs.coverage-command }}
+          DETECTED_PACKAGE_MANAGER: ${{ steps.detect-pm.outputs.package-manager }}
         run: |
-          CUSTOM_CMD="${{ inputs.coverage-command }}"
-          if [ -n "$CUSTOM_CMD" ]; then
-            eval "$CUSTOM_CMD"
+          if [ -n "$INPUT_COVERAGE_COMMAND" ]; then
+            eval "$INPUT_COVERAGE_COMMAND"
           else
-            PM="${{ steps.detect-pm.outputs.package-manager }}"
+            PM="$DETECTED_PACKAGE_MANAGER"
             # Check if test:coverage script exists in package.json
             if node -e "const p=require('./package.json'); process.exit(p.scripts && p.scripts['test:coverage'] ? 0 : 1)" 2>/dev/null; then
               case $PM in
@@ -1085,12 +1115,15 @@ jobs:
       - name: 📊 Bundle Analysis
         if: inputs.analyze-bundle
         working-directory: ${{ inputs.working-directory }}
+        env:
+          # allow-in-run: $INPUT_BUNDLE_COMMAND - the input is the command to run
+          INPUT_BUNDLE_COMMAND: ${{ inputs.bundle-command }}
+          DETECTED_PACKAGE_MANAGER: ${{ steps.detect-pm.outputs.package-manager }}
         run: |
-          CUSTOM_CMD="${{ inputs.bundle-command }}"
-          if [ -n "$CUSTOM_CMD" ]; then
-            eval "$CUSTOM_CMD"
+          if [ -n "$INPUT_BUNDLE_COMMAND" ]; then
+            eval "$INPUT_BUNDLE_COMMAND"
           else
-            PM="${{ steps.detect-pm.outputs.package-manager }}"
+            PM="$DETECTED_PACKAGE_MANAGER"
             case $PM in
               npm) npm run analyze ;;
               yarn) yarn analyze ;;
@@ -1109,63 +1142,76 @@ jobs:
       - name: 📦 Update Package Version
         if: inputs.publish-package && inputs.version != ''
         working-directory: ${{ inputs.working-directory }}
+        env:
+          DETECTED_PACKAGE_MANAGER: ${{ steps.detect-pm.outputs.package-manager }}
+          RESOLVED_VERSION: ${{ steps.version.outputs.version }}
         run: |
-          PM="${{ steps.detect-pm.outputs.package-manager }}"
-          VERSION="${{ steps.version.outputs.version }}"
+          PM="$DETECTED_PACKAGE_MANAGER"
+          VERSION="$RESOLVED_VERSION"
           
           case $PM in
-            npm) npm version $VERSION --no-git-tag-version --allow-same-version ;;
-            yarn) yarn version --new-version $VERSION --no-git-tag-version ;;
-            pnpm) pnpm version $VERSION --no-git-tag-version --allow-same-version ;;
-            bun) npm version $VERSION --no-git-tag-version --allow-same-version ;;
+            npm) npm version "$VERSION" --no-git-tag-version --allow-same-version ;;
+            yarn) yarn version --new-version "$VERSION" --no-git-tag-version ;;
+            pnpm) pnpm version "$VERSION" --no-git-tag-version --allow-same-version ;;
+            bun) npm version "$VERSION" --no-git-tag-version --allow-same-version ;;
           esac
       
       - name: 📤 Publish Package
         id: publish
         if: inputs.publish-package
         working-directory: ${{ inputs.working-directory }}
+        env:
+          INPUT_PUBLISH_REGISTRY: ${{ inputs.publish-registry }}
+          INPUT_PUBLISH_ACCESS: ${{ inputs.publish-access }}
+          INPUT_PUBLISH_TAG: ${{ inputs.publish-tag }}
+          DETECTED_PACKAGE_MANAGER: ${{ steps.detect-pm.outputs.package-manager }}
+          # Only the one the chosen registry needs is handed to the package manager.
+          PUBLISH_TOKEN_GITHUB: ${{ secrets.GITHUB_PACKAGES_TOKEN || secrets.GITHUB_TOKEN }}
+          PUBLISH_TOKEN_NPM: ${{ secrets.NPM_REGISTRY_PUBLISH_TOKEN }}
         run: |
-          PM="${{ steps.detect-pm.outputs.package-manager }}"
+          PM="$DETECTED_PACKAGE_MANAGER"
 
           # Set auth token based on registry and provenance mode
-          if [ "${{ inputs.publish-registry }}" = "github" ]; then
+          if [ "$INPUT_PUBLISH_REGISTRY" = "github" ]; then
             # GitHub Packages always needs a token (OIDC not supported)
-            export NODE_AUTH_TOKEN="${{ secrets.GITHUB_PACKAGES_TOKEN || secrets.GITHUB_TOKEN }}"
+            export NODE_AUTH_TOKEN="$PUBLISH_TOKEN_GITHUB"
           elif [ "${{ inputs.publish-provenance }}" != "true" ]; then
             # Token-based auth for npm (fallback when OIDC disabled)
-            export NODE_AUTH_TOKEN="${{ secrets.NPM_REGISTRY_PUBLISH_TOKEN }}"
+            export NODE_AUTH_TOKEN="$PUBLISH_TOKEN_NPM"
           fi
           # OIDC mode for npm: no token needed, provenance handles auth
+          # Lifecycle scripts (prepublishOnly, ...) inherit the environment.
+          unset PUBLISH_TOKEN_GITHUB PUBLISH_TOKEN_NPM
 
           # Publish command based on package manager
           PUBLISH_CMD=""
           case $PM in
             npm)
               PUBLISH_CMD="npm publish"
-              [ "${{ inputs.publish-access }}" != "" ] && PUBLISH_CMD="$PUBLISH_CMD --access ${{ inputs.publish-access }}"
-              [ "${{ inputs.publish-tag }}" != "" ] && PUBLISH_CMD="$PUBLISH_CMD --tag ${{ inputs.publish-tag }}"
+              [ "$INPUT_PUBLISH_ACCESS" != "" ] && PUBLISH_CMD="$PUBLISH_CMD --access $INPUT_PUBLISH_ACCESS"
+              [ "$INPUT_PUBLISH_TAG" != "" ] && PUBLISH_CMD="$PUBLISH_CMD --tag $INPUT_PUBLISH_TAG"
               [ "${{ inputs.dry-run }}" = "true" ] && PUBLISH_CMD="$PUBLISH_CMD --dry-run"
               [ "${{ inputs.publish-provenance }}" = "true" ] && PUBLISH_CMD="$PUBLISH_CMD --provenance"
               ;;
             yarn)
               PUBLISH_CMD="yarn publish"
-              [ "${{ inputs.publish-access }}" != "" ] && PUBLISH_CMD="$PUBLISH_CMD --access ${{ inputs.publish-access }}"
-              [ "${{ inputs.publish-tag }}" != "" ] && PUBLISH_CMD="$PUBLISH_CMD --tag ${{ inputs.publish-tag }}"
+              [ "$INPUT_PUBLISH_ACCESS" != "" ] && PUBLISH_CMD="$PUBLISH_CMD --access $INPUT_PUBLISH_ACCESS"
+              [ "$INPUT_PUBLISH_TAG" != "" ] && PUBLISH_CMD="$PUBLISH_CMD --tag $INPUT_PUBLISH_TAG"
               [ "${{ inputs.dry-run }}" = "true" ] && PUBLISH_CMD="$PUBLISH_CMD --dry-run"
               # yarn does not support --provenance
               ;;
             pnpm)
               PUBLISH_CMD="pnpm publish"
-              [ "${{ inputs.publish-access }}" != "" ] && PUBLISH_CMD="$PUBLISH_CMD --access ${{ inputs.publish-access }}"
-              [ "${{ inputs.publish-tag }}" != "" ] && PUBLISH_CMD="$PUBLISH_CMD --tag ${{ inputs.publish-tag }}"
+              [ "$INPUT_PUBLISH_ACCESS" != "" ] && PUBLISH_CMD="$PUBLISH_CMD --access $INPUT_PUBLISH_ACCESS"
+              [ "$INPUT_PUBLISH_TAG" != "" ] && PUBLISH_CMD="$PUBLISH_CMD --tag $INPUT_PUBLISH_TAG"
               [ "${{ inputs.dry-run }}" = "true" ] && PUBLISH_CMD="$PUBLISH_CMD --dry-run"
               [ "${{ inputs.publish-provenance }}" = "true" ] && PUBLISH_CMD="$PUBLISH_CMD --provenance"
               ;;
             bun)
               # Bun uses npm for publishing
               PUBLISH_CMD="npm publish"
-              [ "${{ inputs.publish-access }}" != "" ] && PUBLISH_CMD="$PUBLISH_CMD --access ${{ inputs.publish-access }}"
-              [ "${{ inputs.publish-tag }}" != "" ] && PUBLISH_CMD="$PUBLISH_CMD --tag ${{ inputs.publish-tag }}"
+              [ "$INPUT_PUBLISH_ACCESS" != "" ] && PUBLISH_CMD="$PUBLISH_CMD --access $INPUT_PUBLISH_ACCESS"
+              [ "$INPUT_PUBLISH_TAG" != "" ] && PUBLISH_CMD="$PUBLISH_CMD --tag $INPUT_PUBLISH_TAG"
               [ "${{ inputs.dry-run }}" = "true" ] && PUBLISH_CMD="$PUBLISH_CMD --dry-run"
               # bun does not support --provenance
               ;;
@@ -1210,20 +1256,27 @@ jobs:
       - name: 🐳 Build Docker Image
         id: docker
         if: inputs.build-docker
+        env:
+          INPUT_DOCKER_IMAGE_NAME: ${{ inputs.docker-image-name }}
+          INPUT_DOCKERFILE_PATH: ${{ inputs.dockerfile-path }}
+          INPUT_BUILD_ENV: ${{ inputs.build-env }}
+          INPUT_WORKING_DIRECTORY: ${{ inputs.working-directory }}
+          RESOLVED_VERSION: ${{ steps.version.outputs.version }}
         run: |
-          IMAGE_NAME="${{ inputs.docker-image-name }}"
+          IMAGE_NAME="$INPUT_DOCKER_IMAGE_NAME"
           if [ -z "$IMAGE_NAME" ]; then
-            IMAGE_NAME="${{ github.repository }}:${{ steps.version.outputs.version }}"
+            IMAGE_NAME="${{ github.repository }}:$RESOLVED_VERSION"
           fi
 
           docker build \
-            -f ${{ inputs.dockerfile-path }} \
+            -f "$INPUT_DOCKERFILE_PATH" \
             -t "$IMAGE_NAME" \
-            --build-arg VERSION=${{ steps.version.outputs.version }} \
-            --build-arg NODE_ENV=${{ inputs.build-env }} \
-            ${{ inputs.working-directory }}
+            --build-arg VERSION="$RESOLVED_VERSION" \
+            --build-arg NODE_ENV="$INPUT_BUILD_ENV" \
+            "$INPUT_WORKING_DIRECTORY"
           
-          echo "image=$IMAGE_NAME" >> "$GITHUB_OUTPUT"
+          DELIMITER="EOF_$RANDOM$RANDOM"
+          printf 'image<<%s\n%s\n%s\n' "$DELIMITER" "$IMAGE_NAME" "$DELIMITER" >> "$GITHUB_OUTPUT"
       
       - name: 🐳 Push Docker Image
         if: inputs.build-docker && inputs.docker-registry != ''
@@ -1231,17 +1284,22 @@ jobs:
           # A git ref is attacker-chosen: branch names may contain $ ` ; | & ( ).
           # It therefore travels through the environment, never the script body.
           GIT_REF: ${{ github.ref }}
+          INPUT_DOCKER_REGISTRY: ${{ inputs.docker-registry }}
+          INPUT_DOCKER_IMAGE_NAME: ${{ inputs.docker-image-name }}
+          BUILT_IMAGE: ${{ steps.docker.outputs.image }}
+          REGISTRY_USERNAME: ${{ secrets.DOCKER_REGISTRY_USERNAME }}
+          REGISTRY_PASSWORD: ${{ secrets.DOCKER_REGISTRY_PASSWORD }}
         run: |
-          echo "${{ secrets.DOCKER_REGISTRY_PASSWORD }}" | docker login ${{ inputs.docker-registry }} -u "${{ secrets.DOCKER_REGISTRY_USERNAME }}" --password-stdin
+          printf '%s\n' "$REGISTRY_PASSWORD" | docker login "$INPUT_DOCKER_REGISTRY" -u "$REGISTRY_USERNAME" --password-stdin
           
-          FULL_IMAGE_NAME="${{ inputs.docker-registry }}/${{ steps.docker.outputs.image }}"
-          docker tag "${{ steps.docker.outputs.image }}" "$FULL_IMAGE_NAME"
+          FULL_IMAGE_NAME="$INPUT_DOCKER_REGISTRY/$BUILT_IMAGE"
+          docker tag "$BUILT_IMAGE" "$FULL_IMAGE_NAME"
           docker push "$FULL_IMAGE_NAME"
           
           # Push latest tag for main branch
           if [ "$GIT_REF" = "refs/heads/main" ] || [ "$GIT_REF" = "refs/heads/master" ]; then
-            LATEST_TAG="${{ inputs.docker-registry }}/${{ inputs.docker-image-name }}:latest"
-            docker tag "${{ steps.docker.outputs.image }}" "$LATEST_TAG"
+            LATEST_TAG="$INPUT_DOCKER_REGISTRY/$INPUT_DOCKER_IMAGE_NAME:latest"
+            docker tag "$BUILT_IMAGE" "$LATEST_TAG"
             docker push "$LATEST_TAG"
           fi
       
@@ -1249,12 +1307,14 @@ jobs:
         id: artifacts
         if: inputs.upload-artifacts
         working-directory: ${{ inputs.working-directory }}
+        env:
+          INPUT_ARTIFACT_PATH: ${{ inputs.artifact-path }}
         run: |
           ARTIFACT_DIR="${{ runner.temp }}/artifacts"
           mkdir -p "$ARTIFACT_DIR"
           
           # Default artifact paths
-          if [ -z "${{ inputs.artifact-path }}" ]; then
+          if [ -z "$INPUT_ARTIFACT_PATH" ]; then
             # Copy common build outputs
             [ -d "dist" ] && cp -r dist "$ARTIFACT_DIR/"
             [ -d "build" ] && cp -r build "$ARTIFACT_DIR/"
@@ -1263,8 +1323,13 @@ jobs:
             [ -f "package.json" ] && cp package.json "$ARTIFACT_DIR/"
             [ -f "package-lock.json" ] && cp package-lock.json "$ARTIFACT_DIR/"
           else
-            # Copy specified paths
-            cp -r ${{ inputs.artifact-path }} "$ARTIFACT_DIR/"
+            # Copy specified paths, separated by spaces or newlines. xargs reads
+            # quotes the way a shell does and prints one word per line; the
+            # unquoted $WORDS then expands patterns such as packages/*/dist.
+            # Nothing in the value is executed.
+            WORDS=$(printf '%s' "$INPUT_ARTIFACT_PATH" | xargs printf '%s\n')
+            # shellcheck disable=SC2086 # split at newlines only, patterns expand
+            (IFS=$'\n'; cp -r $WORDS "$ARTIFACT_DIR/")
           fi
           
           echo "path=$ARTIFACT_DIR" >> "$GITHUB_OUTPUT"
@@ -1287,6 +1352,16 @@ jobs:
           AUDIT_PERFORMED: ${{ steps.audit.outputs.audited }}
           AUDIT_REPORT_ONLY_FINDINGS: ${{ steps.audit.outputs.report-only-findings }}
           COVERAGE_PCT: ${{ steps.coverage.outputs.coverage-pct }}
+          INPUT_AUDIT_LEVEL: ${{ inputs.audit-level }}
+          INPUT_BUILD_COMMAND: ${{ inputs.build-command }}
+          INPUT_PUBLISH_REGISTRY: ${{ inputs.publish-registry }}
+          INPUT_PUBLISH_TAG: ${{ inputs.publish-tag }}
+          INPUT_PUBLISH_ACCESS: ${{ inputs.publish-access }}
+          INPUT_ARTIFACT_NAME: ${{ inputs.artifact-name }}
+          DETECTED_PACKAGE_MANAGER: ${{ steps.detect-pm.outputs.package-manager }}
+          RESOLVED_VERSION: ${{ steps.version.outputs.version }}
+          MATRIX_NODE: ${{ matrix.node }}
+          MATRIX_OS: ${{ matrix.os }}
         run: |
           # --- Status helper ---
           status() {
@@ -1305,10 +1380,10 @@ jobs:
             echo "### ⚙️ Configuration"
             echo "| Setting | Value |"
             echo "|---------|-------|"
-            echo "| **Node.js** | \`${{ matrix.node }}\` |"
-            echo "| **Package Manager** | \`${{ steps.detect-pm.outputs.package-manager }}\` |"
-            echo "| **Version** | \`${{ steps.version.outputs.version }}\` |"
-            echo "| **Runner** | \`${{ matrix.os }}\` |"
+            echo "| **Node.js** | \`$MATRIX_NODE\` |"
+            echo "| **Package Manager** | \`$DETECTED_PACKAGE_MANAGER\` |"
+            echo "| **Version** | \`$RESOLVED_VERSION\` |"
+            echo "| **Runner** | \`$MATRIX_OS\` |"
           } >> "$GITHUB_STEP_SUMMARY"
 
           # --- Quality Checks ---
@@ -1324,11 +1399,11 @@ jobs:
             if [ "${{ inputs.run-audit }}" != "true" ]; then
               echo "| 🔍 Security Audit | ➖ Disabled | |"
             elif [ "$AUDIT_PERFORMED" = "false" ]; then
-              echo "| 🔍 Security Audit | ⚠️ Not audited | Level: \`${{ inputs.audit-level }}\` — ${AUDIT_SUMMARY} |"
+              echo "| 🔍 Security Audit | ⚠️ Not audited | Level: \`$INPUT_AUDIT_LEVEL\` — ${AUDIT_SUMMARY} |"
             elif [ "$AUDIT_REPORT_ONLY_FINDINGS" = "true" ]; then
-              echo "| 🔍 Security Audit | ⚠️ Report-only | Level: \`${{ inputs.audit-level }}\` — ${AUDIT_SUMMARY} (Dependabot pull request: none critical, not blocking) |"
+              echo "| 🔍 Security Audit | ⚠️ Report-only | Level: \`$INPUT_AUDIT_LEVEL\` — ${AUDIT_SUMMARY} (Dependabot pull request: none critical, not blocking) |"
             else
-              echo "| 🔍 Security Audit | $(status ${{ steps.audit.outcome }}) | Level: \`${{ inputs.audit-level }}\` — ${AUDIT_SUMMARY} |"
+              echo "| 🔍 Security Audit | $(status ${{ steps.audit.outcome }}) | Level: \`$INPUT_AUDIT_LEVEL\` — ${AUDIT_SUMMARY} |"
             fi
 
             # Lint
@@ -1375,8 +1450,8 @@ jobs:
             echo "|------|--------|---------|"
 
             # Build
-            if [ -n "${{ inputs.build-command }}" ]; then
-              echo "| 🏗️ Build | $(status ${{ steps.build-project.outcome }}) | \`${{ inputs.build-command }}\` |"
+            if [ -n "$INPUT_BUILD_COMMAND" ]; then
+              echo "| 🏗️ Build | $(status ${{ steps.build-project.outcome }}) | \`$INPUT_BUILD_COMMAND\` |"
             else
               echo "| 🏗️ Build | ➖ No build command | |"
             fi
@@ -1385,11 +1460,11 @@ jobs:
             if [ "${{ inputs.publish-package }}" = "true" ]; then
               PROV=""
               [ "${{ inputs.publish-provenance }}" = "true" ] && PROV="OIDC ✅" || PROV="Token"
-              echo "| 📤 Publish | $(status ${{ steps.publish.outcome }}) | Registry: \`${{ inputs.publish-registry }}\`, Tag: \`${{ inputs.publish-tag }}\`, Access: \`${{ inputs.publish-access }}\`, Auth: ${PROV} |"
+              echo "| 📤 Publish | $(status ${{ steps.publish.outcome }}) | Registry: \`$INPUT_PUBLISH_REGISTRY\`, Tag: \`$INPUT_PUBLISH_TAG\`, Access: \`$INPUT_PUBLISH_ACCESS\`, Auth: ${PROV} |"
             fi
 
             # Artifacts
             if [ "${{ inputs.upload-artifacts }}" = "true" ]; then
-              echo "| 📦 Artifacts | ✅ Uploaded | \`${{ inputs.artifact-name }}-${{ matrix.os }}-${{ steps.version.outputs.version }}\` |"
+              echo "| 📦 Artifacts | ✅ Uploaded | \`$INPUT_ARTIFACT_NAME-$MATRIX_OS-$RESOLVED_VERSION\` |"
             fi
           } >> "$GITHUB_STEP_SUMMARY"

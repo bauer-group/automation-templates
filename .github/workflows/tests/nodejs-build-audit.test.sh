@@ -89,7 +89,6 @@ fi
 subst() { BODY=${BODY//"$1"/"$2"}; }
 # shellcheck disable=SC2016 # literal workflow expressions and their stand-ins
 {
-  subst '${{ steps.detect-pm.outputs.package-manager }}' '$TEST_PM'
   subst '${{ runner.temp }}' '$TEST_TEMP'
   subst "\${{ inputs.audit-production-only == true && '--prod' || '' }}" ''
   subst '${{ inputs.audit-production-only }}' 'false'
@@ -197,7 +196,7 @@ run_case() {
   : > "$dir/calls"
   (
     cd "$dir" || exit 99
-    PATH="$WORK/bin:$PATH" TEST_PM="$2" TEST_TEMP="$dir/tmp" AUDIT_LEVEL=high \
+    PATH="$WORK/bin:$PATH" DETECTED_PACKAGE_MANAGER="$2" TEST_TEMP="$dir/tmp" AUDIT_LEVEL=high \
       AUDIT_REPORT_ONLY="$3" STUB_MODE="$4" STUB_OUTPUT="$WORK/$5" STUB_SEVERITIES="${6:-}" \
       STUB_CRITICAL_MODE="${CASE_CRITICAL_MODE:-}" STUB_CRITICAL_OUTPUT="$WORK/${CASE_CRITICAL_OUTPUT:-registry-error.txt}" \
       STUB_CALLS="$dir/calls" GITHUB_OUTPUT="$dir/output" GITHUB_STEP_SUMMARY="$dir/summary" \
