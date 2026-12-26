@@ -150,22 +150,16 @@ def print_flash_arguments(args: argparse.Namespace) -> None:
             print(item.path)
 
 
-# Option of ESP-IDF -> what it makes the device refuse: an app that this template built
-PROTECTIONS = {"CONFIG_SECURE_SIGNED_APPS": "signed apps", "CONFIG_SECURE_BOOT": "Secure Boot",
-               "CONFIG_SECURE_FLASH_ENC_ENABLED": "flash encryption"}
+# This template does not sign at all, so signed apps come on top
+PROTECTIONS = {"CONFIG_SECURE_SIGNED_APPS": "signed apps", **firmware_esp.PROTECTIONS}
 
 
 def check_protection(args: argparse.Namespace) -> None:
     """The template neither signs nor encrypts, so a device that asks for it would refuse the firmware."""
     # The project can choose the name of its sdkconfig; ESP-IDF writes down which one it used
     config = firmware.read_config(Path(firmware_esp.read_build(args.elf.parent, "project_description.json")["config_file"]))
-    active = [f"{text} ({option})" for option, text in PROTECTIONS.items() if config.get(option) == "y"]
-    if active:
-        message = (f"The configuration turns on {', '.join(active)}, but this template does not sign or encrypt. Use "
-                   "esp32-build.yml for signed apps. No template supports Secure Boot or flash encryption yet.")
-        if args.release == "true":
-            raise firmware.Failure(message, "Signing")
-        firmware.warning(f"{message} A release build stops here.", "Signing")
+    firmware_esp.check_protection(config, args.release, PROTECTIONS,
+                                  "this template does not sign or encrypt. Use esp32-build.yml for signed apps.")
 
 
 USAGE = re.compile(r"^(RAM|Flash):.*\(used (\d+) bytes from (\d+) bytes\)", re.M)

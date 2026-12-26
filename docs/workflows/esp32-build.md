@@ -12,7 +12,7 @@ For each combination of chip and configuration, `esp32-build.yml`
 * runs cppcheck on your files, your tests on the PC, and your firmware in a simulator
 * signs a release in a job of its own, the only one that sees the key
 
-It does not flash a real board, and it does not support hardware Secure Boot, flash encryption or Arduino without ESP-IDF. For Arduino use [`platformio-build.yml`](platformio-build.md).
+It does not flash a real board, and it does not support hardware Secure Boot, flash encryption or Arduino without ESP-IDF. A release build with Secure Boot or flash encryption stops, another build gets a warning. For Arduino use [`platformio-build.yml`](platformio-build.md).
 
 | ESP-IDF | State |
 | --- | --- |
@@ -253,7 +253,7 @@ The factory image starts in the simulator in every run of the demo. We have not 
 | `The firmware accepts only signed apps, but signing-public-key is empty` | A release would not start. Add the key, or turn signed apps off |
 | `The build signs the app itself` | Set `CONFIG_SECURE_BOOT_BUILD_SIGNED_BINARIES=n` |
 | `The project uses app signing version 1` | Original ESP32: set `CONFIG_ESP32_REV_MIN_3=y` and `CONFIG_SECURE_SIGNED_APPS_RSA_SCHEME=y` |
-| `Hardware Secure Boot also needs a signed bootloader` | `CONFIG_SECURE_BOOT=y` is not supported by the template |
+| `The configuration turns on Secure Boot …`, `… flash encryption …` | No template supports it yet. Turn off the option that the message names |
 | `The app has … bytes with its signature …, the smallest app partition …` | The signature needs 4096 bytes. Make the app smaller or the partitions larger |
 | `The private key does not belong to signing-public-key` | The secret holds another key than the one in the repository |
 | `The secret FIRMWARE_SIGNING_KEY_PEM is empty` | Pass it under `secrets:` of the calling job, even if it is stored in the environment. If you do, check the name of the secret and `signing-environment` |

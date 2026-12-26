@@ -101,14 +101,26 @@ def app_info(args: argparse.Namespace) -> None:
 
 # --- Signing --------------------------------------------------------------------------------------------
 
+# Option of ESP-IDF -> what it makes the device ask for. No template can do these two yet
+PROTECTIONS = {"CONFIG_SECURE_BOOT": "Secure Boot", "CONFIG_SECURE_FLASH_ENC_ENABLED": "flash encryption"}
+
+
+def check_protection(config: Dict[str, str], release: str, protections: Dict[str, str], advice: str) -> None:
+    """A release stops if a device would ask for more than the template does. Another build gets a warning."""
+    active = [f"{text} ({option})" for option, text in protections.items() if config.get(option) == "y"]
+    if active:
+        message = (f"The configuration turns on {', '.join(active)}, but {advice} No template supports Secure Boot or "
+                   "flash encryption yet.")
+        if release == "true":
+            raise firmware.Failure(message, "Signing")
+        firmware.warning(f"{message} A release build stops here.", "Signing")
+
+
 def signature_scheme(config: Dict[str, str]) -> Optional[str]:
     """What the device expects. None: no signature check in the firmware."""
     def enabled(name: str) -> bool:
         return config.get(f"CONFIG_SECURE_{name}") == "y"
 
-    if enabled("BOOT"):
-        raise firmware.Failure("Hardware Secure Boot also needs a signed bootloader. This template does not do that "
-                               "yet, see the documentation.", "Signing")
     if not enabled("SIGNED_APPS"):
         return None
     if enabled("SIGNED_APPS_ECDSA_SCHEME"):
@@ -130,6 +142,7 @@ def signature_scheme(config: Dict[str, str]) -> Optional[str]:
 
 def signing(args: argparse.Namespace) -> None:
     config = firmware.read_config(args.sdkconfig)
+    check_protection(config, args.release, PROTECTIONS, "this template signs only the app. Turn it off.")
     if not args.key_type and args.release == "false" and config.get("CONFIG_SECURE_SIGNED_APPS") == "y":
         # A development build is not published, so it may go on. The state keeps it out of a release.
         firmware.warning("The firmware accepts only signed apps, but signing-public-key is empty. "

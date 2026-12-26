@@ -287,6 +287,17 @@ jobs:
           bash "$RUN_STEP" host-tests host-tests INPUT_HOST_TESTS=host_test --expect-failure 'a full buffer refuses a byte.*FAIL'
           git checkout --quiet -- demos/esp32
 
+      - name: "❌ Secure Boot and Flash Encryption in a Release"
+        run: |
+          set -euo pipefail
+          rm -rf firmware-build/*
+          printf '%s\n' CONFIG_SECURE_BOOT=y CONFIG_SECURE_FLASH_ENC_ENABLED=y >> demos/esp32/sdkconfig.signed
+          bash "$RUN_STEP" build build INPUT_BUILD_ARGS=
+          bash "$RUN_STEP" build verify \
+            --expect-failure 'turns on Secure Boot \(CONFIG_SECURE_BOOT\), flash encryption \(CONFIG_SECURE_FLASH_ENC_ENABLED\)'
+          bash "$RUN_STEP" build verify FIRMWARE_RELEASE=false      # only a warning
+          git checkout --quiet -- demos/esp32
+
       - name: "❌ The Project Chooses Another Chip"
         run: |
           set -euo pipefail

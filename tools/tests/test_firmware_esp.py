@@ -156,9 +156,22 @@ def signing_configuration(place):
     signing(place, PLAIN, code=1, match="Add CONFIG_SECURE_SIGNED_APPS_NO_SECURE_BOOT=y and "
                                         "CONFIG_SECURE_BOOT_BUILD_SIGNED_BINARIES=n.")
     signing(place, SIGNED + "CONFIG_SECURE_BOOT_BUILD_SIGNED_BINARIES=y\n", code=1, match="The build signs the app itself")
-    signing(place, SIGNED + "CONFIG_SECURE_BOOT=y\n", code=1, match="Hardware Secure Boot also needs a signed bootloader")
     signing(place, SIGNED.replace("APPS_RSA_SCHEME", "APPS_ECDSA_SCHEME"), code=1, match="app signing version 1")
     signing(place, SIGNED.replace("CONFIG_SECURE_SIGNED_APPS_RSA_SCHEME=y\n", ""), code=1, match="does not know")
+
+
+@case("esp-signing: Secure Boot and flash encryption stop a release, and warn in another build")
+def signing_protection(place):
+    for config, key, state in ((PLAIN, "", "none"), (SIGNED, "rsa-3072", "unsigned")):
+        equal(signing(place, config, key).err, "")
+        for option, text in (("CONFIG_SECURE_BOOT", "Secure Boot"), ("CONFIG_SECURE_FLASH_ENC_ENABLED", "flash encryption")):
+            message = f"turns on {text} ({option}), but this template signs only the app"
+            signing(place, f"{config}{option}=y\n", key, code=1, match=message)
+            got = signing(place, f"{config}{option}=y\n", key, "false", match=message)
+            assert "::warning " in got.err and "A release build stops here." in got.err, got.err
+            equal(got.outputs["state"], state)
+    signing(place, f"{PLAIN}CONFIG_SECURE_BOOT=y\nCONFIG_SECURE_FLASH_ENC_ENABLED=y\n", "", code=1,
+            match="turns on Secure Boot (CONFIG_SECURE_BOOT), flash encryption (CONFIG_SECURE_FLASH_ENC_ENABLED), but")
 
 
 @case("esp-signing: signed apps without a key stop a release, and mark a development build")
