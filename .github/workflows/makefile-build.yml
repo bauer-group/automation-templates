@@ -157,20 +157,26 @@ jobs:
           # A git ref is attacker-chosen: branch names may contain $ ` ; | & ( ).
           # It therefore travels through the environment, never the script body.
           GIT_REF: ${{ github.ref }}
+          INPUT_RUNS_ON: ${{ inputs.runs-on }}
+          INPUT_CONFIG_FILE: ${{ inputs.config-file }}
+          INPUT_WORKING_DIRECTORY: ${{ inputs.working-directory }}
+          INPUT_MAKE_TARGETS: ${{ inputs.make-targets }}
+          INPUT_CHECK_TARGETS: ${{ inputs.check-targets }}
+          INPUT_PARALLEL_JOBS: ${{ inputs.parallel-jobs }}
         run: |
           echo "🔨 Makefile Build & Test Workflow"
           echo "================================="
           echo "Repository: ${{ github.repository }}"
           echo "Ref: $GIT_REF"
           echo "SHA: ${{ github.sha }}"
-          echo "Runner: ${{ inputs.runs-on }}"
-          echo "Config: ${{ inputs.config-file }}"
-          echo "Working Directory: ${{ inputs.working-directory }}"
-          echo "Make Targets: ${{ inputs.make-targets }}"
-          echo "Check Targets: ${{ inputs.check-targets }}"
+          echo "Runner: $INPUT_RUNS_ON"
+          echo "Config: $INPUT_CONFIG_FILE"
+          echo "Working Directory: $INPUT_WORKING_DIRECTORY"
+          echo "Make Targets: $INPUT_MAKE_TARGETS"
+          echo "Check Targets: $INPUT_CHECK_TARGETS"
           echo "Distcheck: ${{ inputs.distcheck-enabled }}"
           echo "Cache: ${{ inputs.cache-enabled }}"
-          echo "Parallel Jobs: ${{ inputs.parallel-jobs }}"
+          echo "Parallel Jobs: $INPUT_PARALLEL_JOBS"
 
       - name: 🔨 Build with Makefile
         id: build
@@ -201,13 +207,24 @@ jobs:
 
       - name: 📊 Build Report
         if: always()
+        env:
+          BUILD_STATUS: ${{ steps.build.outputs.build-status }}
+          TEST_STATUS: ${{ steps.build.outputs.test-status }}
+          DISTCHECK_STATUS: ${{ steps.build.outputs.distcheck-status }}
+          BUILD_SECONDS: ${{ steps.build.outputs.build-time }}
+          INPUT_MAKE_TARGETS: ${{ inputs.make-targets }}
+          INPUT_CHECK_TARGETS: ${{ inputs.check-targets }}
+          INPUT_PARALLEL_JOBS: ${{ inputs.parallel-jobs }}
+          INPUT_CONFIG_FILE: ${{ inputs.config-file }}
+          INPUT_WORKING_DIRECTORY: ${{ inputs.working-directory }}
+          INPUT_CONFIGURE_SCRIPT: ${{ inputs.configure-script }}
         run: |
           echo "📊 Final Build Report"
           echo "===================="
-          echo "🔨 Build Status: ${{ steps.build.outputs.build-status }}"
-          echo "🧪 Test Status: ${{ steps.build.outputs.test-status }}"
-          echo "📦 Distcheck Status: ${{ steps.build.outputs.distcheck-status }}"
-          echo "⏰ Build Time: ${{ steps.build.outputs.build-time }}s"
+          echo "🔨 Build Status: $BUILD_STATUS"
+          echo "🧪 Test Status: $TEST_STATUS"
+          echo "📦 Distcheck Status: $DISTCHECK_STATUS"
+          echo "⏰ Build Time: ${BUILD_SECONDS}s"
           
           if [[ "${{ steps.upload.outcome }}" == "success" ]]; then
             echo "📤 Artifacts uploaded successfully"
@@ -226,9 +243,9 @@ jobs:
             esac
           }
 
-          BUILD_ICON=$(status_icon "${{ steps.build.outputs.build-status }}")
-          TEST_ICON=$(status_icon "${{ steps.build.outputs.test-status }}")
-          DIST_ICON=$(status_icon "${{ steps.build.outputs.distcheck-status }}")
+          BUILD_ICON=$(status_icon "$BUILD_STATUS")
+          TEST_ICON=$(status_icon "$TEST_STATUS")
+          DIST_ICON=$(status_icon "$DISTCHECK_STATUS")
 
           # Create job summary
           cat >> "$GITHUB_STEP_SUMMARY" << EOF
@@ -237,15 +254,15 @@ jobs:
           ## 📊 Results
           | Component | Status | Details |
           |-----------|--------|---------|
-          | 🔨 Build | $BUILD_ICON | Targets: ${{ inputs.make-targets }} |
-          | 🧪 Tests | $TEST_ICON | Targets: ${{ inputs.check-targets }} |
+          | 🔨 Build | $BUILD_ICON | Targets: $INPUT_MAKE_TARGETS |
+          | 🧪 Tests | $TEST_ICON | Targets: $INPUT_CHECK_TARGETS |
           | 📦 Distcheck | $DIST_ICON | Enabled: ${{ inputs.distcheck-enabled }} |
-          | ⏰ Duration | ${{ steps.build.outputs.build-time }}s | Parallel Jobs: ${{ inputs.parallel-jobs }} |
+          | ⏰ Duration | ${BUILD_SECONDS}s | Parallel Jobs: $INPUT_PARALLEL_JOBS |
 
           ## 🔧 Configuration
-          - **Config File:** ${{ inputs.config-file }}
-          - **Working Directory:** ${{ inputs.working-directory }}
-          - **Configure Script:** ${{ inputs.configure-script }}
+          - **Config File:** $INPUT_CONFIG_FILE
+          - **Working Directory:** $INPUT_WORKING_DIRECTORY
+          - **Configure Script:** $INPUT_CONFIGURE_SCRIPT
           - **Cache Enabled:** ${{ inputs.cache-enabled }}
           - **Fail on Warnings:** ${{ inputs.fail-on-warnings }}
 
@@ -279,7 +296,11 @@ jobs:
 
       - name: 📦 Install Dependencies
         if: inputs.install-dependencies
-        run: ${{ matrix.install-cmd }} ${{ matrix.deps }}
+        env:
+          # allow-in-run: $MATRIX_INSTALL_CMD - the install command from the matrix above
+          MATRIX_INSTALL_CMD: ${{ matrix.install-cmd }}
+          MATRIX_DEPS: ${{ matrix.deps }}
+        run: eval "$MATRIX_INSTALL_CMD \$MATRIX_DEPS"
 
       - name: 🔨 Build on ${{ matrix.os }}
         uses: bauer-group/automation-templates/.github/actions/makefile-build@main

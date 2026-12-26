@@ -94,8 +94,11 @@ runs:
     - name: 📋 Load Configuration
       id: config
       shell: bash
+      env:
+        INPUT_CONFIG_FILE: ${{ inputs.config-file }}
+        INPUT_WORKING_DIRECTORY: ${{ inputs.working-directory }}
       run: |
-        CONFIG_FILE="${{ inputs.config-file }}"
+        CONFIG_FILE="$INPUT_CONFIG_FILE"
         CONFIG_PATH=".github/config/makefile-build/${CONFIG_FILE}.yml"
         
         echo "Loading configuration from: $CONFIG_PATH"
@@ -108,16 +111,20 @@ runs:
           echo "Using default configuration"
         fi
         
-        echo "working-directory=${{ inputs.working-directory }}" >> "$GITHUB_OUTPUT"
+        DELIMITER="EOF_$RANDOM$RANDOM"
+        printf 'working-directory<<%s\n%s\n%s\n' "$DELIMITER" "$INPUT_WORKING_DIRECTORY" "$DELIMITER" >> "$GITHUB_OUTPUT"
 
     - name: 🔧 Setup Build Environment
       shell: bash
       working-directory: ${{ steps.config.outputs.working-directory }}
+      env:
+        INPUT_INSTALL_DEPENDENCIES: ${{ inputs.install-dependencies }}
+        INPUT_PARALLEL_JOBS: ${{ inputs.parallel-jobs }}
       run: |
         echo "🔧 Setting up build environment..."
         
         # Install basic build tools
-        if [[ "${{ inputs.install-dependencies }}" == "true" ]]; then
+        if [[ "$INPUT_INSTALL_DEPENDENCIES" == "true" ]]; then
           echo "📦 Installing system dependencies..."
           
           if command -v apt-get >/dev/null 2>&1; then
@@ -134,13 +141,14 @@ runs:
         fi
         
         # Setup parallel jobs
-        if [[ "${{ inputs.parallel-jobs }}" == "auto" ]]; then
+        if [[ "$INPUT_PARALLEL_JOBS" == "auto" ]]; then
           PARALLEL_JOBS=$(nproc)
         else
-          PARALLEL_JOBS="${{ inputs.parallel-jobs }}"
+          PARALLEL_JOBS="$INPUT_PARALLEL_JOBS"
         fi
         
-        echo "MAKEFLAGS=-j${PARALLEL_JOBS}" >> "$GITHUB_ENV"
+        DELIMITER="EOF_$RANDOM$RANDOM"
+        printf 'MAKEFLAGS<<%s\n%s\n%s\n' "$DELIMITER" "-j${PARALLEL_JOBS}" "$DELIMITER" >> "$GITHUB_ENV"
         echo "🔧 Using ${PARALLEL_JOBS} parallel jobs"
 
     - name: 📂 Setup Cache
@@ -165,18 +173,23 @@ runs:
       id: configure
       shell: bash
       working-directory: ${{ steps.config.outputs.working-directory }}
+      env:
+        INPUT_CONFIGURE_SCRIPT: ${{ inputs.configure-script }}
+        INPUT_CONFIGURE_ARGS: ${{ inputs.configure-args }}
       run: |
         echo "🎯 Running configuration..."
         
-        CONFIGURE_SCRIPT="${{ inputs.configure-script }}"
-        CONFIGURE_ARGS="${{ inputs.configure-args }}"
+        CONFIGURE_SCRIPT="$INPUT_CONFIGURE_SCRIPT"
+        CONFIGURE_ARGS="$INPUT_CONFIGURE_ARGS"
         
         if [[ -x "$CONFIGURE_SCRIPT" ]]; then
           echo "📝 Running: $CONFIGURE_SCRIPT $CONFIGURE_ARGS"
+          # shellcheck disable=SC2086 # a list of words, split on purpose
           $CONFIGURE_SCRIPT $CONFIGURE_ARGS
         elif [[ -f "configure.ac" || -f "configure.in" ]]; then
           echo "📝 Generating configure script with autoreconf..."
           autoreconf -fiv
+          # shellcheck disable=SC2086 # a list of words, split on purpose
           ./configure $CONFIGURE_ARGS
         elif [[ -f "CMakeLists.txt" ]]; then
           echo "📝 Detected CMake project, creating Makefile..."
@@ -189,27 +202,33 @@ runs:
       id: build
       shell: bash
       working-directory: ${{ steps.config.outputs.working-directory }}
+      env:
+        INPUT_MAKE_TARGETS: ${{ inputs.make-targets }}
+        INPUT_FAIL_ON_WARNINGS: ${{ inputs.fail-on-warnings }}
       run: |
         echo "🔨 Building project..."
         
-        MAKE_TARGETS="${{ inputs.make-targets }}"
+        MAKE_TARGETS="$INPUT_MAKE_TARGETS"
         
-        if [[ "${{ inputs.fail-on-warnings }}" == "true" ]]; then
+        if [[ "$INPUT_FAIL_ON_WARNINGS" == "true" ]]; then
           export CFLAGS="$CFLAGS -Werror"
           export CXXFLAGS="$CXXFLAGS -Werror"
         fi
         
         echo "📝 Running: make $MAKE_TARGETS"
+        # shellcheck disable=SC2086 # a list of words, split on purpose
         make $MAKE_TARGETS
 
     - name: 🧪 Run Tests
       id: test
       shell: bash
       working-directory: ${{ steps.config.outputs.working-directory }}
+      env:
+        INPUT_CHECK_TARGETS: ${{ inputs.check-targets }}
       run: |
         echo "🧪 Running tests..."
         
-        CHECK_TARGETS="${{ inputs.check-targets }}"
+        CHECK_TARGETS="$INPUT_CHECK_TARGETS"
 
         # Existence is tested with `make -n` (dry run), NOT `make -q`.
         #
@@ -237,6 +256,7 @@ runs:
           fi
         done
 
+        # shellcheck disable=SC2086 # a list of words, split on purpose
         echo "🧪 Ran $RAN of $(echo $CHECK_TARGETS | wc -w) configured target(s)"
         if [ "$RAN" -eq 0 ]; then
           echo "::warning::No configured check target could be run (missing:$MISSING) - this run proves nothing about the test suite"
@@ -264,6 +284,10 @@ runs:
       if: inputs.generate-reports == 'true'
       shell: bash
       working-directory: ${{ steps.config.outputs.working-directory }}
+      env:
+        INPUT_MAKE_TARGETS: ${{ inputs.make-targets }}
+        INPUT_CHECK_TARGETS: ${{ inputs.check-targets }}
+        INPUT_DISTCHECK_ENABLED: ${{ inputs.distcheck-enabled }}
       run: |
         echo "📊 Generating build artifacts..."
         
@@ -288,9 +312,9 @@ runs:
         Hostname: $(hostname)
         OS: $(uname -a)
         Make Version: $(make --version | head -1)
-        Targets Built: ${{ inputs.make-targets }}
-        Tests Run: ${{ inputs.check-targets }}
-        Distribution Check: ${{ inputs.distcheck-enabled }}
+        Targets Built: $INPUT_MAKE_TARGETS
+        Tests Run: $INPUT_CHECK_TARGETS
+        Distribution Check: $INPUT_DISTCHECK_ENABLED
         Parallel Jobs: ${MAKEFLAGS}
         EOF
         
@@ -299,8 +323,10 @@ runs:
     - name: ⏰ Calculate Build Time
       id: timing
       shell: bash
+      env:
+        BUILD_START_TIME: ${{ steps.start-time.outputs.start-time }}
       run: |
-        START_TIME="${{ steps.start-time.outputs.start-time }}"
+        START_TIME="$BUILD_START_TIME"
         END_TIME=$(date +%s)
         BUILD_TIME=$((END_TIME - START_TIME))
         
@@ -309,15 +335,18 @@ runs:
 
     - name: 🎯 Build Summary
       shell: bash
+      env:
+        RESOLVED_WORKING_DIRECTORY: ${{ steps.config.outputs.working-directory }}
+        BUILD_SECONDS: ${{ steps.timing.outputs.build-time }}
       run: |
         echo "🎯 Makefile Build Summary"
         echo "========================="
-        echo "Working Directory: ${{ steps.config.outputs.working-directory }}"
+        echo "Working Directory: $RESOLVED_WORKING_DIRECTORY"
         echo "Configure Status: ${{ steps.configure.outcome }}"
         echo "Build Status: ${{ steps.build.outcome }}"
         echo "Test Status: ${{ steps.test.outcome }}"
         echo "Distcheck Status: ${{ steps.distcheck.outcome }}"
-        echo "Build Time: ${{ steps.timing.outputs.build-time }}s"
+        echo "Build Time: ${BUILD_SECONDS}s"
         
         if [[ "${{ steps.build.outcome }}" == "success" ]]; then
           echo "✅ Build completed successfully!"
