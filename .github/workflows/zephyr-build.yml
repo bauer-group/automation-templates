@@ -763,11 +763,12 @@ jobs:
         run: |
           set -euo pipefail
           # The reports have to be shown also when a test fails, so the result of Twister waits
-          # Without --coverage-platform the tests are built without coverage, and Twister does not say so
+          # Without --coverage-platform the tests are built without coverage, and Twister does not say so.
+          # Without --gcov-tool Twister of Zephyr 4.4 crashes
           RESULT=0
           west twister -T "$FIRMWARE_PROJECT_DIR/$INPUT_HOST_TESTS" --integration --inline-logs -O firmware-build/twister \
             --coverage --coverage-platform native_sim --coverage-basedir "$FIRMWARE_PROJECT_DIR" --coverage-tool gcovr \
-            --coverage-formats xml,html || RESULT=$?
+            --gcov-tool /usr/bin/gcov --coverage-formats xml,html || RESULT=$?
           mkdir -p firmware-reports
           cp firmware-build/twister/twister.log firmware-build/twister/twister_report.xml firmware-reports/
           python3 -I "$FIRMWARE_TOOLS/firmware.py" junit --title "Host tests" firmware-reports/twister_report.xml
