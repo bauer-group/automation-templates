@@ -272,13 +272,16 @@ jobs:
       - name: 🔍 Find Solution/Project
         id: find-project
         shell: pwsh
+        env:
+          INPUT_PROJECT_PATH: ${{ inputs.project-path }}
+          INPUT_SOLUTION_PATH: ${{ inputs.solution-path }}
         run: |
-          if ("${{ inputs.project-path }}" -ne "") {
-            $projectFile = "${{ inputs.project-path }}"
-          } elseif ("${{ inputs.solution-path }}" -ne "") {
-            $solutionFiles = Get-ChildItem -Path . -Filter "${{ inputs.solution-path }}" -Recurse
+          if ("$env:INPUT_PROJECT_PATH" -ne "") {
+            $projectFile = "$env:INPUT_PROJECT_PATH"
+          } elseif ("$env:INPUT_SOLUTION_PATH" -ne "") {
+            $solutionFiles = Get-ChildItem -Path . -Filter "$env:INPUT_SOLUTION_PATH" -Recurse
             if ($solutionFiles.Count -eq 0) {
-              Write-Error "No solution file found matching pattern: ${{ inputs.solution-path }}"
+              Write-Error "No solution file found matching pattern: $env:INPUT_SOLUTION_PATH"
               exit 1
             }
             $projectFile = $solutionFiles[0].FullName
@@ -293,12 +296,16 @@ jobs:
       - name: 🏷️ Determine Version
         id: version
         shell: pwsh
+        env:
+          INPUT_APP_VERSION: ${{ inputs.app-version }}
+          OUT_FIND_PROJECT_PROJECT_FILE: ${{ steps.find-project.outputs.project-file }}
+          MATRIX_CONFIGURATION: ${{ matrix.configuration }}
         run: |
-          $version = "${{ inputs.app-version }}"
+          $version = "$env:INPUT_APP_VERSION"
           
           # Try to extract version from project file if not specified
           if ($version -eq "1.0.0") {
-            $projectContent = Get-Content "${{ steps.find-project.outputs.project-file }}" -Raw
+            $projectContent = Get-Content "$env:OUT_FIND_PROJECT_PROJECT_FILE" -Raw
             if ($projectContent -match '<Version>([^<]+)</Version>') {
               $version = $matches[1]
             } elseif ($projectContent -match '<AssemblyVersion>([^<]+)</AssemblyVersion>') {
@@ -307,8 +314,8 @@ jobs:
           }
           
           # Append build number if not a release build
-          if ("${{ matrix.configuration }}" -ne "Release") {
-            $version = "$version-${{ matrix.configuration }}-${{ github.run_number }}"
+          if ("$env:MATRIX_CONFIGURATION" -ne "Release") {
+            $version = "$version-$env:MATRIX_CONFIGURATION-${{ github.run_number }}"
           }
           
           Write-Output "version=$version" >> $env:GITHUB_OUTPUT
@@ -334,22 +341,31 @@ jobs:
 
       - name: 📚 Restore Dependencies
         shell: pwsh
+        env:
+          OUT_FIND_PROJECT_PROJECT_FILE: ${{ steps.find-project.outputs.project-file }}
+          MATRIX_PLATFORM: ${{ matrix.platform }}
+          INPUT_VERBOSITY: ${{ inputs.verbosity }}
         run: |
-          $projectFile = "${{ steps.find-project.outputs.project-file }}"
+          $projectFile = "$env:OUT_FIND_PROJECT_PROJECT_FILE"
           
           if ($projectFile -match "\.sln$") {
             nuget restore $projectFile
           } else {
             dotnet restore $projectFile `
-              --runtime win-${{ matrix.platform }} `
-              --verbosity ${{ inputs.verbosity }}
+              --runtime "win-$env:MATRIX_PLATFORM" `
+              --verbosity "$env:INPUT_VERBOSITY"
           }
       
       - name: 🧪 Run Tests
         if: inputs.run-tests == true
         shell: pwsh
+        env:
+          INPUT_TEST_PROJECT_PATTERN: ${{ inputs.test-project-pattern }}
+          MATRIX_CONFIGURATION: ${{ matrix.configuration }}
+          INPUT_VERBOSITY: ${{ inputs.verbosity }}
+          INPUT_TEST_FILTER: ${{ inputs.test-filter }}
         run: |
-          $testProjects = Get-ChildItem -Path . -Filter "${{ inputs.test-project-pattern }}" -Recurse
+          $testProjects = Get-ChildItem -Path . -Filter "$env:INPUT_TEST_PROJECT_PATTERN" -Recurse
           
           if ($testProjects.Count -gt 0) {
             foreach ($testProject in $testProjects) {
@@ -358,15 +374,15 @@ jobs:
               $testArgs = @(
                 "test",
                 $testProject.FullName,
-                "--configuration", "${{ matrix.configuration }}",
+                "--configuration", "$env:MATRIX_CONFIGURATION",
                 "--no-restore",
-                "--verbosity", "${{ inputs.verbosity }}",
+                "--verbosity", "$env:INPUT_VERBOSITY",
                 "--logger", "trx",
                 "--results-directory", "TestResults"
               )
               
-              if ("${{ inputs.test-filter }}" -ne "") {
-                $testArgs += "--filter", "${{ inputs.test-filter }}"
+              if ("$env:INPUT_TEST_FILTER" -ne "") {
+                $testArgs += "--filter", "$env:INPUT_TEST_FILTER"
               }
               
               if ("${{ inputs.collect-coverage }}" -eq "true") {
@@ -386,25 +402,32 @@ jobs:
       
       - name: 🏗️ Build Application
         shell: pwsh
+        env:
+          OUT_FIND_PROJECT_PROJECT_FILE: ${{ steps.find-project.outputs.project-file }}
+          MATRIX_CONFIGURATION: ${{ matrix.configuration }}
+          MATRIX_PLATFORM: ${{ matrix.platform }}
+          OUT_VERSION: ${{ steps.version.outputs.version }}
+          INPUT_PUBLISH_TYPE: ${{ inputs.publish-type }}
+          INPUT_VERBOSITY: ${{ inputs.verbosity }}
         run: |
-          $projectFile = "${{ steps.find-project.outputs.project-file }}"
-          $outputPath = "build\${{ matrix.configuration }}\${{ matrix.platform }}"
+          $projectFile = "$env:OUT_FIND_PROJECT_PROJECT_FILE"
+          $outputPath = "build\$env:MATRIX_CONFIGURATION\$env:MATRIX_PLATFORM"
           
           $buildArgs = @{
-            Configuration = "${{ matrix.configuration }}"
-            Platform = "${{ matrix.platform }}"
+            Configuration = "$env:MATRIX_CONFIGURATION"
+            Platform = "$env:MATRIX_PLATFORM"
             OutputPath = $outputPath
-            Version = "${{ steps.version.outputs.version }}"
+            Version = "$env:OUT_VERSION"
             TreatWarningsAsErrors = "${{ inputs.treat-warnings-as-errors }}"
           }
           
-          if ("${{ inputs.publish-type }}" -eq "single-file") {
+          if ("$env:INPUT_PUBLISH_TYPE" -eq "single-file") {
             $buildArgs.PublishSingleFile = "true"
             $buildArgs.IncludeNativeLibrariesForSelfExtract = "${{ inputs.include-native-libs }}"
             $buildArgs.EnableCompressionInSingleFile = "${{ inputs.enable-compression }}"
           }
           
-          if ("${{ inputs.publish-type }}" -eq "self-contained") {
+          if ("$env:INPUT_PUBLISH_TYPE" -eq "self-contained") {
             $buildArgs.SelfContained = "true"
             $buildArgs.PublishTrimmed = "${{ inputs.trimming }}"
           }
@@ -418,7 +441,7 @@ jobs:
             $msbuildArgs += "/p:$key=$($buildArgs[$key])"
           }
           
-          msbuild $projectFile /t:Build /v:${{ inputs.verbosity }} $msbuildArgs
+          msbuild $projectFile /t:Build "/v:$env:INPUT_VERBOSITY" $msbuildArgs
           
           if ($LASTEXITCODE -ne 0) {
             Write-Error "Build failed"
@@ -429,10 +452,12 @@ jobs:
         if: inputs.sign-output == true
         id: certificate
         shell: pwsh
+        env:
+          SECRET_DOTNET_SIGNING_CERTIFICATE_BASE64: ${{ secrets.DOTNET_SIGNING_CERTIFICATE_BASE64 }}
         run: |
           # Only prepare certificate if one is provided
-          if ("${{ secrets.DOTNET_SIGNING_CERTIFICATE_BASE64 }}" -ne "") {
-            $certBytes = [Convert]::FromBase64String("${{ secrets.DOTNET_SIGNING_CERTIFICATE_BASE64 }}")
+          if ("$env:SECRET_DOTNET_SIGNING_CERTIFICATE_BASE64" -ne "") {
+            $certBytes = [Convert]::FromBase64String("$env:SECRET_DOTNET_SIGNING_CERTIFICATE_BASE64")
             $certPath = Join-Path $env:RUNNER_TEMP "signing_cert.pfx"
             [IO.File]::WriteAllBytes($certPath, $certBytes)
             Write-Output "path=$certPath" >> $env:GITHUB_OUTPUT
@@ -445,24 +470,32 @@ jobs:
       - name: 🔏 Sign Output Files
         if: inputs.sign-output == true
         shell: pwsh
+        env:
+          MATRIX_CONFIGURATION: ${{ matrix.configuration }}
+          MATRIX_PLATFORM: ${{ matrix.platform }}
+          SECRET_DOTNET_SIGNING_CERTIFICATE_BASE64: ${{ secrets.DOTNET_SIGNING_CERTIFICATE_BASE64 }}
+          OUT_CERTIFICATE_PATH: ${{ steps.certificate.outputs.path }}
+          SECRET_DOTNET_SIGNING_CERTIFICATE_PASSWORD: ${{ secrets.DOTNET_SIGNING_CERTIFICATE_PASSWORD }}
+          INPUT_TIMESTAMP_SERVER: ${{ inputs.timestamp-server }}
+          INPUT_CERTIFICATE_SUBJECT: ${{ inputs.certificate-subject }}
         run: |
-          $outputPath = "build\${{ matrix.configuration }}\${{ matrix.platform }}"
+          $outputPath = "build\$env:MATRIX_CONFIGURATION\$env:MATRIX_PLATFORM"
           $filesToSign = Get-ChildItem -Path $outputPath -Include *.exe,*.dll -Recurse
           
           foreach ($file in $filesToSign) {
             Write-Host "Signing: $($file.Name)"
             
-            if ("${{ secrets.DOTNET_SIGNING_CERTIFICATE_BASE64 }}" -ne "") {
+            if ("$env:SECRET_DOTNET_SIGNING_CERTIFICATE_BASE64" -ne "") {
               # Use certificate file
-              & signtool sign /f "${{ steps.certificate.outputs.path }}" `
-                /p "${{ secrets.DOTNET_SIGNING_CERTIFICATE_PASSWORD }}" `
-                /t "${{ inputs.timestamp-server }}" `
+              & signtool sign /f "$env:OUT_CERTIFICATE_PATH" `
+                /p "$env:SECRET_DOTNET_SIGNING_CERTIFICATE_PASSWORD" `
+                /t "$env:INPUT_TIMESTAMP_SERVER" `
                 /fd SHA256 `
                 $file.FullName
-            } elseif ("${{ inputs.certificate-subject }}" -ne "") {
+            } elseif ("$env:INPUT_CERTIFICATE_SUBJECT" -ne "") {
               # Use certificate from store
-              & signtool sign /n "${{ inputs.certificate-subject }}" `
-                /t "${{ inputs.timestamp-server }}" `
+              & signtool sign /n "$env:INPUT_CERTIFICATE_SUBJECT" `
+                /t "$env:INPUT_TIMESTAMP_SERVER" `
                 /fd SHA256 `
                 $file.FullName
             }
@@ -471,23 +504,30 @@ jobs:
       - name: 📦 Create MSIX Package
         if: inputs.create-msix == true && inputs.wap-project-path != ''
         shell: pwsh
+        env:
+          INPUT_WAP_PROJECT_PATH: ${{ inputs.wap-project-path }}
+          MATRIX_CONFIGURATION: ${{ matrix.configuration }}
+          MATRIX_PLATFORM: ${{ matrix.platform }}
+          OUT_VERSION: ${{ steps.version.outputs.version }}
+          OUT_CERTIFICATE_PATH: ${{ steps.certificate.outputs.path }}
+          SECRET_DOTNET_SIGNING_CERTIFICATE_PASSWORD: ${{ secrets.DOTNET_SIGNING_CERTIFICATE_PASSWORD }}
         run: |
-          $wapProject = "${{ inputs.wap-project-path }}"
+          $wapProject = "$env:INPUT_WAP_PROJECT_PATH"
           
           $msbuildArgs = @(
             $wapProject,
-            "/p:Configuration=${{ matrix.configuration }}",
-            "/p:Platform=${{ matrix.platform }}",
+            "/p:Configuration=$env:MATRIX_CONFIGURATION",
+            "/p:Platform=$env:MATRIX_PLATFORM",
             "/p:UapAppxPackageBuildMode=SideloadOnly",
             "/p:AppxBundle=Always",
-            "/p:AppxBundlePlatforms=${{ matrix.platform }}",
+            "/p:AppxBundlePlatforms=$env:MATRIX_PLATFORM",
             "/p:AppxPackageDir=msix-output",
-            "/p:Version=${{ steps.version.outputs.version }}"
+            "/p:Version=$env:OUT_VERSION"
           )
           
-          if ("${{ steps.certificate.outputs.path }}" -ne "") {
-            $msbuildArgs += "/p:PackageCertificateKeyFile=${{ steps.certificate.outputs.path }}"
-            $msbuildArgs += "/p:PackageCertificatePassword=${{ secrets.DOTNET_SIGNING_CERTIFICATE_PASSWORD }}"
+          if ("$env:OUT_CERTIFICATE_PATH" -ne "") {
+            $msbuildArgs += "/p:PackageCertificateKeyFile=$env:OUT_CERTIFICATE_PATH"
+            $msbuildArgs += "/p:PackageCertificatePassword=$env:SECRET_DOTNET_SIGNING_CERTIFICATE_PASSWORD"
           }
           
           msbuild $msbuildArgs
@@ -495,9 +535,11 @@ jobs:
       - name: 🗑️ Cleanup Certificate
         if: always() && steps.certificate.outputs.path != ''
         shell: pwsh
+        env:
+          OUT_CERTIFICATE_PATH: ${{ steps.certificate.outputs.path }}
         run: |
-          if (Test-Path "${{ steps.certificate.outputs.path }}") {
-            Remove-Item "${{ steps.certificate.outputs.path }}" -Force
+          if (Test-Path "$env:OUT_CERTIFICATE_PATH") {
+            Remove-Item "$env:OUT_CERTIFICATE_PATH" -Force
           }
       
       - name: 📊 Check Coverage
@@ -650,12 +692,15 @@ jobs:
       - name: 📤 Prepare Artifacts
         id: artifacts
         shell: pwsh
+        env:
+          MATRIX_CONFIGURATION: ${{ matrix.configuration }}
+          MATRIX_PLATFORM: ${{ matrix.platform }}
         run: |
-          $artifactPath = "artifacts\${{ matrix.configuration }}\${{ matrix.platform }}"
+          $artifactPath = "artifacts\$env:MATRIX_CONFIGURATION\$env:MATRIX_PLATFORM"
           New-Item -ItemType Directory -Path $artifactPath -Force
           
           # Copy build output
-          $outputPath = "build\${{ matrix.configuration }}\${{ matrix.platform }}"
+          $outputPath = "build\$env:MATRIX_CONFIGURATION\$env:MATRIX_PLATFORM"
           if (Test-Path $outputPath) {
             Copy-Item -Path "$outputPath\*" -Destination $artifactPath -Recurse
           }
