@@ -48,8 +48,8 @@ jobs:
       simulation-tests: simulation/boot.robot
       # Renode has no model of the serial port that qemu_cortex_m3 prints on
       simulation-builds: '["nucleo_f767zi-default", "nucleo_f767zi-release"]'
-      size-budget: ${{ true && 'FLASH=1%' || 'FLASH=20%' }}
-      pre-build-command: ${{ true && 'bash break.sh' || '' }}
+      size-budget: ${{ inputs.break == 'size-budget' && 'FLASH=1%' || 'FLASH=20%' }}
+      pre-build-command: ${{ inputs.break == 'host-tests' && 'bash break.sh' || '' }}
 
   # A key pair for one run. It is worth nothing afterwards, so it may be a job output; a real key
   # belongs into a secret and never into an output.
