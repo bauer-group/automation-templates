@@ -1,0 +1,206 @@
+# Attaches the firmware that was built in the same run to a GitHub release.
+#
+# It is not part of the build templates, because it needs write access: a caller would have to grant that
+# even to the builds of a pull request. Nothing is published before every package has been checked.
+#
+# Documentation: docs/workflows/firmware-release.md
+# Rehearsal with a draft release: demo-firmware-release.yml
+name: "🚀 Firmware Release"
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: 'Tag of the release, for example v1.4.0. A release that does not exist is created'
+        type: string
+        required: true
+      version:
+        description: 'Expected version of the firmware. Empty: the tag without v'
+        type: string
+        required: false
+        default: ''
+      artifact-pattern:
+        description: 'Artifacts of this run to attach. The default takes all projects that the firmware templates built'
+        type: string
+        required: false
+        default: 'firmware-*@*'
+      attach-symbols:
+        description: 'Attach the ELF and map files as an archive, for crash reports. false for closed firmware in a public repository'
+        type: boolean
+        required: false
+        default: true
+      attest:
+        description: 'Create a provenance attestation. It cannot be deleted; for a public repository it is in a public log'
+        type: boolean
+        required: false
+        default: true
+      dry-run:
+        description: 'Check the packages and make the assets, but attest and publish nothing'
+        type: boolean
+        required: false
+        default: false
+      runs-on:
+        description: 'Runner label, or a JSON array of labels'
+        type: string
+        required: false
+        default: 'ubuntu-24.04'
+      timeout-minutes:
+        description: 'Time limit of the job in minutes'
+        type: number
+        required: false
+        default: 15
+    outputs:
+      release-url:
+        description: 'Address of the release. Empty in a dry run'
+        value: ${{ jobs.release.outputs.release-url }}
+      assets:
+        description: 'JSON list of the attached files'
+        value: ${{ jobs.release.outputs.assets }}
+      attested:
+        description: 'true if an attestation was created'
+        value: ${{ jobs.release.outputs.attested }}
+      published:
+        description: 'true if the release is public, false for a draft and in a dry run'
+        value: ${{ jobs.release.outputs.published }}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  release:
+    name: "🚀 Release"
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    # A package that runs beside a token with write access must not leave anything in a cache
+    cache-mode: none
+    outputs:
+      release-url: ${{ steps.publish.outputs.release-url }}
+      assets: ${{ steps.assemble.outputs.assets }}
+      attested: ${{ steps.attest.outcome == 'success' }}
+      published: ${{ steps.publish.outputs.published == 'true' }}
+    env:
+      # Not the commit of the tag: semantic-release tags the commit with the changelog, which comes later.
+      # In a pull request the packages name the commit of the author, not the merge commit of the run.
+      FIRMWARE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - name: "🧹 Clean Working Directories"
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf firmware-tools-checkout firmware-build firmware-out firmware-simulation firmware-reports \
+            firmware-baseline firmware-cache firmware-in firmware-release
+
+      - name: "🧰 Get Firmware Tools"
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: firmware-tools-checkout
+          sparse-checkout: .github/firmware
+          persist-credentials: false
+
+      - name: "🧰 Load Firmware Tools"
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf "$RUNNER_TEMP/firmware-tools"
+          mv firmware-tools-checkout "$RUNNER_TEMP/firmware-tools"
+          echo "FIRMWARE_TOOLS=$RUNNER_TEMP/firmware-tools/.github/firmware" >> "$GITHUB_ENV"
+
+      - name: "📥 Download Firmware"
+        uses: actions/download-artifact@v8
+        with:
+          pattern: ${{ inputs.artifact-pattern }}
+          path: firmware-in
+          merge-multiple: false
+
+      - name: "📦 Assemble Assets"
+        id: assemble
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_ARTIFACT_PATTERN: ${{ inputs.artifact-pattern }}
+          INPUT_ATTACH_SYMBOLS: ${{ inputs.attach-symbols }}
+        run: |
+          set -euo pipefail
+          python3 -I "$FIRMWARE_TOOLS/firmware.py" release --in firmware-in --out firmware-release "--tag=$INPUT_TAG" \
+            "--version=$INPUT_VERSION" --commit "$FIRMWARE_COMMIT" --symbols "$INPUT_ATTACH_SYMBOLS"
+
+      - name: "🔐 Attest Provenance"
+        id: attest
+        if: inputs.attest && !inputs.dry-run
+        uses: actions/attest@v4
+        with:
+          subject-checksums: firmware-release/SHA256SUMS
+
+      # Each way ends with the same files, so the job can be run again after any failure. The release becomes
+      # public last, so nobody sees it without its files. A draft that somebody else made stays a draft.
+      - name: "🚀 Publish Release"
+        id: publish
+        if: ${{ !inputs.dry-run }}
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          FIRMWARE_PRERELEASE: ${{ steps.assemble.outputs.prerelease }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          PROBLEM="$RUNNER_TEMP/firmware-release-error.txt"
+          if FOUND="$(gh release view "$INPUT_TAG" --json isDraft,body 2> "$PROBLEM")"; then
+            STATE="$(printf '%s' "$FOUND" | python3 -I "$FIRMWARE_TOOLS/firmware.py" release-state \
+              --tag "$INPUT_TAG" --commit "$FIRMWARE_COMMIT")"
+          elif grep -qx 'release not found' "$PROBLEM"; then
+            STATE=own
+            OPTIONS=()
+            if [ "$FIRMWARE_PRERELEASE" = true ]; then OPTIONS=(--prerelease); fi
+            # The comment is invisible on the page. It tells a later run that the draft is ours.
+            gh release create "$INPUT_TAG" --verify-tag --draft --generate-notes \
+              --notes "<!-- firmware-release $FIRMWARE_COMMIT -->" "${OPTIONS[@]}"
+          else
+            cat "$PROBLEM"
+            echo "::error title=Release::The release $INPUT_TAG could not be read, see the log above."
+            exit 1
+          fi
+
+          gh release upload "$INPUT_TAG" firmware-release/* --clobber
+
+          PUBLISHED=true
+          case "$STATE" in
+            own) gh release edit "$INPUT_TAG" --draft=false ;;
+            foreign) PUBLISHED=false ;;
+          esac
+          URL="$(gh release view "$INPUT_TAG" --json url --jq .url)"
+          {
+            echo "published=$PUBLISHED"
+            echo "release-url=$URL"
+          } >> "$GITHUB_OUTPUT"
+          if [ "$PUBLISHED" = true ]; then
+            echo "✅ The files are attached to the release [$INPUT_TAG]($URL)." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "📝 The files are attached to the draft [$INPUT_TAG]($URL). Somebody else made it, so it stays a draft:" \
+              "publish it by hand." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: "📊 Write Summary"
+        env:
+          INPUT_DRY_RUN: ${{ inputs.dry-run }}
+          FIRMWARE_ATTESTED: ${{ steps.attest.outcome == 'success' }}
+          FIRMWARE_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ "$INPUT_DRY_RUN" = true ]; then
+            echo "⚪ Dry run: nothing was attested or published." >> "$GITHUB_STEP_SUMMARY"
+          elif [ "$FIRMWARE_ATTESTED" = true ]; then
+            printf 'Check where a file comes from: `gh attestation verify <file> --repo %s`\n' "$FIRMWARE_REPOSITORY" \
+              >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "⚪ No attestation was created." >> "$GITHUB_STEP_SUMMARY"
+          fi
