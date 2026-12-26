@@ -206,6 +206,13 @@ jobs:
         shell: bash
         run: bash .github/actions/auto-merge/tests/checked-commit.test.sh
 
+      # The test arguments were one string with quotes in it, so dotnet stopped with
+      # MSB1008 before any test ran whenever coverage, the default, was on. Pins that
+      # dotnet gets the collector and the filter as one argument each.
+      - name: "🧪 dotnet-nuget: coverage and filter reach dotnet test as one argument"
+        shell: bash
+        run: bash .github/actions/dotnet-nuget/tests/run-tests-arguments.test.sh
+
       - name: "🧪 dotnet-nuget-auth: private feed credentials"
         shell: bash
         run: bash .github/actions/dotnet-nuget-auth/tests/configure-credentials.test.sh

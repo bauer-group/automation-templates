@@ -554,24 +554,24 @@ runs:
         echo "Running tests from: $TEST_PATH"
         echo "skipped=false" >> "$GITHUB_OUTPUT"
 
-        TEST_ARGS="--no-build -c $INPUT_CONFIGURATION"
+        # An array: quotes inside a string stay part of the value and do not group words
+        TEST_ARGS=(--no-build -c "$INPUT_CONFIGURATION")
 
         # Add test filter if specified
         if [ -n "$INPUT_TEST_FILTER" ]; then
-          TEST_ARGS="$TEST_ARGS --filter \"$INPUT_TEST_FILTER\""
+          TEST_ARGS+=(--filter "$INPUT_TEST_FILTER")
         fi
 
         # Add coverage collection if enabled
-        COVERAGE_ARGS=""
         if [ "$INPUT_COLLECT_COVERAGE" = "true" ]; then
-          COVERAGE_ARGS="--collect:\"XPlat Code Coverage\" --results-directory ./TestResults"
+          TEST_ARGS+=("--collect:XPlat Code Coverage" --results-directory ./TestResults)
           mkdir -p TestResults
         fi
 
-        echo "Test command: dotnet test $TEST_PATH $TEST_ARGS $COVERAGE_ARGS"
+        echo "Test command: dotnet test $TEST_PATH ${TEST_ARGS[*]}"
 
         TEST_RESULT="passed"
-        if dotnet test "$TEST_PATH" $TEST_ARGS $COVERAGE_ARGS; then
+        if dotnet test "$TEST_PATH" "${TEST_ARGS[@]}"; then
           echo "passed=true" >> "$GITHUB_OUTPUT"
           echo "Tests passed"
         else
