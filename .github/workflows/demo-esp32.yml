@@ -99,7 +99,7 @@ jobs:
           make_key() {
             local NAME="$1"
             shift
-            openssl genpkey -quiet -out key.pem "$@"
+            openssl genpkey -out key.pem "$@"
             {
               echo "$NAME-private<<END"
               cat key.pem
@@ -290,8 +290,7 @@ jobs:
           set -euo pipefail
           rm -rf firmware-build/*
           sed -i '1i set(IDF_TARGET esp32c3)' demos/esp32/CMakeLists.txt
-          bash "$RUN_STEP" build build INPUT_BUILD_ARGS= FIRMWARE_TARGET=esp32s3
-          bash "$RUN_STEP" build verify FIRMWARE_TARGET=esp32s3 \
+          bash "$RUN_STEP" build build INPUT_BUILD_ARGS= FIRMWARE_TARGET=esp32s3 \
             --expect-failure 'Requested esp32s3, but the project built esp32c3'
           git checkout --quiet -- demos/esp32
 
@@ -334,7 +333,7 @@ jobs:
         run: |
           set -euo pipefail
           bash "$RUN_STEP" simulation simulation INPUT_SIMULATION_TESTS=test_boot.py FIRMWARE_VERSION=9.9.9 \
-            --expect-failure 'test_boot.*(FAIL|fail)'
+            --expect-failure 'Not found "demo 9'
 
   # --- Results ------------------------------------------------------------------------------------------
 
