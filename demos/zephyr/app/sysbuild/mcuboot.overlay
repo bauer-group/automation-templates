@@ -1,6 +1,0 @@
-/ {
-	probe {
-		compatible = "vnd,probe";
-		status = "disabled";
-	};
-};

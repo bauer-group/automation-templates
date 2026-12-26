@@ -51,16 +51,6 @@ jobs:
       size-budget: ${{ inputs.break == 'size-budget' && 'FLASH=1%' || 'FLASH=20%' }}
       pre-build-command: ${{ inputs.break == 'host-tests' && 'bash break.sh' || '' }}
 
-  probe-riscv:
-    permissions:
-      contents: read
-    uses: ./.github/workflows/zephyr-build.yml
-    with:
-      project-path: demos/zephyr
-      project-name: probe-riscv
-      boards: '["qemu_riscv32"]'
-      toolchains: '["riscv64-zephyr-elf"]'
-
   # A key pair for one run. It is worth nothing afterwards, so it may be a job output; a real key
   # belongs into a secret and never into an output.
   signing-key:
