@@ -75,16 +75,16 @@ with:
 
 ## ⚙️ Configuration Profiles
 
-Each example uses a predefined configuration profile:
+The module accepts these profiles and stops with an error for any other value:
 
 ```yaml
 # Available profiles - pick one
 config-profile: 'conservative'    # 🛡️ Safe for production
 # config-profile: 'aggressive'    # 🔥 Comprehensive cleanup
-# config-profile: 'development'   # 🔧 Dev environment focused
-# config-profile: 'maintenance'   # 🔄 Regular housekeeping
-# config-profile: 'emergency'     # 🚨 Critical situations
+# config-profile: 'custom'        # 🔧 Settings of your own
 ```
+
+The profile names the run in the cleanup report. It does not change any setting: what is cleaned up is decided by the other inputs (`cleanup-*`, `max-age-days`, `protected-branches`, …), so set them as the examples do. The files in `.github/config/repository-cleanup/` are collections of values to copy from; `maintenance.yml` holds those of `scheduled-maintenance.yml`.
 
 ## 📊 Understanding Cleanup Operations
 

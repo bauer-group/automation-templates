@@ -12,6 +12,8 @@ This directory contains configuration profiles for the Repository Cleanup Module
 | **`maintenance.yml`** | Scheduled maintenance | Regular housekeeping tasks |
 | **`emergency.yml`** | Emergency cleanup | Storage issues, critical cleanup |
 
+> `modules-repository-cleanup.yml` does not read these files. Pass the values you want as its inputs; its `config-profile` accepts `aggressive`, `conservative` and `custom` only.
+
 ## 🎯 Configuration Profiles
 
 ### 🛡️ Conservative Profile

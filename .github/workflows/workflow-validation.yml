@@ -505,6 +505,10 @@ jobs:
         shell: bash
         run: bash .github/workflows/tests/validate-list-inputs.test.sh
 
+      - name: "🧪 examples: the cleanup profile exists"
+        shell: bash
+        run: bash .github/workflows/tests/example-values.test.sh
+
       # The weekly check for a newer actionlint release writes to the issue tracker
       # unattended. Pins one issue per release, no reaction to a declined or an
       # incomplete one, and that a new release never fails the run. The release it

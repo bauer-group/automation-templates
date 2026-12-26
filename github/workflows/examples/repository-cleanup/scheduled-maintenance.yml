@@ -190,8 +190,9 @@ jobs:
     uses: bauer-group/automation-templates/.github/workflows/modules-repository-cleanup.yml@main
     
     with:
-      # Use maintenance configuration profile
-      config-profile: 'maintenance'
+      # Every setting is given below. The profile only names the run in the report;
+      # the module accepts aggressive, conservative and custom.
+      config-profile: 'custom'
       
       # Configure operations based on maintenance type
       cleanup-releases: ${{ needs.pre-maintenance-check.outputs.maintenance-type == 'comprehensive' }}
