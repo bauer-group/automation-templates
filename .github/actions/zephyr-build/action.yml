@@ -116,7 +116,7 @@ runs:
       shell: bash
       run: |
         # Determine OS-specific settings
-        case "${{ runner.os }}" in
+        case "$RUNNER_OS" in
           Linux)
             echo "platform=linux" >> "$GITHUB_OUTPUT"
             echo "sdk-arch=linux-x86_64" >> "$GITHUB_OUTPUT"
@@ -157,12 +157,18 @@ runs:
       shell: bash
       run: echo "start-time=$(date +%s)" >> "$GITHUB_OUTPUT"
 
+    # Inputs and step outputs reach every script below through env, never through
+    # its text: there a quote, a line break or a $ in a value would be shell code.
+    # The names are prefixed because west, CMake and make read variables such as
+    # BOARD themselves.
     - name: 🔧 Install System Dependencies
       shell: bash
+      env:
+        HOST_PLATFORM: ${{ steps.platform.outputs.platform }}
       run: |
         echo "🔧 Installing Zephyr system dependencies..."
         
-        case "${{ steps.platform.outputs.platform }}" in
+        case "$HOST_PLATFORM" in
           linux)
             sudo apt-get update
             sudo apt-get install -y --no-install-recommends \
@@ -183,6 +189,12 @@ runs:
 
     - name: 🛠️ Install West and Python Dependencies
       shell: bash
+      env:
+        HOST_PLATFORM: ${{ steps.platform.outputs.platform }}
+        INPUT_RUN_TESTS: ${{ inputs.run-tests }}
+        INPUT_RUN_COMPLIANCE: ${{ inputs.run-compliance }}
+        INPUT_ENABLE_COVERAGE: ${{ inputs.enable-coverage }}
+        INPUT_STATIC_ANALYSIS: ${{ inputs.static-analysis }}
       run: |
         echo "🛠️ Installing west and Python dependencies..."
         
@@ -192,34 +204,44 @@ runs:
         pip3 install -r https://raw.githubusercontent.com/zephyrproject-rtos/zephyr/main/scripts/requirements-base.txt
         
         # Additional dependencies for testing and compliance
-        if [[ "${{ inputs.run-tests }}" == "true" || "${{ inputs.run-compliance }}" == "true" ]]; then
+        if [[ "$INPUT_RUN_TESTS" == "true" || "$INPUT_RUN_COMPLIANCE" == "true" ]]; then
           pip3 install -r https://raw.githubusercontent.com/zephyrproject-rtos/zephyr/main/scripts/requirements-compliance.txt
           pip3 install -r https://raw.githubusercontent.com/zephyrproject-rtos/zephyr/main/scripts/requirements-run-tests.txt
         fi
         
         # Coverage dependencies
-        if [[ "${{ inputs.enable-coverage }}" == "true" ]]; then
+        if [[ "$INPUT_ENABLE_COVERAGE" == "true" ]]; then
           pip3 install gcovr
         fi
         
         # Static analysis dependencies
-        if [[ "${{ inputs.static-analysis }}" == "true" ]]; then
-          if [[ "${{ steps.platform.outputs.platform }}" == "linux" ]]; then
+        if [[ "$INPUT_STATIC_ANALYSIS" == "true" ]]; then
+          if [[ "$HOST_PLATFORM" == "linux" ]]; then
             sudo apt-get install -y sparse
           fi
         fi
 
     - name: 📦 Setup Zephyr SDK
       shell: bash
+      env:
+        HOST_PLATFORM: ${{ steps.platform.outputs.platform }}
+        SDK_ARCH: ${{ steps.platform.outputs.sdk-arch }}
+        INPUT_ZEPHYR_VERSION: ${{ inputs.zephyr-version }}
       run: |
         echo "📦 Setting up Zephyr SDK..."
         
-        SDK_VERSION="${{ inputs.zephyr-version }}"
+        SDK_VERSION="$INPUT_ZEPHYR_VERSION"
         if [[ "$SDK_VERSION" == "latest" ]]; then
           SDK_VERSION="0.17.4"  # Use known stable version as default
         fi
         
-        SDK_ARCH="${{ steps.platform.outputs.sdk-arch }}"
+        # Written to GITHUB_ENV as name=value below, where a line break would set
+        # variables of its own. A version never contains anything but these.
+        if [[ ! "$SDK_VERSION" =~ ^[A-Za-z0-9._+-]+$ ]]; then
+          echo "::error title=Invalid Zephyr SDK version::zephyr-version '$SDK_VERSION' is not a plain version string (letters, digits, dot, underscore, plus, hyphen)."
+          exit 1
+        fi
+        
         SDK_DIR="$HOME/zephyr-sdk-${SDK_VERSION}"
         
         echo "SDK_VERSION=$SDK_VERSION" >> "$GITHUB_ENV"
@@ -230,7 +252,7 @@ runs:
         if [[ ! -d "$SDK_DIR" ]]; then
           echo "📥 Downloading Zephyr SDK $SDK_VERSION for $SDK_ARCH..."
           
-          case "${{ steps.platform.outputs.platform }}" in
+          case "$HOST_PLATFORM" in
             linux)
               wget -q "https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v${SDK_VERSION}/zephyr-sdk-${SDK_VERSION}_${SDK_ARCH}.tar.xz"
               tar -xf "zephyr-sdk-${SDK_VERSION}_${SDK_ARCH}.tar.xz" -C "$HOME"
@@ -256,13 +278,15 @@ runs:
     - name: 🌊 Initialize West Workspace
       shell: bash
       working-directory: ${{ inputs.application-path }}
+      env:
+        INPUT_WEST_CONFIG_PATH: ${{ inputs.west-config-path }}
       run: |
         echo "🌊 Initializing west workspace..."
         
         # Initialize west workspace
-        if [[ -n "${{ inputs.west-config-path }}" && -f "${{ inputs.west-config-path }}" ]]; then
-          echo "📝 Using custom west manifest: ${{ inputs.west-config-path }}"
-          west init -l "$(dirname "${{ inputs.west-config-path }}")"
+        if [[ -n "$INPUT_WEST_CONFIG_PATH" && -f "$INPUT_WEST_CONFIG_PATH" ]]; then
+          echo "📝 Using custom west manifest: $INPUT_WEST_CONFIG_PATH"
+          west init -l "$(dirname "$INPUT_WEST_CONFIG_PATH")"
         elif [[ -f "west.yml" ]]; then
           echo "📝 Using local west.yml manifest"
           west init -l .
@@ -288,6 +312,8 @@ runs:
       if: inputs.run-compliance == 'true'
       shell: bash
       working-directory: ${{ inputs.application-path }}
+      env:
+        BASE_SHA: ${{ github.event.pull_request.base.sha }}
       run: |
         echo "🔍 Running compliance checks..."
         
@@ -297,7 +323,7 @@ runs:
         # Check commit format and coding style
         if [[ "${{ github.event_name }}" == "pull_request" ]]; then
           python3 "$ZEPHYR_BASE/scripts/ci/check_compliance.py" \
-            -c ${{ github.event.pull_request.base.sha }}..${{ github.sha }}
+            -c "$BASE_SHA..$GITHUB_SHA"
         else
           echo "⚠️ Skipping compliance checks - not a pull request"
         fi
@@ -306,24 +332,27 @@ runs:
       id: build
       shell: bash
       working-directory: ${{ inputs.application-path }}
+      env:
+        INPUT_BOARD: ${{ inputs.board }}
+        INPUT_BUILD_TYPE: ${{ inputs.build-type }}
+        INPUT_EXTRA_CMAKE_ARGS: ${{ inputs.extra-cmake-args }}
+        INPUT_ENABLE_COVERAGE: ${{ inputs.enable-coverage }}
+        INPUT_PARALLEL_JOBS: ${{ inputs.parallel-jobs }}
       run: |
         echo "🔨 Building Zephyr application..."
         
         # Set parallel jobs
-        if [[ "${{ inputs.parallel-jobs }}" == "auto" ]]; then
+        if [[ "$INPUT_PARALLEL_JOBS" == "auto" ]]; then
           PARALLEL_JOBS=$(nproc)
         else
-          PARALLEL_JOBS="${{ inputs.parallel-jobs }}"
+          PARALLEL_JOBS="$INPUT_PARALLEL_JOBS"
         fi
         
         # Prepare build arguments
-        BUILD_ARGS=""
-        if [[ -n "${{ inputs.extra-cmake-args }}" ]]; then
-          BUILD_ARGS="${{ inputs.extra-cmake-args }}"
-        fi
+        BUILD_ARGS="$INPUT_EXTRA_CMAKE_ARGS"
         
         # Set build type
-        case "${{ inputs.build-type }}" in
+        case "$INPUT_BUILD_TYPE" in
           debug)
             BUILD_ARGS="$BUILD_ARGS -DCMAKE_BUILD_TYPE=Debug"
             ;;
@@ -336,21 +365,27 @@ runs:
         esac
         
         # Enable coverage if requested
-        if [[ "${{ inputs.enable-coverage }}" == "true" ]]; then
+        if [[ "$INPUT_ENABLE_COVERAGE" == "true" ]]; then
           BUILD_ARGS="$BUILD_ARGS -DCONFIG_COVERAGE=y -DCONFIG_COVERAGE_GCOV=y"
         fi
         
-        echo "📝 Building for board: ${{ inputs.board }}"
+        echo "📝 Building for board: $INPUT_BOARD"
         echo "📝 Build arguments: $BUILD_ARGS"
         
-        # Build the application
-        west build -b ${{ inputs.board }} . -- $BUILD_ARGS -j$PARALLEL_JOBS
+        # Build the application. Unquoted on purpose: extra-cmake-args is a list
+        # of arguments that the shell splits at whitespace.
+        # shellcheck disable=SC2086
+        west build -b $INPUT_BOARD . -- $BUILD_ARGS -j$PARALLEL_JOBS
 
     - name: 🧪 Run Tests
       id: test
       if: inputs.run-tests == 'true'
       shell: bash
       working-directory: ${{ inputs.application-path }}
+      env:
+        INPUT_BOARD: ${{ inputs.board }}
+        INPUT_ENABLE_COVERAGE: ${{ inputs.enable-coverage }}
+        INPUT_TEST_PATTERN: ${{ inputs.test-pattern }}
       run: |
         echo "🧪 Running Zephyr tests with Twister..."
         
@@ -358,19 +393,22 @@ runs:
         
         # Prepare twister arguments
         TWISTER_ARGS=""
-        TWISTER_ARGS="$TWISTER_ARGS --platform ${{ inputs.board }}"
+        TWISTER_ARGS="$TWISTER_ARGS --platform $INPUT_BOARD"
         TWISTER_ARGS="$TWISTER_ARGS --testsuite-root ."
         
-        if [[ "${{ inputs.enable-coverage }}" == "true" ]]; then
+        if [[ "$INPUT_ENABLE_COVERAGE" == "true" ]]; then
           TWISTER_ARGS="$TWISTER_ARGS --coverage"
         fi
         
-        # Run tests with pattern matching
-        if [[ -n "${{ inputs.test-pattern }}" ]]; then
-          echo "📝 Running tests matching pattern: ${{ inputs.test-pattern }}"
-          python3 "$ZEPHYR_BASE/scripts/twister" $TWISTER_ARGS --test ${{ inputs.test-pattern }}
+        # Run tests with pattern matching. Unquoted on purpose: TWISTER_ARGS is a
+        # list of arguments, and the shell splits and globs the pattern (tests/*).
+        if [[ -n "$INPUT_TEST_PATTERN" ]]; then
+          echo "📝 Running tests matching pattern: $INPUT_TEST_PATTERN"
+          # shellcheck disable=SC2086
+          python3 "$ZEPHYR_BASE/scripts/twister" $TWISTER_ARGS --test $INPUT_TEST_PATTERN
         else
           echo "📝 Running all available tests"
+          # shellcheck disable=SC2086
           python3 "$ZEPHYR_BASE/scripts/twister" $TWISTER_ARGS
         fi
 
@@ -398,6 +436,8 @@ runs:
       if: inputs.static-analysis == 'true' && steps.platform.outputs.platform == 'linux'
       shell: bash
       working-directory: ${{ inputs.application-path }}
+      env:
+        BASE_SHA: ${{ github.event.pull_request.base.sha }}
       run: |
         echo "🔍 Running static analysis..."
         
@@ -412,7 +452,7 @@ runs:
         # Run checkpatch on changed files
         if [[ "${{ github.event_name }}" == "pull_request" ]]; then
           echo "Running checkpatch on changed files..."
-          git diff --name-only ${{ github.event.pull_request.base.sha }}..${{ github.sha }} | \
+          git diff --name-only "$BASE_SHA..$GITHUB_SHA" | \
           grep -E '\.(c|h)$' | \
           xargs -r "$ZEPHYR_BASE/scripts/checkpatch.pl" --no-tree -f || true
         fi
@@ -422,6 +462,14 @@ runs:
       if: inputs.generate-artifacts == 'true'
       shell: bash
       working-directory: ${{ inputs.application-path }}
+      env:
+        INPUT_BOARD: ${{ inputs.board }}
+        INPUT_BUILD_TYPE: ${{ inputs.build-type }}
+        INPUT_APPLICATION_PATH: ${{ inputs.application-path }}
+        INPUT_RUN_TESTS: ${{ inputs.run-tests }}
+        INPUT_ENABLE_COVERAGE: ${{ inputs.enable-coverage }}
+        INPUT_RUN_COMPLIANCE: ${{ inputs.run-compliance }}
+        INPUT_STATIC_ANALYSIS: ${{ inputs.static-analysis }}
       run: |
         echo "📦 Generating build artifacts..."
         
@@ -448,14 +496,14 @@ runs:
         Zephyr Build Summary
         ====================
         Date: $(date)
-        Board: ${{ inputs.board }}
-        Build Type: ${{ inputs.build-type }}
+        Board: $INPUT_BOARD
+        Build Type: $INPUT_BUILD_TYPE
         Zephyr SDK: $SDK_VERSION
-        Application Path: ${{ inputs.application-path }}
-        Tests Enabled: ${{ inputs.run-tests }}
-        Coverage Enabled: ${{ inputs.enable-coverage }}
-        Compliance Checks: ${{ inputs.run-compliance }}
-        Static Analysis: ${{ inputs.static-analysis }}
+        Application Path: $INPUT_APPLICATION_PATH
+        Tests Enabled: $INPUT_RUN_TESTS
+        Coverage Enabled: $INPUT_ENABLE_COVERAGE
+        Compliance Checks: $INPUT_RUN_COMPLIANCE
+        Static Analysis: $INPUT_STATIC_ANALYSIS
         EOF
         
         echo "binary-path=$ARTIFACTS_DIR" >> "$GITHUB_OUTPUT"
@@ -464,8 +512,9 @@ runs:
     - name: ⏰ Calculate Build Time
       id: timing
       shell: bash
+      env:
+        START_TIME: ${{ steps.start-time.outputs.start-time }}
       run: |
-        START_TIME="${{ steps.start-time.outputs.start-time }}"
         END_TIME=$(date +%s)
         BUILD_TIME=$((END_TIME - START_TIME))
         
@@ -474,16 +523,20 @@ runs:
 
     - name: 🎯 Build Summary
       shell: bash
+      env:
+        INPUT_BOARD: ${{ inputs.board }}
+        INPUT_BUILD_TYPE: ${{ inputs.build-type }}
+        BUILD_TIME: ${{ steps.timing.outputs.build-time }}
       run: |
         echo "🎯 Zephyr Build Summary"
         echo "======================"
-        echo "Board: ${{ inputs.board }}"
-        echo "Build Type: ${{ inputs.build-type }}"
+        echo "Board: $INPUT_BOARD"
+        echo "Build Type: $INPUT_BUILD_TYPE"
         echo "SDK Version: $SDK_VERSION"
         echo "Build Status: ${{ steps.build.outcome }}"
         echo "Test Status: ${{ steps.test.outcome }}"
         echo "Compliance Status: ${{ steps.compliance.outcome }}"
-        echo "Build Time: ${{ steps.timing.outputs.build-time }}s"
+        echo "Build Time: ${BUILD_TIME}s"
         
         if [[ "${{ steps.build.outcome }}" == "success" ]]; then
           echo "✅ Zephyr build completed successfully!"

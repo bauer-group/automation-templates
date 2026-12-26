@@ -248,12 +248,20 @@ jobs:
         id: test-summary
         if: inputs.run-tests
         shell: bash
+        # Matrix values, inputs and step outputs are free text: they reach the
+        # scripts of this workflow through env, never through the script text.
+        env:
+          BUILD_STATUS: ${{ steps.zephyr-build.outputs.build-status }}
+          TEST_STATUS: ${{ steps.zephyr-build.outputs.test-status }}
+          BUILD_TIME: ${{ steps.zephyr-build.outputs.build-time }}
+          BOARD: ${{ matrix.board }}
+          BUILD_TYPE: ${{ matrix.build-type }}
         run: |
-          SUMMARY="Build: ${{ steps.zephyr-build.outputs.build-status }}"
-          SUMMARY="$SUMMARY, Tests: ${{ steps.zephyr-build.outputs.test-status }}"
-          SUMMARY="$SUMMARY, Board: ${{ matrix.board }}"
-          SUMMARY="$SUMMARY, Build Type: ${{ matrix.build-type }}"
-          SUMMARY="$SUMMARY, Time: ${{ steps.zephyr-build.outputs.build-time }}s"
+          SUMMARY="Build: $BUILD_STATUS"
+          SUMMARY="$SUMMARY, Tests: $TEST_STATUS"
+          SUMMARY="$SUMMARY, Board: $BOARD"
+          SUMMARY="$SUMMARY, Build Type: $BUILD_TYPE"
+          SUMMARY="$SUMMARY, Time: ${BUILD_TIME}s"
           
           echo "summary=$SUMMARY" >> "$GITHUB_OUTPUT"
           echo "📊 $SUMMARY"
@@ -316,13 +324,15 @@ jobs:
 
       - name: 🔌 Flash and Test Hardware
         shell: bash
+        env:
+          BOARD: ${{ matrix.board }}
         run: |
-          echo "🔌 Testing on real hardware: ${{ matrix.board }}"
+          echo "🔌 Testing on real hardware: $BOARD"
           
           # This would be customized based on your actual hardware setup
           # Examples:
           
-          case "${{ matrix.board }}" in
+          case "$BOARD" in
             nucleo_*)
               echo "📱 Flashing STM32 Nucleo board..."
               # st-flash write artifacts/zephyr.bin 0x8000000
@@ -336,7 +346,7 @@ jobs:
               # nrfjprog --program artifacts/zephyr.hex --chiperase --verify
               ;;
             *)
-              echo "⚠️  Hardware testing not configured for ${{ matrix.board }}"
+              echo "⚠️  Hardware testing not configured for $BOARD"
               ;;
           esac
           
@@ -354,6 +364,11 @@ jobs:
       - name: 📊 Generate Summary
         id: summary
         shell: bash
+        env:
+          BOARDS: ${{ inputs.boards }}
+          BUILD_TYPES: ${{ inputs.build-types }}
+          ZEPHYR_VERSION: ${{ inputs.zephyr-version }}
+          SECRET_SCAN: ${{ (inputs.security-scan-engine == 'none' || inputs.security-scan-engine == '') && 'disabled (opt-in)' || (inputs.run-compliance && 'enabled' || 'skipped (run-compliance off)') }}
         run: |
           echo "# Zephyr Build Summary 📋" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
@@ -362,15 +377,15 @@ jobs:
           echo "| Component | Status |" >> "$GITHUB_STEP_SUMMARY"
           echo "|-----------|--------|" >> "$GITHUB_STEP_SUMMARY"
           echo "| Security & Compliance | ${{ needs.security.result }} |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| Secret Scan (Gitleaks) | ${{ (inputs.security-scan-engine == 'none' || inputs.security-scan-engine == '') && 'disabled (opt-in)' || (inputs.run-compliance && 'enabled' || 'skipped (run-compliance off)') }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Secret Scan (Gitleaks) | $SECRET_SCAN |" >> "$GITHUB_STEP_SUMMARY"
           echo "| Build & Test | ${{ needs.build.result }} |" >> "$GITHUB_STEP_SUMMARY"
           echo "| Hardware Testing | ${{ inputs.enable-hardware-test && needs.hardware-test.result || 'disabled (opt-in)' }} |" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           
           echo "## Configuration ⚙️" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Boards**: ${{ inputs.boards }}" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Build Types**: ${{ inputs.build-types }}" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Zephyr Version**: ${{ inputs.zephyr-version }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Boards**: $BOARDS" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Build Types**: $BUILD_TYPES" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Zephyr Version**: $ZEPHYR_VERSION" >> "$GITHUB_STEP_SUMMARY"
           echo "- **Tests Enabled**: ${{ inputs.run-tests }}" >> "$GITHUB_STEP_SUMMARY"
           echo "- **Coverage Enabled**: ${{ inputs.enable-coverage }}" >> "$GITHUB_STEP_SUMMARY"
           echo "- **Static Analysis**: ${{ inputs.static-analysis }}" >> "$GITHUB_STEP_SUMMARY"

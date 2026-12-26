@@ -420,6 +420,14 @@ jobs:
         shell: bash
         run: bash .github/workflows/tests/zephyr-build-hardware-test.test.sh
 
+      # zephyr-build pasted its inputs, matrix values and step outputs into its
+      # scripts. Runs the real steps with stand-ins for west and Twister and pins
+      # that ordinary values give the same commands, that special characters stay
+      # data, and that the deprecated config-file input is still accepted.
+      - name: "🧪 zephyr-build: values are data, never script text"
+        shell: bash
+        run: bash .github/actions/zephyr-build/tests/literal-values.test.sh
+
   # The integration the unit test cannot reach: a real pull_request event, a token
   # that cannot list the pull request's commits, and the real download, checksum
   # check and commit range. In a private repository that is what

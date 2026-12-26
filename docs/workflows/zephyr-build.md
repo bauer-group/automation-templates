@@ -116,6 +116,8 @@ jobs:
       static-analysis: true
 ```
 
+`extra-cmake-args` is split at spaces and line breaks. The shell does not evaluate input values otherwise: quotes stay part of the value and `$NAME` is not replaced.
+
 ## Component Architecture
 
 ### Zephyr Build Action
