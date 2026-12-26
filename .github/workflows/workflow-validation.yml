@@ -199,6 +199,14 @@ jobs:
         shell: bash
         run: bash .github/workflows/tests/argument-inputs.test.sh
 
+      # The Python one-liners that read pyproject.toml were a syntax error whose message
+      # went to /dev/null: the version output was always the fallback and the [dev] extra
+      # was never installed. Pins every source of the version, Python without tomllib,
+      # and what is installed.
+      - name: "🧪 python-build: pyproject.toml is read"
+        shell: bash
+        run: bash .github/workflows/tests/python-build-pyproject.test.sh
+
       # The merge must cover exactly the commit whose checks and reviews were read,
       # and an approval that was withdrawn, given to an older commit or made without
       # write access must not count. Also: required labels and the branch cleanup.

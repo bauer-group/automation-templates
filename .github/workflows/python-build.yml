@@ -490,8 +490,34 @@ jobs:
         shell: bash
         working-directory: ${{ inputs.working-directory }}
         run: |
-          if [ -f "pyproject.toml" ] && command -v python3 >/dev/null; then
-            VERSION=$(python3 -c "try: import tomllib; except ImportError: import tomli as tomllib; config = tomllib.load(open('pyproject.toml', 'rb')); print(config['project']['version'])" 2>/dev/null || echo "")
+          VERSION=""
+          if [ -f "pyproject.toml" ] || [ -f "setup.py" ]; then
+            # tomllib is in Python 3.11 and later; pip brings its own copy for older ones
+            VERSION=$(python3 - <<'PYEOF' | tr -d '\r'
+          import json, os, subprocess, sys
+          try:
+              import tomllib
+          except ImportError:
+              from pip._vendor import tomli as tomllib
+
+          config = {}
+          if os.path.exists("pyproject.toml"):
+              with open("pyproject.toml", "rb") as f:
+                  config = tomllib.load(f)
+          project = config.get("project", {})
+          version = project.get("version") or config.get("tool", {}).get("poetry", {}).get("version")
+
+          # Only the build backend knows a dynamic version (Git tag, module attribute,
+          # setup.py). A pip dry run asks it and installs nothing.
+          if not version and ("version" in project.get("dynamic", []) or os.path.exists("setup.py")):
+              report = subprocess.run(
+                  [sys.executable, "-m", "pip", "install", "--quiet", "--dry-run", "--no-deps",
+                   "--ignore-installed", "--report", "-", "."],
+                  stdout=subprocess.PIPE, check=True).stdout
+              version = json.loads(report)["install"][0]["metadata"]["version"]
+          print(version or "")
+          PYEOF
+            ) || { echo "::warning::Could not read the package version, see the output above"; VERSION=""; }
           fi
           
           if [ -z "$VERSION" ] && [ -f "setup.py" ]; then
@@ -543,29 +569,47 @@ jobs:
             if [ -f "pyproject.toml" ]; then
               echo "🔧 Detected pyproject.toml - using modern Python packaging"
               
-              # Check if project has dependencies defined in pyproject.toml
-              if python3 -c "try: import tomllib; except ImportError: import tomli as tomllib; config = tomllib.load(open('pyproject.toml', 'rb')); exit(0 if 'dependencies' in config.get('project', {}) else 1)" 2>/dev/null; then
+              # What the project declares: "dependencies" and the extra for development.
+              # tomllib is in Python 3.11 and later; pip brings its own copy for older ones.
+              DECLARED=$(python3 - <<'PYEOF' | tr -d '\r'
+          try:
+              import tomllib
+          except ImportError:
+              from pip._vendor import tomli as tomllib
+
+          with open("pyproject.toml", "rb") as f:
+              project = tomllib.load(f).get("project", {})
+          if "dependencies" in project:
+              print("dependencies")
+          for extra in ("dev", "development"):
+              if extra in project.get("optional-dependencies", {}):
+                  print("extra=" + extra)
+                  break
+          PYEOF
+              ) || { echo "::warning::Could not read pyproject.toml, see the output above"; DECLARED=""; }
+              
+              if grep -qx dependencies <<< "$DECLARED"; then
                 echo "📦 Installing dependencies from pyproject.toml"
-                pip install -e .
               else
                 echo "⚠️ No dependencies found in pyproject.toml, trying requirements files"
-                # Fallback to requirements files if pyproject.toml has no dependencies
-                REQUIREMENTS_FILES="$INPUT_REQUIREMENTS_FILES"
-                echo "$REQUIREMENTS_FILES" | jq -r '.[]' | while read -r file; do
-                  if [ -f "$file" ]; then
-                    echo "Installing from $file"
-                    pip install -r "$file"
-                  fi
-                done
-                # Still install the package itself
-                pip install -e .
               fi
+              # Requirements files are installed in both cases: they can pin versions or
+              # hold packages, such as test tools, that pyproject.toml does not list.
+              REQUIREMENTS_FILES="$INPUT_REQUIREMENTS_FILES"
+              echo "$REQUIREMENTS_FILES" | jq -r '.[]' | while read -r file; do
+                if [ -f "$file" ]; then
+                  echo "Installing from $file"
+                  pip install -r "$file"
+                fi
+              done
+              pip install -e .
               
               # Install optional dev dependencies from pyproject.toml
               if [ "${{ inputs.install-dev-requirements }}" = "true" ]; then
-                if python3 -c "try: import tomllib; except ImportError: import tomli as tomllib; config = tomllib.load(open('pyproject.toml', 'rb')); exit(0 if 'optional-dependencies' in config.get('project', {}) else 1)" 2>/dev/null; then
-                  echo "🔧 Installing optional dev dependencies from pyproject.toml"
-                  pip install -e ".[dev]" 2>/dev/null || pip install -e ".[development]" 2>/dev/null || echo "⚠️ No [dev] or [development] optional dependencies found"
+                DEV_EXTRA=$(sed -n 's/^extra=//p' <<< "$DECLARED")
+                if [ -n "$DEV_EXTRA" ]; then
+                  echo "🔧 Installing optional dev dependencies from pyproject.toml: [$DEV_EXTRA]"
+                  pip install -e ".[$DEV_EXTRA]" || echo "::warning::The [$DEV_EXTRA] dependencies of pyproject.toml could not be installed"
                 fi
               fi
               
@@ -874,7 +918,7 @@ jobs:
           try:
               import tomllib
           except ImportError:
-              import tomli as tomllib
+              from pip._vendor import tomli as tomllib
           try:
               with open("pyproject.toml", "rb") as f:
                   config = tomllib.load(f)
@@ -962,7 +1006,7 @@ jobs:
           try:
               import tomllib
           except ImportError:
-              import tomli as tomllib
+              from pip._vendor import tomli as tomllib
           try:
               with open("pyproject.toml", "rb") as f:
                   config = tomllib.load(f)
