@@ -178,14 +178,18 @@ runs:
         fi
 
         # Extra arguments are split as the shell would (quotes group words), but
-        # nothing in them is run or expanded.
+        # nothing in them is run or expanded. No mapfile: macOS runners have bash 3.2.
         EXTRA_ARGS=()
-        mapfile -d '' -t EXTRA_ARGS < <(python3 -I -c '
+        if [[ -n "$INPUT_EXTRA_BUILD_ARGS" ]]; then
+          WORDS_FILE=$(mktemp)
+          python3 -I -c '
         import os, shlex, sys
         words = shlex.split(sys.argv[1].replace("\\\n", ""))
         sys.stdout.buffer.write(b"".join(os.fsencode(word) + b"\0" for word in words))
-        ' "$INPUT_EXTRA_BUILD_ARGS")
-        wait "$!"  # unbalanced quotes fail the step
+        ' "$INPUT_EXTRA_BUILD_ARGS" > "$WORDS_FILE"
+          while IFS= read -r -d '' WORD; do EXTRA_ARGS+=("$WORD"); done < "$WORDS_FILE"
+          rm -f "$WORDS_FILE"
+        fi
 
         make -j$(nproc) BUILD_TYPE="$BUILD_TYPE" OPT="$OPT" "${EXTRA_ARGS[@]}"
 
@@ -200,14 +204,18 @@ runs:
         INPUT_BUILD_TYPE: ${{ inputs.build-type }}
       run: |
         # Extra arguments are split as the shell would (quotes group words), but
-        # nothing in them is run or expanded.
+        # nothing in them is run or expanded. No mapfile: macOS runners have bash 3.2.
         EXTRA_ARGS=()
-        mapfile -d '' -t EXTRA_ARGS < <(python3 -I -c '
+        if [[ -n "$INPUT_EXTRA_BUILD_ARGS" ]]; then
+          WORDS_FILE=$(mktemp)
+          python3 -I -c '
         import os, shlex, sys
         words = shlex.split(sys.argv[1].replace("\\\n", ""))
         sys.stdout.buffer.write(b"".join(os.fsencode(word) + b"\0" for word in words))
-        ' "$INPUT_EXTRA_BUILD_ARGS")
-        wait "$!"  # unbalanced quotes fail the step
+        ' "$INPUT_EXTRA_BUILD_ARGS" > "$WORDS_FILE"
+          while IFS= read -r -d '' WORD; do EXTRA_ARGS+=("$WORD"); done < "$WORDS_FILE"
+          rm -f "$WORDS_FILE"
+        fi
 
         mkdir -p build && cd build
 

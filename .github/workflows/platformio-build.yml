@@ -388,14 +388,18 @@ jobs:
           echo "PlatformIO: $(pio --version)"
 
           # Extra arguments are split as the shell would (quotes group words), but
-          # nothing in them is run or expanded.
+          # nothing in them is run or expanded. No mapfile: macOS runners have bash 3.2.
           EXTRA_ARGS=()
-          mapfile -d '' -t EXTRA_ARGS < <(python3 -I -c '
+          if [[ -n "$INPUT_EXTRA_BUILD_FLAGS" ]]; then
+            WORDS_FILE=$(mktemp)
+            python3 -I -c '
           import os, shlex, sys
           words = shlex.split(sys.argv[1].replace("\\\n", ""))
           sys.stdout.buffer.write(b"".join(os.fsencode(word) + b"\0" for word in words))
-          ' "$INPUT_EXTRA_BUILD_FLAGS")
-          wait "$!"  # unbalanced quotes fail the step
+          ' "$INPUT_EXTRA_BUILD_FLAGS" > "$WORDS_FILE"
+            while IFS= read -r -d '' WORD; do EXTRA_ARGS+=("$WORD"); done < "$WORDS_FILE"
+            rm -f "$WORDS_FILE"
+          fi
 
           # Build the environment
           if [[ "$ENV" == "default" ]]; then

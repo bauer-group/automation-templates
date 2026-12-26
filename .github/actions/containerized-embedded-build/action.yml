@@ -109,15 +109,19 @@ runs:
         # Split as the shell would (quotes group words), but run and expand nothing.
         # xargs instead of python3: the toolchain lives in the image, so the runner
         # may have no Python.
+        # The first xargs fails the step when a quote is not closed; the process
+        # substitution below it could not.
         ARGS="$INPUT_COMPONENT $INPUT_BUILD_ARGS"
+        ARGS=${ARGS//$'\\\n'/}
+        xargs -r true <<< "$ARGS"
         BUILD_WORDS=()
-        mapfile -d '' -t BUILD_WORDS < <(xargs -r printf '%s\0' <<< "${ARGS//$'\\\n'/}")
-        wait "$!"  # unbalanced quotes fail the step
+        while IFS= read -r -d '' WORD; do BUILD_WORDS+=("$WORD"); done \
+          < <(xargs -r printf '%s\0' <<< "$ARGS")
         START=$(date +%s)
         # The build script auto-detects the pre-built image via the
         # RPBRIDGE_IMAGE_TAG env-var (or its own default) and skips its
         # internal docker build because the layer cache is hot.
-        if ! "$INPUT_BUILD_COMMAND" "${BUILD_WORDS[@]}"; then
+        if ! "$INPUT_BUILD_COMMAND" ${BUILD_WORDS[@]+"${BUILD_WORDS[@]}"}; then
           echo "status=failure" >> "$GITHUB_OUTPUT"
           echo "duration=$(( $(date +%s) - START ))" >> "$GITHUB_OUTPUT"
           exit 1
