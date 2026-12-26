@@ -1,5 +1,5 @@
 <!-- AUTO-GENERATED FILE. DO NOT EDIT. Edit docs/README.template.MD instead. -->
-<!-- Generated on 2026-12-26 05:13:03 UTC -->
+<!-- Generated on 2026-12-26 05:25:08 UTC -->
 
 # BAUER GROUP - Automation Templates
 
@@ -654,7 +654,7 @@ jobs:
 |--------|--------|-------------|-------|
 | **🟢 Claude Code** | Available | AI-powered code assistant | `uses: bauer-group/automation-templates/.github/workflows/claude-code.yml@main` |
 | **🟢 Meta Repository Sync** | Available | Automated submodule sync by topics | `uses: bauer-group/automation-templates/.github/workflows/meta-repository-sync.yml@main` |
-| **🟢 Teams Notifications** | Available | Microsoft Teams integration | `uses: bauer-group/automation-templates/.github/workflows/teams-notifications.yml@main` |
+| **🟢 Teams Notifications** | Available | Microsoft Teams integration (the caller declares the events; not in use at the moment) | `uses: bauer-group/automation-templates/.github/workflows/teams-notifications.yml@main` |
 | **🟢 Repository Cleanup** | Available | Automated repository maintenance | `uses: bauer-group/automation-templates/.github/workflows/repository-cleanup.yml@main` |
 | **🟢 Coolify Deploy** | Available | Coolify deployment automation | `uses: bauer-group/automation-templates/.github/workflows/coolify-deploy.yml@main` |
 | **🟡 AI Issue Summary** | Paused - being reworked, see [#105](https://github.com/bauer-group/automation-templates/issues/105) | AI-powered issue summarization | - |
@@ -1271,5 +1271,5 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ---
 
-*Generated on 2026-12-26 05:13:03 UTC from [docs/README.template.MD](docs/README.template.MD)*
+*Generated on 2026-12-26 05:25:08 UTC from [docs/README.template.MD](docs/README.template.MD)*
 
