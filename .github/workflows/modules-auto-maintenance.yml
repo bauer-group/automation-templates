@@ -618,10 +618,12 @@ jobs:
         if: steps.config.outputs.has-node == 'true'
         working-directory: ${{ steps.config.outputs.node-workdir }}
         shell: bash
+        env:
+          STEP_CONFIG_NODE_PM: ${{ steps.config.outputs.node-pm }}
         run: |
           set -euo pipefail
 
-          PM="${{ steps.config.outputs.node-pm }}"
+          PM="$STEP_CONFIG_NODE_PM"
           echo "::group::📦 $PM dependency updates"
 
           case "$PM" in
@@ -876,6 +878,7 @@ jobs:
 
           VALIDATION_PASSED="true"
 
+          # allow-in-run: $BUILD_CMD, $TEST_CMD, $TYPECHECK_CMD - the maintenance config names the commands to run
           # Build
           if [ -n "$BUILD_CMD" ]; then
             echo "::group::🏗️ Running build: $BUILD_CMD"
