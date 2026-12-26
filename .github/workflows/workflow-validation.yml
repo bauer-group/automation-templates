@@ -14,6 +14,8 @@ on:
       - '.github/workflows/**'
       - '.github/actions/**'
       - '.github/actionlint.yaml'
+      - '.github/firmware/**'
+      - 'demos/**'
       - 'github/workflows/examples/**'
       - 'tools/workflow-audit/**'
       - 'tools/deploy_automations.py'
@@ -22,6 +24,7 @@ on:
       - 'tools/check_run_interpolation.py'
       - 'tools/check_markdown_links.py'
       - 'tools/actionlint_update.py'
+      - 'tools/run_workflow_step.py'
       - 'tools/tests/**'
       - '**/*.md'
       - '**/*.MD'
@@ -31,6 +34,8 @@ on:
       - '.github/workflows/**'
       - '.github/actions/**'
       - '.github/actionlint.yaml'
+      - '.github/firmware/**'
+      - 'demos/**'
       - 'github/workflows/examples/**'
       - 'tools/workflow-audit/**'
       - 'tools/deploy_automations.py'
@@ -39,6 +44,7 @@ on:
       - 'tools/check_run_interpolation.py'
       - 'tools/check_markdown_links.py'
       - 'tools/actionlint_update.py'
+      - 'tools/run_workflow_step.py'
       - 'tools/tests/**'
       - '**/*.md'
       - '**/*.MD'
@@ -584,6 +590,45 @@ jobs:
               echo "::error::The pull request was not scanned (secrets-found='${SECRETS_FOUND}'). When the token cannot list the commits, the CLI path must run to completion."
               exit 1 ;;
           esac
+
+  # The logic of the firmware templates is a Python tool, so that naming, size limits,
+  # signing states and checksums can be tested without a compiler or a runner. The files
+  # it reads here were written by the real tools.
+  firmware-tools:
+    name: "🧪 Firmware Tools"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: "📥 Checkout Repository"
+        uses: actions/checkout@v7
+
+      - name: "🐍 Setup Python"
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: "📦 Install Dependencies"
+        shell: bash
+        run: pip install -r tools/workflow-audit/requirements.txt
+
+      # The core, one file per vendor, and the contract that keeps the five workflows
+      # and their documentation together. A template missing on a branch is a SKIP.
+      - name: "🧪 firmware: commands, vendor modules, contract"
+        shell: bash
+        run: |
+          set -euo pipefail
+          for TEST in tools/tests/test_firmware*.py; do
+            echo "::group::$TEST"
+            python3 -I -X utf8 "$TEST"
+            echo "::endgroup::"
+          done
+
+      # The demos use it to show that a gate really turns red.
+      - name: "🧪 firmware: single workflow steps, run outside of their workflow"
+        shell: bash
+        run: python3 -I -X utf8 tools/tests/test_run_workflow_step.py
 
   # Relative links and #anchors in the documentation: a moved file, a reworded
   # heading or a link whose case only Windows forgives renders as a 404 or a jump

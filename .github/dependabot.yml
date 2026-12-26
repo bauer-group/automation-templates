@@ -48,6 +48,27 @@ updates:
         patterns:
           - "*"
 
+  # Python tools of the firmware templates (gcovr, esptool, west and others), locked with
+  # hashes. "uv" and not "pip": the lists were made with uv, and this updater keeps the
+  # options in their first lines. It does not keep --no-deps of zephyr-mcuboot.txt, so
+  # test_firmware_contract.py fails when a pull request adds more packages there.
+  - package-ecosystem: "uv"
+    directory: "/.github/firmware/requirements"
+    schedule:
+      interval: "weekly"
+      day: "sunday"
+      time: "13:30"
+      timezone: "Etc/UTC"
+    commit-message:
+      prefix: "chore(deps)"
+    labels:
+      - "dependencies"
+      - "dependabot"
+    groups:
+      firmware-tools:
+        patterns:
+          - "*"
+
   # - package-ecosystem: "gitsubmodule"
   #   directory: "/"
   #   schedule:
