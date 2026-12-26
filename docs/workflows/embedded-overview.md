@@ -271,7 +271,7 @@ from the code, from unit tests, or from the documentation of the makers.
 | Proof of origin | No firmware has one. The command that checks it was tried with a program of another project |
 | Signing | A key from the secret of an environment, and an environment with approvals or other rules. The demos make a new key in each run and pass it on |
 | Runners | A self-hosted runner |
-| Boards | Every command that flashes, the example `hardware-test.yml` and its variants, a device that refuses a wrong signature, an update over the air |
+| Boards | Every command that flashes, the example `hardware-test.yml` and its variants, a device that refuses a wrong signature, an update over the air. For ESP32 also the [test on your desk](esp32-build.md#simulation) |
 | ESP32 | Other chips than ESP32-C3, S3 and C6 (C5: once), ESP-IDF v5.4 and v6.0, the start of a factory image with a P-384 key |
 | STM32 | A project that CubeMX itself generated, chips with two cores, other chips than the STM32F407 |
 | PlatformIO | Other platforms and boards than those in [its table](platformio-build.md), the stop for Secure Boot and flash encryption |

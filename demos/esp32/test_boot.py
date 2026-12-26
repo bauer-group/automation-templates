@@ -1,8 +1,8 @@
 """Starts the firmware in the simulator and reads its serial output.
 
 The workflow runs this file with pytest-embedded and sets FIRMWARE_VERSION, FIRMWARE_TARGET
-and FIRMWARE_CONFIG. No test names a chip, so the file works for all of them. The same test
-runs on a real board: pytest --embedded-services esp,idf --target esp32c3 test_boot.py
+and FIRMWARE_CONFIG. No test names a chip, so the file works for all of them. For a real
+board see "Simulation" in docs/workflows/esp32-build.md; we have not tried that.
 """
 import os
 import re

@@ -122,7 +122,19 @@ def test_boot(dut):
     dut.expect_exact(f"version {os.environ['FIRMWARE_VERSION']}", timeout=30)
 ```
 
-The tests can read `FIRMWARE_VERSION`, `FIRMWARE_TARGET` and `FIRMWARE_CONFIG`. The same file runs on a board on your desk: `pytest --embedded-services esp,idf --target esp32c3 test_boot.py`.
+The tests can read `FIRMWARE_VERSION`, `FIRMWARE_TARGET` and `FIRMWARE_CONFIG`.
+
+The same file is meant for a board on your desk, too. We have [not tried this](embedded-overview.md#what-is-not-proven). On Linux or macOS, in the directory of the project, in a terminal where `idf.py` works:
+
+```bash
+idf.py set-target esp32c3
+idf.py -DPROJECT_VER=1.4.0 build
+python3 -m venv ~/board-test      # not into the Python of ESP-IDF, which has its own esptool
+~/board-test/bin/pip install 'pytest-embedded-idf[serial]==2.12.0' esptool==5.7.0
+FIRMWARE_VERSION=1.4.0 ~/board-test/bin/pytest --embedded-services esp,idf --target esp32c3 test_boot.py
+```
+
+The last command flashes the board and reads its serial port. It looks for the port itself; `--port /dev/ttyUSB0` names one. Use a configuration without signed apps: this build has no signature.
 
 | Chip | `emulator: auto` takes | Tested by us |
 | --- | --- | --- |
