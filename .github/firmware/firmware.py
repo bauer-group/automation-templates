@@ -1243,6 +1243,9 @@ def findings(args: argparse.Namespace) -> None:
     rows, failed, skipped = [], 0, 0
     for finding in source:
         if finding.path is not None and finding.path not in own:
+            if finding.rule == "preprocessorErrorDirective":   # cppcheck gives up the file that it was reading
+                warning(f"cppcheck stopped at {finding.path.as_posix()}:{finding.line}: {finding.message}. The project files "
+                        "that include this file were not checked.", "Static analysis")
             skipped += 1
             continue
         serious = finding.severity in ("error", "warning")

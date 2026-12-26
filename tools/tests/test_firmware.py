@@ -977,6 +977,11 @@ def findings_cppcheck(place):
     got = place.run("findings", "--cppcheck-xml", place.write("e.xml", '<results><errors><error id="checkersReport" '
                     'severity="information" msg="Active checkers"/></errors></results>'), **env)
     equal((got.err, got.summary), ("", ""))
+    # An #error in a header of the vendor ends the analysis of the project file that includes it
+    got = place.run("findings", "--cppcheck-xml", place.write("e.xml", '<results><errors><error id="preprocessorErrorDirective" '
+                    'severity="error" msg="#error unknown compiler"><location file="sdk/toolchain.h" line="68" column="0"/>'
+                    '</error></errors></results>'), match="cppcheck stopped at sdk/toolchain.h:68: #error unknown compiler", **env)
+    assert "::warning " in got.err and "::error " not in got.err, got.err
     place.run("findings", "--cppcheck-xml", place.write("e.xml", "<other/>"), code=1, match="not a report of cppcheck")
     place.run("findings", "--cppcheck-xml", place.write("e.xml", "<results>"), code=1, match="not valid XML")
     place.run("findings", "--cppcheck-xml", place.root / "none.xml", code=1, match="cannot be read")
