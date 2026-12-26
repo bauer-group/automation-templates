@@ -185,11 +185,13 @@ jobs:
           python-version: '3.11'
 
       - name: Install PlatformIO
+        env:
+          INPUT_PIO_VERSION: ${{ inputs.pio-version }}
         run: |
-          if [[ "${{ inputs.pio-version }}" == "latest" ]]; then
+          if [[ "$INPUT_PIO_VERSION" == "latest" ]]; then
             pip install platformio
           else
-            pip install platformio==${{ inputs.pio-version }}
+            pip install "platformio==$INPUT_PIO_VERSION"
           fi
           pio --version
 
@@ -197,6 +199,8 @@ jobs:
         id: matrix
         shell: bash
         working-directory: ${{ inputs.project-path }}
+        env:
+          INPUT_ENVIRONMENTS: ${{ inputs.environments }}
         run: |
           if [[ "${{ inputs.build-all-environments }}" == "true" ]]; then
             # Extract all environments from platformio.ini
@@ -206,8 +210,8 @@ jobs:
               echo "No environments found in platformio.ini"
               ENVS='["default"]'
             fi
-          elif [[ -n "${{ inputs.environments }}" ]]; then
-            ENVS='${{ inputs.environments }}'
+          elif [[ -n "$INPUT_ENVIRONMENTS" ]]; then
+            ENVS="$INPUT_ENVIRONMENTS"
           else
             # Try to get default environment
             DEFAULT_ENV=$(pio project config --json-output | jq -r '.[] | select(.name == "platformio") | .default_envs[0] // empty')
@@ -238,7 +242,7 @@ jobs:
             VERSION="$GIT_REF_NAME"
             VERSION="${VERSION#v}"
             # A git tag may contain $ ` ; | & ( ), and this becomes a job output
-            # that later run: bodies interpolate.
+            # that later steps put into file and artifact names.
             if [[ ! "$VERSION" =~ ^[A-Za-z0-9._+-]+$ ]]; then
               echo "::error title=Invalid tag::Tag '$GIT_REF_NAME' is not a plain version string."
               exit 1
@@ -336,11 +340,13 @@ jobs:
             pio-${{ runner.os }}-
 
       - name: Install PlatformIO
+        env:
+          INPUT_PIO_VERSION: ${{ inputs.pio-version }}
         run: |
-          if [[ "${{ inputs.pio-version }}" == "latest" ]]; then
+          if [[ "$INPUT_PIO_VERSION" == "latest" ]]; then
             pip install platformio
           else
-            pip install platformio==${{ inputs.pio-version }}
+            pip install "platformio==$INPUT_PIO_VERSION"
           fi
           pio --version
 
@@ -351,13 +357,15 @@ jobs:
           # A git ref is attacker-chosen: branch names may contain $ ` ; | & ( ).
           # It therefore travels through the environment, never the script body.
           GIT_REF_NAME: ${{ github.ref_name }}
+          PREPARED_VERSION: ${{ needs.prepare.outputs.version }}
+          MATRIX_ENVIRONMENT: ${{ matrix.environment }}
         run: |
           mkdir -p build_info
 
           cat > build_info/version.json << EOF
           {
-            "version": "${{ needs.prepare.outputs.version }}",
-            "environment": "${{ matrix.environment }}",
+            "version": "$PREPARED_VERSION",
+            "environment": "$MATRIX_ENVIRONMENT",
             "platformio_version": "$(pio --version | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')",
             "build_date": "$(date -u +"%Y-%m-%dT%H:%M:%SZ")",
             "git_commit": "${{ github.sha }}",
@@ -369,18 +377,31 @@ jobs:
         id: build
         shell: bash
         working-directory: ${{ inputs.project-path }}
+        env:
+          INPUT_EXTRA_BUILD_FLAGS: ${{ inputs.extra-build-flags }}
+          MATRIX_ENVIRONMENT: ${{ matrix.environment }}
         run: |
-          ENV="${{ matrix.environment }}"
+          ENV="$MATRIX_ENVIRONMENT"
 
           echo "=== PlatformIO Build ==="
           echo "Environment: $ENV"
           echo "PlatformIO: $(pio --version)"
 
+          # Extra arguments are split as the shell would (quotes group words), but
+          # nothing in them is run or expanded.
+          EXTRA_ARGS=()
+          mapfile -d '' -t EXTRA_ARGS < <(python3 -I -c '
+          import os, shlex, sys
+          words = shlex.split(sys.argv[1].replace("\\\n", ""))
+          sys.stdout.buffer.write(b"".join(os.fsencode(word) + b"\0" for word in words))
+          ' "$INPUT_EXTRA_BUILD_FLAGS")
+          wait "$!"  # unbalanced quotes fail the step
+
           # Build the environment
           if [[ "$ENV" == "default" ]]; then
-            pio run ${{ inputs.extra-build-flags }}
+            pio run "${EXTRA_ARGS[@]}"
           else
-            pio run -e "$ENV" ${{ inputs.extra-build-flags }}
+            pio run -e "$ENV" "${EXTRA_ARGS[@]}"
           fi
 
           echo "Build completed successfully"
@@ -390,10 +411,14 @@ jobs:
         shell: bash
         working-directory: ${{ inputs.project-path }}
         continue-on-error: ${{ !inputs.check-fail-on-defect }}
+        env:
+          MATRIX_ENVIRONMENT: ${{ matrix.environment }}
+          INPUT_CHECK_TOOLS: ${{ inputs.check-tools }}
+          INPUT_CHECK_SEVERITY: ${{ inputs.check-severity }}
         run: |
-          ENV="${{ matrix.environment }}"
-          TOOLS="${{ inputs.check-tools }}"
-          SEVERITY="${{ inputs.check-severity }}"
+          ENV="$MATRIX_ENVIRONMENT"
+          TOOLS="$INPUT_CHECK_TOOLS"
+          SEVERITY="$INPUT_CHECK_SEVERITY"
 
           echo "Running PIO Check with tools: $TOOLS"
 
@@ -420,9 +445,12 @@ jobs:
         id: artifacts
         shell: bash
         working-directory: ${{ inputs.project-path }}
+        env:
+          PREPARED_VERSION: ${{ needs.prepare.outputs.version }}
+          MATRIX_ENVIRONMENT: ${{ matrix.environment }}
         run: |
-          VERSION="${{ needs.prepare.outputs.version }}"
-          ENV="${{ matrix.environment }}"
+          VERSION="$PREPARED_VERSION"
+          ENV="$MATRIX_ENVIRONMENT"
 
           ARTIFACT_DIR="firmware-output"
           mkdir -p "$ARTIFACT_DIR"
@@ -515,19 +543,24 @@ jobs:
             pio-${{ runner.os }}-
 
       - name: Install PlatformIO
+        env:
+          INPUT_PIO_VERSION: ${{ inputs.pio-version }}
         run: |
-          if [[ "${{ inputs.pio-version }}" == "latest" ]]; then
+          if [[ "$INPUT_PIO_VERSION" == "latest" ]]; then
             pip install platformio
           else
-            pip install platformio==${{ inputs.pio-version }}
+            pip install "platformio==$INPUT_PIO_VERSION"
           fi
 
       - name: Run Unit Tests
         shell: bash
         working-directory: ${{ inputs.project-path }}
+        env:
+          INPUT_TEST_ENVIRONMENTS: ${{ inputs.test-environments }}
+          INPUT_TEST_FILTER: ${{ inputs.test-filter }}
         run: |
-          TEST_FILTER="${{ inputs.test-filter }}"
-          TEST_ENVS='${{ inputs.test-environments }}'
+          TEST_FILTER="$INPUT_TEST_FILTER"
+          TEST_ENVS="$INPUT_TEST_ENVIRONMENTS"
 
           echo "=== PlatformIO Tests ==="
           echo "Filter: $TEST_FILTER"
@@ -595,8 +628,12 @@ jobs:
 
       - name: Prepare Release Assets
         shell: bash
+        env:
+          PREPARED_VERSION: ${{ needs.prepare.outputs.version }}
+          PREPARED_ENVIRONMENTS: ${{ needs.prepare.outputs.environments }}
+          INPUT_PIO_VERSION: ${{ inputs.pio-version }}
         run: |
-          VERSION="${{ needs.prepare.outputs.version }}"
+          VERSION="$PREPARED_VERSION"
 
           mkdir -p release
 
@@ -624,10 +661,10 @@ jobs:
           # PlatformIO Firmware Release v${VERSION}
 
           ## Environments Built
-          ${{ needs.prepare.outputs.environments }}
+          $PREPARED_ENVIRONMENTS
 
           ## Build Information
-          - **PlatformIO Version**: ${{ inputs.pio-version }}
+          - **PlatformIO Version**: $INPUT_PIO_VERSION
           - **Build Date**: $(date -u +"%Y-%m-%d %H:%M:%S UTC")
           - **Commit**: ${{ github.sha }}
 
@@ -685,6 +722,9 @@ jobs:
         env:
           GITLEAKS_DISABLED: ${{ inputs.security-scan-engine == 'none' || inputs.security-scan-engine == '' }}
           SECURITY_RESULT: ${{ needs.security.result }}
+          PREPARED_ENVIRONMENTS: ${{ needs.prepare.outputs.environments }}
+          PREPARED_VERSION: ${{ needs.prepare.outputs.version }}
+          INPUT_PIO_VERSION: ${{ inputs.pio-version }}
         run: |
           # Maps a job result to the repo-standard status icon (see
           # docs/workflow-icon-conventions.md).
@@ -716,9 +756,9 @@ jobs:
             echo ""
 
             echo "## Configuration"
-            echo "- **Firmware Version**: ${{ needs.prepare.outputs.version }}"
-            echo "- **PlatformIO Version**: ${{ inputs.pio-version }}"
-            echo "- **Environments**: ${{ needs.prepare.outputs.environments }}"
+            echo "- **Firmware Version**: $PREPARED_VERSION"
+            echo "- **PlatformIO Version**: $INPUT_PIO_VERSION"
+            echo "- **Environments**: ${PREPARED_ENVIRONMENTS//\"/}"
             echo "- **Tests Enabled**: ${{ inputs.run-tests }}"
             echo "- **Static Analysis**: ${{ inputs.enable-check }}"
             echo ""

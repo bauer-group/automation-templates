@@ -95,7 +95,7 @@ runs:
           VERSION="$GIT_REF_NAME"
           VERSION="${VERSION#v}"
           # A git tag may contain $ ` ; | & ( ), and this becomes a step output
-          # that later run: bodies interpolate.
+          # that later steps put into file and artifact names.
           if [[ ! "$VERSION" =~ ^[A-Za-z0-9._+-]+$ ]]; then
             echo "::error title=Invalid tag::Tag '$GIT_REF_NAME' is not a plain version string."
             exit 1
@@ -128,11 +128,13 @@ runs:
 
     - name: Install PlatformIO
       shell: bash
+      env:
+        INPUT_PIO_VERSION: ${{ inputs.pio-version }}
       run: |
-        if [[ "${{ inputs.pio-version }}" == "latest" ]]; then
+        if [[ "$INPUT_PIO_VERSION" == "latest" ]]; then
           pip install platformio
         else
-          pip install platformio==${{ inputs.pio-version }}
+          pip install "platformio==$INPUT_PIO_VERSION"
         fi
         pio --version
 
@@ -143,12 +145,14 @@ runs:
         # A git ref is attacker-chosen: branch names may contain $ ` ; | & ( ).
         # It therefore travels through the environment, never the script body.
         GIT_REF_NAME: ${{ github.ref_name }}
+        PREPARED_VERSION: ${{ steps.version.outputs.version }}
+        INPUT_ENVIRONMENT: ${{ inputs.environment }}
       run: |
         mkdir -p build_info
         cat > build_info/version.json << EOF
         {
-          "version": "${{ steps.version.outputs.version }}",
-          "environment": "${{ inputs.environment }}",
+          "version": "$PREPARED_VERSION",
+          "environment": "$INPUT_ENVIRONMENT",
           "platformio_version": "$(pio --version | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')",
           "build_date": "$(date -u +"%Y-%m-%dT%H:%M:%SZ")",
           "git_commit": "${{ github.sha }}",
@@ -160,13 +164,26 @@ runs:
       id: build
       shell: bash
       working-directory: ${{ inputs.project-path }}
+      env:
+        INPUT_EXTRA_BUILD_FLAGS: ${{ inputs.extra-build-flags }}
+        INPUT_ENVIRONMENT: ${{ inputs.environment }}
       run: |
-        ENV="${{ inputs.environment }}"
+        ENV="$INPUT_ENVIRONMENT"
+
+        # Extra arguments are split as the shell would (quotes group words), but
+        # nothing in them is run or expanded.
+        EXTRA_ARGS=()
+        mapfile -d '' -t EXTRA_ARGS < <(python3 -I -c '
+        import os, shlex, sys
+        words = shlex.split(sys.argv[1].replace("\\\n", ""))
+        sys.stdout.buffer.write(b"".join(os.fsencode(word) + b"\0" for word in words))
+        ' "$INPUT_EXTRA_BUILD_FLAGS")
+        wait "$!"  # unbalanced quotes fail the step
 
         if [[ -n "$ENV" && "$ENV" != "" ]]; then
-          pio run -e "$ENV" ${{ inputs.extra-build-flags }}
+          pio run -e "$ENV" "${EXTRA_ARGS[@]}"
         else
-          pio run ${{ inputs.extra-build-flags }}
+          pio run "${EXTRA_ARGS[@]}"
         fi
 
         echo "status=success" >> "$GITHUB_OUTPUT"
@@ -176,8 +193,10 @@ runs:
       shell: bash
       working-directory: ${{ inputs.project-path }}
       continue-on-error: true
+      env:
+        INPUT_ENVIRONMENT: ${{ inputs.environment }}
       run: |
-        ENV="${{ inputs.environment }}"
+        ENV="$INPUT_ENVIRONMENT"
 
         if [[ -n "$ENV" && "$ENV" != "" ]]; then
           pio check -e "$ENV" || true
@@ -190,17 +209,21 @@ runs:
       shell: bash
       working-directory: ${{ inputs.project-path }}
       continue-on-error: true
+      env:
+        INPUT_TEST_FILTER: ${{ inputs.test-filter }}
       run: |
         if [[ -d "test" ]]; then
-          pio test --filter "${{ inputs.test-filter }}" || true
+          pio test --filter "$INPUT_TEST_FILTER" || true
         fi
 
     - name: Get Firmware Size
       id: size
       shell: bash
       working-directory: ${{ inputs.project-path }}
+      env:
+        INPUT_ENVIRONMENT: ${{ inputs.environment }}
       run: |
-        ENV="${{ inputs.environment }}"
+        ENV="$INPUT_ENVIRONMENT"
 
         if [[ -n "$ENV" && "$ENV" != "" ]]; then
           BUILD_DIR=".pio/build/$ENV"
@@ -219,9 +242,12 @@ runs:
       if: inputs.generate-artifacts == 'true'
       shell: bash
       working-directory: ${{ inputs.project-path }}
+      env:
+        PREPARED_VERSION: ${{ steps.version.outputs.version }}
+        INPUT_ENVIRONMENT: ${{ inputs.environment }}
       run: |
-        VERSION="${{ steps.version.outputs.version }}"
-        ENV="${{ inputs.environment }}"
+        VERSION="$PREPARED_VERSION"
+        ENV="$INPUT_ENVIRONMENT"
         OUTPUT_DIR="firmware-output"
         mkdir -p "$OUTPUT_DIR"
 
