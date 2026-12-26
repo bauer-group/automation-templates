@@ -61,7 +61,7 @@ C
 for NAME in version-used version-unused; do
   USE=(); [ "$NAME" = version-unused ] || USE=(-DUSE_VERSION)
   arm-none-eabi-gcc -mcpu=cortex-m4 -mthumb -Os -g3 -ffile-prefix-map="$WORK=." -DFIRMWARE_VERSION='"1.4.0"' "${USE[@]}" \
-    -nostdlib -T memory.ld -Wl,-Map="$OUT/$NAME.map" main.c -o "$OUT/$NAME.elf"
+    -nostdlib -T memory.ld -Wl,-n -Wl,-Map="$OUT/$NAME.map" main.c -o "$OUT/$NAME.elf"
 done
 arm-none-eabi-nm -S --size-sort -t d "$OUT/version-used.elf" > "$OUT/symbols.txt"
 
@@ -106,7 +106,7 @@ done
 ccache --print-stats > "$OUT/ccache-stats.txt"
 ctest --test-dir build -R 'adds|later' --output-junit "$OUT/ctest-passed.xml" > /dev/null
 ctest --test-dir build --output-on-failure --output-junit "$OUT/ctest-failed.xml" > /dev/null && exit 1
-gcovr -r . --object-directory build --cobertura "$OUT/coverage.xml" > /dev/null
+gcovr -r . --object-directory build --cobertura "$OUT/cobertura.xml" > /dev/null
 cppcheck --project=build/compile_commands.json --enable=warning,performance,portability --xml \
   --output-file="$OUT/cppcheck.xml" > /dev/null
 # The tests put their own directory in place of this one.

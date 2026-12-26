@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<results version="2">
+    <cppcheck version="2.13.0"/>
+    <errors>
+        <error id="arrayIndexOutOfBounds" severity="error" msg="Array &apos;values[2]&apos; accessed at index 2, which is out of bounds." verbose="Array &apos;values[2]&apos; accessed at index 2, which is out of bounds." cwe="788" file0="check.c">
+            <location file="check.c" line="7" column="18" info="Array index out of bounds"/>
+            <location file="check.c" line="16" column="29" info="Calling function &apos;never&apos;, 1st argument &apos;2&apos; value is 2"/>
+        </error>
+    </errors>
+</results>

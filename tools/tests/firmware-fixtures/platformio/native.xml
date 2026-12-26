@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf8'?>
+<testsuites name="/work" platformio_version="6.2.0" tests="1" errors="0" failures="0" time="0.3420400619506836"><testsuite name="uno:test_a" tests="0" errors="0" failures="0" skipped="0" time="0" /><testsuite name="esp32c3:test_a" tests="0" errors="0" failures="0" skipped="0" time="0" /><testsuite name="native:test_a" tests="1" errors="0" failures="0" skipped="0" time="0.3420400619506836" timestamp="2026-12-26T16:43:26"><testcase name="test_ok" time="0" status="PASSED" file="test/test_a/test_main.c" line="5" /></testsuite></testsuites>

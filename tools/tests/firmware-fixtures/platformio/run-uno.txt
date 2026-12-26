@@ -1,0 +1,14 @@
+Archiving .pio/build/uno/libFrameworkArduino.a
+Indexing .pio/build/uno/libFrameworkArduino.a
+Linking .pio/build/uno/firmware.elf
+Checking size .pio/build/uno/firmware.elf
+Advanced Memory Usage is available via "PlatformIO Home > Project Inspect"
+RAM:   [=         ]   9.7% (used 198 bytes from 2048 bytes)
+Flash: [=         ]   5.4% (used 1754 bytes from 32256 bytes)
+Building .pio/build/uno/firmware.hex
+========================= [SUCCESS] Took 10.59 seconds =========================
+
+Environment    Status    Duration
+-------------  --------  ------------
+uno            SUCCESS   00:00:10.590
+========================= 1 succeeded in 00:00:10.590 =========================
