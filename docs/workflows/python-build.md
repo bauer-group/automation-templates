@@ -52,6 +52,8 @@ Wiederverwendbarer Workflow (`workflow_call`) für Anwendungen und Pakete. Die e
 | Security | `run-security-scan`, `security-tools` |
 | Paket | `build-package`, `build-tools`, `package-check` |
 
+Findet das Test-Framework keinen einzigen Test, schlägt der Test-Schritt fehl, auch mit `unittest` und `nose2`. Für ein Projekt ohne Tests `run-tests: false` setzen.
+
 Den Aufruf mit den nötigen Permissions zeigt [Erforderliche Caller-Permissions](#erforderliche-caller-permissions). Alle Inputs mit ihren Defaults stehen im Kopf von [`python-build.yml`](../../.github/workflows/python-build.yml).
 
 ### Release & PyPI-Publishing (`python-semantic-release.yml`)

@@ -7,6 +7,8 @@
 #     than the unittest-xml-reporting the code was written for;
 #   - nose2 is documented but had no branch, like any misspelled framework: no test
 #     ran and the step was green;
+#   - nose2, and unittest before Python 3.12, exit 0 when they find no test, which was
+#     green as well;
 #   - pytest runs once more without coverage when the run with coverage fails, so a
 #     build below coverage-threshold passed although coverage-fail-under was true.
 #
@@ -46,6 +48,13 @@ for tool in pip python python3 pytest; do
   cat > "$WORK/bin/$tool" <<'STUB'
 #!/usr/bin/env bash
 { printf '%s' "$(basename "$0")"; printf '<%s>' "$@"; echo; } >> "$CALLS"
+# The report of nose2 and unittest, with one test unless NO_TESTS is set
+while [ "$(basename "$0")" = python ] && [ "$#" -gt 0 ]; do
+  case "$1" in
+    --output-file | --junit-xml-path) echo "<testsuite>${NO_TESTS:-<testcase/>}</testsuite>" > "$2" ;;
+  esac
+  shift
+done
 case "$(basename "$0") $*" in
   "python "*) exit "${TEST_RC:-0}" ;;
   "pytest "*--cov=*) exit "${COVERAGE_RC:-0}" ;;
@@ -74,6 +83,12 @@ run_step() {
 }
 success() { grep -cxF 'results=success' "$WORK/output"; }
 calls()   { sed "s|$WORK|WORK|g" "$WORK/calls"; }
+# no_tests <framework>: it exits 0 without having found a test
+no_tests() {
+  run_step "$1" NO_TESTS=' '
+  check "no test found fails the step" "$STATUS $(success)" "1 0"
+  check "...and says so" "$(grep -c "^::error::$1 found no test in 'unit tests'" "$WORK/log")" 1
+}
 
 echo "unittest"
 run_step unittest INPUT_TEST_ARGS='-t . -k "one two"'
@@ -83,6 +98,7 @@ check "installs the right package, reports into the results directory, passes te
 python<-m><xmlrunner><discover><-s><unit tests><-p><test*.py><--output-file><WORK/temp/test-results/unittest-report.xml><-t><.><-k><one two>"
 run_step unittest TEST_RC=1
 check "failing tests fail the step" "$STATUS $(success)" "1 0"
+no_tests unittest
 
 echo "nose2"
 run_step nose2
@@ -92,6 +108,7 @@ check "runs the tests and reports into the results directory" "$(calls)" \
 python<-m><nose2><-s><unit tests><--plugin><nose2.plugins.junitxml><--junit-xml><--junit-xml-path><WORK/temp/test-results/nose2-report.xml>"
 run_step nose2 TEST_RC=1
 check "failing tests fail the step" "$STATUS $(success)" "1 0"
+no_tests nose2
 
 echo "other values"
 run_step pytset

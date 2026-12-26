@@ -1138,6 +1138,16 @@ jobs:
             exit 1
           fi
           
+          # nose2, and unittest before Python 3.12, exit 0 when they find no test. pytest
+          # and later versions of unittest fail then.
+          case "$INPUT_TEST_FRAMEWORK" in
+            unittest|nose2)
+              if ! grep -q '<testcase' "$TEST_RESULTS_DIR/$INPUT_TEST_FRAMEWORK-report.xml"; then
+                echo "::error::$INPUT_TEST_FRAMEWORK found no test in '$INPUT_TEST_PATH' (files named test*.py) - no test was run"
+                exit 1
+              fi ;;
+          esac
+          
           echo "results=success" >> "$GITHUB_OUTPUT"
       
       - name: 📊 Process Coverage
