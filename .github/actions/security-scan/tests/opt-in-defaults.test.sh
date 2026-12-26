@@ -11,8 +11,7 @@
 # Two ways the default can silently flip back, both checked here:
 #   1. an engine input's default goes back to 'gitleaks' (or 'both');
 #   2. a reusable workflow hard-codes the engine when it calls the scan, so its own
-#      callers get Gitleaks without asking for it - esp32, stm32, platformio and
-#      zephyr-build did exactly that with scan-engine: 'gitleaks'.
+#      callers get Gitleaks without asking for it.
 # Workflows that only run for this repository (no workflow_call) may enable it: they
 # are callers, not templates.
 #
@@ -69,10 +68,6 @@ check_default .github/actions/security-scan-meta/action.yml     scan-engine
 check_default .github/workflows/modules-security-scan.yml       scan-engine
 check_default .github/workflows/modules-pr-validation.yml       security-scan-engine
 check_default .github/workflows/python-semantic-release.yml     security-engine
-check_default .github/workflows/esp32-build.yml                 security-scan-engine
-check_default .github/workflows/stm32-build.yml                 security-scan-engine
-check_default .github/workflows/platformio-build.yml            security-scan-engine
-check_default .github/workflows/zephyr-build.yml                security-scan-engine
 
 # No reusable workflow may pass a literal engine that runs Gitleaks.
 HARDCODED_ENGINE="^[[:space:]]+(scan-engine|security-scan-engine|security-engine):[[:space:]]*[\"']?(gitleaks|both)[\"']?[[:space:]]*(#.*)?$"

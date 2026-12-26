@@ -4,13 +4,6 @@
 # Everything suppressed here is a KNOWN actionlint limitation, never a real defect
 # that was inconvenient to fix. Each entry states why it is safe to ignore.
 
-self-hosted-runner:
-  # Labels of self-hosted runners used by embedded build workflows. actionlint only
-  # knows GitHub-hosted labels and flags anything else as unknown.
-  labels:
-    - esp32
-    - zephyr-hardware
-
 paths:
   "**/*.yml":
     ignore:

@@ -352,8 +352,8 @@ def case_templates_are_checked_against_the_local_action_whatever_the_ref():
 def case_broken_copies_of_a_real_example_and_template_fail():
     root = TOOLS.parent
     templates = cec.Templates(str(root))
-    example = root / "github/workflows/examples/esp32-build/industrial-release.yml"
-    template = root / ".github/workflows/zephyr-build.yml"
+    example = root / "github/workflows/examples/makefile-build/comprehensive.yml"
+    template = root / ".github/workflows/modules-pr-validation.yml"
     assert cec.check_file(str(example), templates) == [], "the real example must pass first"
     assert cec.check_file(str(template), templates, False) == [], "the real template must pass first"
 
@@ -363,26 +363,26 @@ def case_broken_copies_of_a_real_example_and_template_fail():
     tmp = Path(tempfile.mkdtemp(prefix="example-calls-"))
     try:
         doc = yaml.safe_load(example.read_text(encoding="utf-8"))
-        license_step = step(doc, "compliance", "license-compliance")
+        license_step = step(doc, "security-compliance", "license-compliance")
         del license_step["with"]["token"]
         license_step["with"]["check-headers"] = True
-        scan = step(doc, "compliance", "security-scan")
-        scan["uses"] = "./.github/actions/security-scan"
-        doc["jobs"]["compliance"]["steps"].append({"uses": f"{ACTIONS}/license-check@main"})
-        broken = tmp / "industrial-release.yml"
+        scan = step(doc, "security-compliance", "gitleaks-scan")
+        scan["uses"] = "./.github/actions/gitleaks-scan"
+        doc["jobs"]["security-compliance"]["steps"].append({"uses": f"{ACTIONS}/license-check@main"})
+        broken = tmp / "comprehensive.yml"
         broken.write_text(yaml.safe_dump(doc, sort_keys=False), encoding="utf-8")
         expect(cec.check_file(str(broken), templates),
                "actions/license-compliance: required input token is not passed",
                "actions/license-compliance: with.check-headers is not an input of the action",
-               "actions/security-scan: use it as bauer-group/automation-templates/"
-               ".github/actions/security-scan@main",
+               "actions/gitleaks-scan: use it as bauer-group/automation-templates/"
+               ".github/actions/gitleaks-scan@main",
                "actions/license-check: the action does not exist")
 
         doc = yaml.safe_load(template.read_text(encoding="utf-8"))
-        license_step = step(doc, "security", "license-compliance")
+        license_step = step(doc, "pr-validation", "license-compliance")
         del license_step["with"]["token"]
         license_step["with"]["check-headers"] = True
-        broken = tmp / "zephyr-build.yml"
+        broken = tmp / "modules-pr-validation.yml"
         broken.write_text(yaml.safe_dump(doc, sort_keys=False), encoding="utf-8")
         expect(cec.check_file(str(broken), templates, False),
                "actions/license-compliance: required input token is not passed",

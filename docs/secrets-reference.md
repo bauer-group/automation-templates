@@ -132,7 +132,7 @@ Nur nötig, wenn Dependabot **interne oder private** Base-Images aktualisieren s
 
 | Secret | Workflows | Beschreibung | Einrichtung |
 |--------|-----------|--------------|-------------|
-| `GITLEAKS_LICENSE` | modules-security-scan, modules-pr-validation, python-semantic-release, esp32-build, stm32-build, platformio-build, zephyr-build (Action `security-scan`) | License Key für `gitleaks/gitleaks-action`; nur gelesen, wenn Gitleaks per Engine-Input `'gitleaks'` eingeschaltet ist. Pull-Requests privater und interner Repositories ohne `pull-requests: read` (bei modules-security-scan immer) scannt die Gitleaks-CLI ohne License | [gitleaks.io](https://gitleaks.io) → kostenloser License Key (Formular) |
+| `GITLEAKS_LICENSE` | modules-security-scan, modules-pr-validation, python-semantic-release (Action `security-scan`) | License Key für `gitleaks/gitleaks-action`; nur gelesen, wenn Gitleaks per Engine-Input `'gitleaks'` eingeschaltet ist. Pull-Requests privater und interner Repositories ohne `pull-requests: read` (bei modules-security-scan immer) scannt die Gitleaks-CLI ohne License | [gitleaks.io](https://gitleaks.io) → kostenloser License Key (Formular) |
 | `FOSSA_API_KEY` | license-compliance | FOSSA License Scanning | [fossa.com](https://fossa.com) → Account Settings |
 
 > **Gitleaks ist opt-in (seit Oktober 2026).** Standardmäßig läuft Gitleaks in keinem Template,

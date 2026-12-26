@@ -117,11 +117,7 @@ jobs:
 │   │   ├── teams-notification/   # Microsoft Teams integration
 │   │   ├── dotnet-nuget/         # .NET NuGet build and pack
 │   │   ├── dotnet-nuget-auth/    # Authenticated restore from private NuGet feeds
-│   │   ├── dotnet-msi/           # WiX MSI packaging for Windows deployment
-│   │   ├── zephyr-build/         # Zephyr RTOS build automation
-│   │   ├── esp32-build/          # ESP32 microcontroller build automation
-│   │   ├── stm32-build/          # STM32 microcontroller build automation
-│   │   └── platformio-build/     # PlatformIO cross-platform builds
+│   │   └── dotnet-msi/           # WiX MSI packaging for Windows deployment
 │   ├── config/                # 📋 Configuration Templates
 │   │   ├── claude-code/          # Claude Code Assistant configurations
 │   │   ├── docker-base-image-monitor/ # Base image monitor config schema + example
@@ -141,9 +137,6 @@ jobs:
 │   │   ├── security-policy/      # Security policy configurations
 │   │   ├── shopware5-build/      # Shopware 5 plugin configurations
 │   │   ├── teams-notification/   # Teams notification configurations
-│   │   ├── esp32-build/          # ESP32 microcontroller configurations
-│   │   ├── stm32-build/          # STM32 microcontroller configurations
-│   │   ├── platformio-build/     # PlatformIO build configurations
 │   │   └── commitlint.config.mjs  # Commit linting rules
 │   └── workflows/             # 🚀 Reusable Workflows
 │       ├── automatic-release.yml      # Automated release management
@@ -170,10 +163,6 @@ jobs:
 │       ├── security-management.yml    # Security policy management
 │       ├── shopware5-build.yml        # Shopware 5 plugin builds
 │       ├── teams-notifications.yml    # Microsoft Teams notifications
-│       ├── zephyr-build.yml           # Zephyr RTOS builds
-│       ├── esp32-build.yml            # ESP32 microcontroller builds
-│       ├── stm32-build.yml            # STM32 microcontroller builds
-│       ├── platformio-build.yml       # PlatformIO cross-platform builds
 │       ├── modules-validate-dockerfile.yml # Dockerfile validation (Hadolint)
 │       ├── modules-validate-compose.yml    # Docker Compose validation
 │       ├── modules-validate-shellscript.yml # Shell script validation (ShellCheck)
@@ -215,11 +204,7 @@ jobs:
 │           ├── repository-cleanup/   # Repository cleanup examples
 │           ├── security/             # Security workflow examples
 │           ├── shopware5-build/      # Shopware 5 plugin examples
-│           ├── teams-notification/   # Teams notification examples
-│           ├── zephyr-build/         # Zephyr RTOS examples
-│           ├── esp32-build/          # ESP32 microcontroller examples
-│           ├── stm32-build/          # STM32 microcontroller examples
-│           └── platformio-build/     # PlatformIO build examples
+│           └── teams-notification/   # Teams notification examples
 ├── docs/                      # 📚 Comprehensive Documentation
 │   ├── workflows/                # Workflow documentation
 │   │   ├── claude-code.md            # Claude Code AI assistant
@@ -242,11 +227,7 @@ jobs:
 │   │   ├── python-build.md           # Python build system
 │   │   ├── python-semantic-release.md # Python releases
 │   │   ├── shopware5-build.md        # Shopware 5 plugin builds
-│   │   ├── teams-notifications.md    # Teams notifications
-│   │   ├── zephyr-build.md           # Zephyr RTOS builds
-│   │   ├── esp32-build.md            # ESP32 microcontroller builds
-│   │   ├── stm32-build.md            # STM32 microcontroller builds
-│   │   └── platformio-build.md       # PlatformIO builds
+│   │   └── teams-notifications.md    # Teams notifications
 │   ├── README.template.MD        # This template file
 │   └── secrets-reference.md      # Every secret, its workflows and scopes
 └── scripts/                   # 🔨 Utility Scripts
@@ -341,131 +322,6 @@ Enterprise-grade security scanning and compliance automation.
 | **🛡️ security-scan action** | Dependency vulnerability scanning, secret scanning (opt-in) | Trivy, Gitleaks (opt-in) |
 | **📋 license-compliance action** | License compliance checks | SPDX, FOSSA integration |
 | **🔍 Release Management** | Automated releases | Semantic versioning, changelog generation |
-
-### ⚡ Zephyr RTOS Build System
-
-Complete automation for Zephyr Real-Time Operating System projects with multi-platform builds, Twister tests and coverage.
-
-| Component | Purpose | Usage |
-|-----------|---------|-------|
-| **🔧 zephyr-build action** | Multi-board Zephyr builds | Composite action with SDK setup, testing, coverage |
-| **🚀 zephyr-build workflow** | Complete Zephyr CI/CD | `uses: {{REPO_FULL_NAME}}/.github/workflows/zephyr-build.yml@main` |
-
-**Quick Start - Zephyr:**
-```yaml
-name: ⚡ Zephyr Build
-
-on: [push]
-
-jobs:
-  zephyr:
-    uses: {{REPO_FULL_NAME}}/.github/workflows/zephyr-build.yml@main
-    with:
-      boards: '["qemu_x86", "esp32", "nucleo_f429zi"]'
-      build-types: '["debug", "release"]'
-      run-tests: true
-      enable-coverage: true
-```
-
-### 📟 ESP32 Build System
-
-Complete automation for ESP32 microcontroller projects using official Espressif ESP-IDF toolchain.
-
-| Component | Purpose | Usage |
-|-----------|---------|-------|
-| **🔧 esp32-build action** | ESP32 firmware builds | Composite action with ESP-IDF setup, testing |
-| **🚀 esp32-build workflow** | Complete ESP32 CI/CD | `uses: {{REPO_FULL_NAME}}/.github/workflows/esp32-build.yml@main` |
-| **📋 Configuration Templates** | Pre-configured setups | `default`, `iot-device`, `industrial`, `prototype` |
-
-**Features:**
-- ✅ **Official ESP-IDF Docker Images** - Espressif's official container images
-- ✅ **Multi-Target Support** - ESP32, ESP32-S2, ESP32-S3, ESP32-C3, ESP32-C6
-- ✅ **VS Code ESP-IDF Extension** - Support for VS Code project structure
-- ✅ **OTA Updates** - Over-the-Air firmware update support
-- ✅ **Secure Boot & Flash Encryption** - Production security features
-
-**Quick Start - ESP32:**
-```yaml
-name: 📟 ESP32 Build
-
-on: [push]
-
-jobs:
-  esp32:
-    uses: {{REPO_FULL_NAME}}/.github/workflows/esp32-build.yml@main
-    with:
-      idf-version: 'v5.3'
-      targets: '["esp32", "esp32s3", "esp32c3"]'
-      run-tests: true
-      create-release: ${{ startsWith(github.ref, 'refs/tags/v') }}
-```
-
-### 🔧 STM32 Build System
-
-Complete automation for STM32 microcontroller projects with support for multiple build systems.
-
-| Component | Purpose | Usage |
-|-----------|---------|-------|
-| **🔧 stm32-build action** | STM32 firmware builds | Composite action with ARM toolchain, CubeIDE support |
-| **🚀 stm32-build workflow** | Complete STM32 CI/CD | `uses: {{REPO_FULL_NAME}}/.github/workflows/stm32-build.yml@main` |
-| **📋 Configuration Templates** | Pre-configured setups | `default`, `industrial`, `prototype`, `low-power` |
-
-**Features:**
-- ✅ **Multiple Build Systems** - Makefile, CMake, STM32CubeIDE
-- ✅ **CubeIDE Version Support** - Configurable STM32CubeIDE versions (1.16.0, 1.15.x, etc.)
-- ✅ **Multi-MCU Matrix** - Build for multiple STM32 families in parallel
-- ✅ **Static Analysis** - Integrated code quality checks
-- ✅ **Industrial Compliance** - Quality gates for industrial applications
-
-**Quick Start - STM32:**
-```yaml
-name: 🔧 STM32 Build
-
-on: [push]
-
-jobs:
-  stm32:
-    uses: {{REPO_FULL_NAME}}/.github/workflows/stm32-build.yml@main
-    with:
-      build-system: 'cmake'
-      target-mcus: '["STM32F446RE", "STM32H743ZI"]'
-      cubeide-version: '1.16.0'
-      run-tests: true
-```
-
-### ⚡ PlatformIO Build System
-
-Complete automation for PlatformIO cross-platform embedded development.
-
-| Component | Purpose | Usage |
-|-----------|---------|-------|
-| **🔧 platformio-build action** | Multi-environment PlatformIO builds | Composite action with testing, analysis |
-| **🚀 platformio-build workflow** | Complete PlatformIO CI/CD | `uses: {{REPO_FULL_NAME}}/.github/workflows/platformio-build.yml@main` |
-| **📋 Configuration Templates** | Pre-configured setups | `default`, `multi-platform`, `production`, `esp32-iot`, `stm32-industrial` |
-
-**Features:**
-- ✅ **Cross-Platform Support** - ESP32, STM32, AVR, ARM, native
-- ✅ **Multi-Environment Matrix** - Parallel builds for all targets
-- ✅ **Unit Testing** - Native and embedded test execution
-- ✅ **Static Analysis** - cppcheck, clangtidy integration
-- ✅ **Library Registry** - Automatic publishing to PlatformIO Registry
-
-**Quick Start - PlatformIO:**
-```yaml
-name: ⚡ PlatformIO Build
-
-on: [push]
-
-jobs:
-  platformio:
-    uses: {{REPO_FULL_NAME}}/.github/workflows/platformio-build.yml@main
-    with:
-      environments: '["esp32dev", "nucleo_f446re", "uno"]'
-      pio-version: 'latest'
-      run-tests: true
-      enable-check: true
-      create-release: ${{ startsWith(github.ref, 'refs/tags/v') }}
-```
 
 ### 🛒 Shopware 5 Plugin Build System
 
@@ -592,10 +448,6 @@ jobs:
 | **🟢 Node.js Build** | Available | Node.js and npm/yarn automation | `uses: {{REPO_FULL_NAME}}/.github/workflows/nodejs-build.yml@main` |
 | **🟢 PHP Build** | Available | PHP and Composer automation | `uses: {{REPO_FULL_NAME}}/.github/workflows/php-build.yml@main` |
 | **🟢 Makefile Build** | Available | Makefile-based build automation | `uses: {{REPO_FULL_NAME}}/.github/workflows/makefile-build.yml@main` |
-| **🟢 Zephyr RTOS** | Available | Real-time OS build automation with Twister tests | `uses: {{REPO_FULL_NAME}}/.github/workflows/zephyr-build.yml@main` |
-| **🟢 ESP32** | Available | ESP32 microcontroller builds with ESP-IDF | `uses: {{REPO_FULL_NAME}}/.github/workflows/esp32-build.yml@main` |
-| **🟢 STM32** | Available | STM32 microcontroller builds (Makefile/CMake/CubeIDE) | `uses: {{REPO_FULL_NAME}}/.github/workflows/stm32-build.yml@main` |
-| **🟢 PlatformIO** | Available | Cross-platform embedded development | `uses: {{REPO_FULL_NAME}}/.github/workflows/platformio-build.yml@main` |
 | **🟢 Shopware 5** | Available | Shopware 5 plugin build and store automation | `uses: {{REPO_FULL_NAME}}/.github/workflows/shopware5-build.yml@main` |
 | **🟡 Go Build** | Planned | Go module and build automation | - |
 | **🟡 Rust Build** | Planned | Cargo and Rust build automation | - |
@@ -730,9 +582,6 @@ export default {
    # For Python projects
    cp github/workflows/examples/python-build/python-semantic-release.yml .github/workflows/python-release.yml
    
-   # For Zephyr RTOS projects
-   cp github/workflows/examples/zephyr-build/basic-zephyr-app.yml .github/workflows/
-   
    # For Shopware 5 plugins
    cp github/workflows/examples/shopware5-build/simple-modern-plugin.yml .github/workflows/shopware.yml
 
@@ -859,29 +708,6 @@ jobs:
       PYPI_API_TOKEN: ${{ secrets.PYPI_API_TOKEN }}   # omit with Trusted Publishing
 ```
 
-#### ⚡ Zephyr RTOS Project Setup
-
-```yaml
-# .github/workflows/zephyr.yml
-name: Zephyr Build & Test
-
-on:
-  push:
-    branches: [main, develop]
-  pull_request:
-    branches: [main]
-
-jobs:
-  zephyr:
-    uses: {{REPO_FULL_NAME}}/.github/workflows/zephyr-build.yml@main
-    with:
-      boards: '["esp32", "nucleo_f429zi", "nrf52840dk_nrf52840"]'
-      build-types: '["debug", "release"]'
-      run-tests: true
-      enable-coverage: true
-      static-analysis: true
-```
-
 ### Using Individual Actions
 
 #### 🐳 Docker Build Action
@@ -934,20 +760,6 @@ cache for it:
     fail-on-findings: 'true'
     gitleaks-license: ${{ secrets.GITLEAKS_LICENSE }}
     token: ${{ secrets.GITHUB_TOKEN }}
-```
-
-#### ⚡ Zephyr Build Action
-
-```yaml
-- name: Build Zephyr Application
-  uses: {{REPO_FULL_NAME}}/.github/actions/zephyr-build@main
-  with:
-    board: 'esp32'
-    build-type: 'release'
-    run-tests: true
-    enable-coverage: true
-    static-analysis: true
-    zephyr-version: '0.17.4'
 ```
 
 ## 🔄 Best Practices
@@ -1116,10 +928,6 @@ gh auth status --show-token
 - [🐍 **Python Build System**](docs/workflows/python-build.md) - Python application builds and testing
 - [🐍 **Python Semantic Release System**](docs/workflows/python-semantic-release.md) - Modern Python CI/CD with semantic versioning
 - [📦 **Semantic Release Config Contract**](docs/workflows/semantic-release-config.md) - What a repository's `semantic-release.json` actually controls, and what is silently ignored
-- [⚡ **Zephyr RTOS Build System**](docs/workflows/zephyr-build.md) - Real-time OS build and Twister test automation
-- [📟 **ESP32 Build System**](docs/workflows/esp32-build.md) - ESP32 microcontroller automation with ESP-IDF
-- [🔧 **STM32 Build System**](docs/workflows/stm32-build.md) - STM32 microcontroller automation
-- [⚡ **PlatformIO Build System**](docs/workflows/platformio-build.md) - Cross-platform embedded development
 - [🔨 **.NET Build System**](docs/workflows/dotnet-build.md) - .NET Core/Framework automation
 - [🖥️ **.NET Desktop Build System**](docs/workflows/dotnet-desktop-build.md) - Desktop application automation
 - [📦 **.NET Library Publishing**](docs/workflows/dotnet-publish-library.md) - NuGet package build, sign, and publish
@@ -1152,10 +960,6 @@ gh auth status --show-token
 - [📦 **dotnet-nuget**](.github/actions/dotnet-nuget/action.yml) - .NET NuGet build, sign, and pack
 - [🔐 **dotnet-nuget-auth**](.github/actions/dotnet-nuget-auth/action.yml) - Authenticated restore from private NuGet feeds
 - [🪟 **dotnet-msi**](.github/actions/dotnet-msi/action.yml) - WiX MSI packaging for Windows deployment
-- [⚡ **zephyr-build**](.github/actions/zephyr-build/README.md) - Complete Zephyr RTOS build automation with SDK management
-- [📟 **esp32-build**](.github/actions/esp32-build/README.md) - ESP32 microcontroller build automation with ESP-IDF
-- [🔧 **stm32-build**](.github/actions/stm32-build/README.md) - STM32 microcontroller build automation
-- [⚡ **platformio-build**](.github/actions/platformio-build/README.md) - PlatformIO cross-platform build automation
 - [🔧 **makefile-build**](.github/actions/makefile-build/README.MD) - Makefile-based build automation
 
 #### Security & Compliance Actions
@@ -1184,9 +988,6 @@ gh auth status --show-token
 
 - [🔍 **Docker Base Image Monitor Configuration**](.github/config/docker-base-image-monitor/README.md) - Config schema, example and setup guide
 - [🐳 **Dependabot Configuration**](.github/config/docker-maintenance-dependabot/dependabot.yml) - `dependabot.yml` template for base image updates
-- [📟 **ESP32 Configurations**](.github/config/esp32-build/) - ESP32 build configuration templates
-- [🔧 **STM32 Configurations**](.github/config/stm32-build/) - STM32 build configuration templates
-- [⚡ **PlatformIO Configurations**](.github/config/platformio-build/) - PlatformIO build configuration templates
 - [🤖 **Claude Code Configurations**](.github/config/claude-code/) - Claude Code AI assistant configurations
 - [🛒 **Shopware 5 Configurations**](.github/config/shopware5-build/) - Shopware 5 plugin build configuration templates
 - [🔄 **Meta Repository Configurations**](.github/config/meta-repository/) - Meta repository sync configurations
@@ -1213,10 +1014,6 @@ gh auth status --show-token
 - [🐳 **Dockerfile Validation Examples**](github/workflows/examples/dockerfile-validation/) - Dockerfile linting examples
 - [🐍 **Python Examples**](github/workflows/examples/python-build/) - Python build and test examples
 - [🐍 **Python Release Examples**](github/workflows/examples/python-release/) - Python semantic release examples
-- [⚡ **Zephyr Examples**](github/workflows/examples/zephyr-build/) - Zephyr RTOS project examples
-- [📟 **ESP32 Examples**](github/workflows/examples/esp32-build/) - ESP32 microcontroller examples
-- [🔧 **STM32 Examples**](github/workflows/examples/stm32-build/) - STM32 microcontroller examples
-- [⚡ **PlatformIO Examples**](github/workflows/examples/platformio-build/) - PlatformIO build examples
 - [🔨 **.NET Examples**](github/workflows/examples/dotnet-build/) - .NET project examples
 - [🖥️ **.NET Desktop Examples**](github/workflows/examples/dotnet-desktop-build/) - .NET desktop application examples
 - [📦 **.NET NuGet Examples**](github/workflows/examples/dotnet-nuget/) - .NET NuGet publishing examples

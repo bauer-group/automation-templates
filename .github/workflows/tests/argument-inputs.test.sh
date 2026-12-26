@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Behavioural test for the inputs that carry a list of extra arguments, such as
-# build-args of ../dotnet-build.yml or extra-build-args of the stm32-build action.
+# build-args of ../dotnet-build.yml or configure-args of the makefile-build action.
 #
 # They used to be pasted into the script, so the shell split them. Now they arrive
 # as environment variables and each step splits its own. This pins, for every such
@@ -43,7 +43,7 @@ LINE="" ; for ARG in "$@"; do LINE="$LINE<$ARG>"; done
 printf '%s\n' "$LINE" >> "$CALLS"
 STUB
 chmod +x "$WORK/bin/stand-in"
-for tool in dotnet composer mypy pytest pip make cmake pio cp ran; do
+for tool in dotnet composer mypy pytest pip make cp ran; do
   cp "$WORK/bin/stand-in" "$WORK/bin/$tool"
 done
 printf '#!/bin/sh\necho "python3 called" >&2; exit 127\n' > "$WORK/no-python/python3"
@@ -137,12 +137,6 @@ check_input quoted $W/php-build.yml "📤 Prepare Artifacts" INPUT_ARTIFACT_PATH
 check_input quoted $W/nodejs-build.yml "📤 Prepare Artifacts" INPUT_ARTIFACT_PATH
 check_input quoted $W/python-build.yml "🔤 Run Type Checking" INPUT_TYPE_CHECK_ARGS
 check_input quoted $W/python-build.yml "🧪 Run Tests" INPUT_TEST_ARGS
-check_input quoted $W/platformio-build.yml "Build Firmware" INPUT_EXTRA_BUILD_FLAGS
-check_input quoted $A/platformio-build/action.yml "Build Firmware" INPUT_EXTRA_BUILD_FLAGS
-check_input quoted $W/stm32-build.yml "Build with Makefile" INPUT_EXTRA_BUILD_ARGS
-check_input quoted $W/stm32-build.yml "Build with CMake" INPUT_EXTRA_BUILD_ARGS
-check_input quoted $A/stm32-build/action.yml "Build with Makefile" INPUT_EXTRA_BUILD_ARGS
-check_input quoted $A/stm32-build/action.yml "Build with CMake" INPUT_EXTRA_BUILD_ARGS
 check_input quoted $A/containerized-embedded-build/action.yml "🔨 Run containerised build" INPUT_BUILD_ARGS
 check_input words $A/dotnet-nuget/action.yml "Restore Dependencies" INPUT_EXTRA_MSBUILD_PROPERTIES
 check_input words $A/dotnet-nuget/action.yml "Build Project" INPUT_EXTRA_MSBUILD_PROPERTIES
