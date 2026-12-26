@@ -485,7 +485,9 @@ jobs:
           COMPILER="$(FW esp-build-path --build firmware-build c_compiler)"
           "${COMPILER%gcc}nm" -S --size-sort -t d "$(FW esp-build-path --build firmware-build app_elf)" \
             > firmware-build/symbols.txt
+          # Once for the summary, once for the log
           ccache --print-stats > firmware-build/ccache.txt
+          ccache --show-stats
           OPTIONS=()
           if [ -f firmware-build/factory.bin ]; then
             FACTORY="$(FW file --dir firmware-out --role factory)"
