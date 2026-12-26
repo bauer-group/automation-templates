@@ -167,27 +167,35 @@ jobs:
           version: 'latest'
       
       - name: Configure kubectl
+        env:
+          SECRET_KUBE_CONFIG: ${{ secrets.KUBE_CONFIG }}
         run: |
-          echo "${{ secrets.KUBE_CONFIG }}" | base64 -d > kubeconfig
+          echo "$SECRET_KUBE_CONFIG" | base64 -d > kubeconfig
           export KUBECONFIG=kubeconfig
       
       - name: Deploy with Helm
+        env:
+          INPUT_ENVIRONMENT: ${{ github.event.inputs.environment || 'staging' }}
         run: |
           helm upgrade --install microservice ./k8s/helm \
-            --namespace ${{ github.event.inputs.environment || 'staging' }} \
+            --namespace "$INPUT_ENVIRONMENT" \
             --create-namespace \
-            --set image.repository=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }} \
+            --set "image.repository=$REGISTRY/$IMAGE_NAME" \
             --set image.tag=${{ github.sha }} \
-            --set ingress.host=microservice-${{ github.event.inputs.environment || 'staging' }}.example.com \
+            --set "ingress.host=microservice-$INPUT_ENVIRONMENT.example.com" \
             --wait
       
       - name: Verify Deployment
+        env:
+          INPUT_ENVIRONMENT: ${{ github.event.inputs.environment || 'staging' }}
         run: |
           kubectl rollout status deployment/microservice \
-            -n ${{ github.event.inputs.environment || 'staging' }} \
+            -n "$INPUT_ENVIRONMENT" \
             --timeout=5m
       
       - name: Run Smoke Tests
+        env:
+          INPUT_ENVIRONMENT: ${{ github.event.inputs.environment || 'staging' }}
         run: |
-          SERVICE_URL=$(kubectl get ingress microservice -n ${{ github.event.inputs.environment || 'staging' }} -o jsonpath='{.spec.rules[0].host}')
+          SERVICE_URL=$(kubectl get ingress microservice -n "$INPUT_ENVIRONMENT" -o jsonpath='{.spec.rules[0].host}')
           curl -f https://$SERVICE_URL/health || exit 1

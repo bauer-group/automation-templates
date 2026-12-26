@@ -132,24 +132,32 @@ jobs:
     
     steps:
       - name: 📊 Generate Pipeline Summary
+        env:
+          NEEDS_SECURITY_SCAN_SECURITY_SCORE: ${{ needs.security-scan.outputs.security-score || 'N/A' }}
+          NEEDS_LICENSE_COMPLIANCE_COMPLIANCE_STATUS: ${{ needs.license-compliance.outputs.compliance-status || 'N/A' }}
+          RELEASE_CREATED_OR_FALSE: ${{ needs.release.outputs.release-created || 'false' }}
+          NEEDS_ARTIFACTS_ARTIFACTS_GENERATED: ${{ needs.artifacts.outputs.artifacts-generated || 'false' }}
+          NEEDS_RELEASE_RELEASE_CREATED: ${{ needs.release.outputs.release-created }}
+          NEEDS_RELEASE_VERSION: ${{ needs.release.outputs.version }}
+          NEEDS_RELEASE_TAG_NAME: ${{ needs.release.outputs.tag-name }}
         run: |
           echo "### 🔄 CI/CD Pipeline Summary" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "| Component | Status | Details |" >> "$GITHUB_STEP_SUMMARY"
           echo "|-----------|--------|---------|" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Security Scan** | ${{ needs.security-scan.result == 'success' && '✅ PASS' || '❌ FAIL' }} | Score: ${{ needs.security-scan.outputs.security-score || 'N/A' }}/100 |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **License Compliance** | ${{ needs.license-compliance.result == 'success' && '✅ PASS' || '❌ FAIL' }} | Status: ${{ needs.license-compliance.outputs.compliance-status || 'N/A' }} |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Release Management** | ${{ needs.release.result == 'success' && '✅ PASS' || '❌ FAIL' }} | Created: ${{ needs.release.outputs.release-created || 'false' }} |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Artifact Generation** | ${{ needs.artifacts.result == 'success' && '✅ PASS' || needs.artifacts.result == 'skipped' && '⏭️ SKIP' || '❌ FAIL' }} | Generated: ${{ needs.artifacts.outputs.artifacts-generated || 'false' }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Security Scan** | ${{ needs.security-scan.result == 'success' && '✅ PASS' || '❌ FAIL' }} | Score: $NEEDS_SECURITY_SCAN_SECURITY_SCORE/100 |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **License Compliance** | ${{ needs.license-compliance.result == 'success' && '✅ PASS' || '❌ FAIL' }} | Status: $NEEDS_LICENSE_COMPLIANCE_COMPLIANCE_STATUS |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Release Management** | ${{ needs.release.result == 'success' && '✅ PASS' || '❌ FAIL' }} | Created: $RELEASE_CREATED_OR_FALSE |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Artifact Generation** | ${{ needs.artifacts.result == 'success' && '✅ PASS' || needs.artifacts.result == 'skipped' && '⏭️ SKIP' || '❌ FAIL' }} | Generated: $NEEDS_ARTIFACTS_ARTIFACTS_GENERATED |" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           
-          if [ "${{ needs.release.outputs.release-created }}" = "true" ]; then
-            echo "🎉 **Release ${{ needs.release.outputs.version }} created successfully!**" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$NEEDS_RELEASE_RELEASE_CREATED" = "true" ]; then
+            echo "🎉 **Release $NEEDS_RELEASE_VERSION created successfully!**" >> "$GITHUB_STEP_SUMMARY"
             echo "" >> "$GITHUB_STEP_SUMMARY"
             echo "**Release Details:**" >> "$GITHUB_STEP_SUMMARY"
-            echo "- Version: ${{ needs.release.outputs.version }}" >> "$GITHUB_STEP_SUMMARY"
-            echo "- Tag: ${{ needs.release.outputs.tag-name }}" >> "$GITHUB_STEP_SUMMARY"
-            echo "- URL: ${{ github.server_url }}/${{ github.repository }}/releases/tag/${{ needs.release.outputs.tag-name }}" >> "$GITHUB_STEP_SUMMARY"
+            echo "- Version: $NEEDS_RELEASE_VERSION" >> "$GITHUB_STEP_SUMMARY"
+            echo "- Tag: $NEEDS_RELEASE_TAG_NAME" >> "$GITHUB_STEP_SUMMARY"
+            echo "- URL: ${{ github.server_url }}/${{ github.repository }}/releases/tag/$NEEDS_RELEASE_TAG_NAME" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "ℹ️ **No release created.** This usually means no releasable changes were found." >> "$GITHUB_STEP_SUMMARY"
           fi

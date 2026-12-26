@@ -188,17 +188,20 @@ jobs:
           INPUT_TEMPLATE_PATH: ${{ inputs.template-path || 'docs/README.template.MD' }}
           INPUT_OUTPUT_PATH: ${{ inputs.output-path || 'README.MD' }}
           INPUT_CUSTOM_VERSION_DISPLAY: ${{ inputs.custom-version || 'auto' }}
+          README_RESULT: ${{ needs.generate-readme.outputs.readme_updated && '✅ Updated' || '⏭️ No changes' }}
+          COMMIT_RESULT: ${{ github.event_name != 'pull_request' && needs.generate-readme.outputs.changes_detected == 'true' && '✅ Committed' || '⏭️ Skipped' }}
+          NEEDS_GENERATE_README_README_UPDATED: ${{ needs.generate-readme.outputs.readme_updated }}
         run: |
           echo "### 📄 README Generation Summary" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "| Component | Status |" >> "$GITHUB_STEP_SUMMARY"
           echo "|-----------|--------|" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Generation** | ${{ needs.generate-readme.outputs.readme_updated && '✅ Updated' || '⏭️ No changes' }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Generation** | $README_RESULT |" >> "$GITHUB_STEP_SUMMARY"
           echo "| **Validation** | ${{ job.status == 'success' && '✅ Passed' || '❌ Failed' }} |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Auto-commit** | ${{ github.event_name != 'pull_request' && needs.generate-readme.outputs.changes_detected == 'true' && '✅ Committed' || '⏭️ Skipped' }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Auto-commit** | $COMMIT_RESULT |" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           
-          if [ "${{ needs.generate-readme.outputs.readme_updated }}" = "true" ]; then
+          if [ "$NEEDS_GENERATE_README_README_UPDATED" = "true" ]; then
             echo "🎉 **README successfully generated and updated!**" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "ℹ️ **No updates needed - README is up to date**" >> "$GITHUB_STEP_SUMMARY"

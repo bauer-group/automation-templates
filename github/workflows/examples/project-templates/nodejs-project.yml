@@ -160,10 +160,12 @@ jobs:
         run: npm run coverage || echo "Coverage script not available"
 
       - name: 📦 Prepare NPM Package
+        env:
+          NEEDS_RELEASE_VERSION: ${{ needs.release.outputs.version }}
         run: |
           # Ensure version in package.json matches release
-          VERSION="${{ needs.release.outputs.version }}"
-          npm version $VERSION --no-git-tag-version
+          VERSION="$NEEDS_RELEASE_VERSION"
+          npm version "$VERSION" --no-git-tag-version
           
           # Create tarball for inspection
           npm pack
@@ -200,6 +202,11 @@ jobs:
     
     steps:
       - name: 📊 Generate Node.js Summary
+        env:
+          NEEDS_RELEASE_RELEASE_CREATED: ${{ needs.release.outputs.release-created }}
+          NEEDS_RELEASE_VERSION: ${{ needs.release.outputs.version }}
+          NEEDS_RELEASE_TAG_NAME: ${{ needs.release.outputs.tag-name }}
+          EVENT_REPOSITORY_NAME: ${{ github.event.repository.name }}
         run: |
           echo "### 📦 Node.js Project Pipeline Summary" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
@@ -212,20 +219,20 @@ jobs:
           echo "| **Tests** | ${{ needs.test.result == 'success' && '✅ PASS' || '❌ FAIL' }} | Multi-version testing |" >> "$GITHUB_STEP_SUMMARY"
           echo "| **Security Scan** | ${{ needs.security-scan.result == 'success' && '✅ PASS' || '❌ FAIL' }} | Dependencies & code |" >> "$GITHUB_STEP_SUMMARY"
           echo "| **License Check** | ${{ needs.license-compliance.result == 'success' && '✅ PASS' || '❌ FAIL' }} | NPM packages |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Release** | ${{ needs.release.result == 'success' && '✅ PASS' || '❌ FAIL' }} | Created: ${{ needs.release.outputs.release-created }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Release** | ${{ needs.release.result == 'success' && '✅ PASS' || '❌ FAIL' }} | Created: $NEEDS_RELEASE_RELEASE_CREATED |" >> "$GITHUB_STEP_SUMMARY"
           echo "| **Build & Publish** | ${{ needs.build-and-publish.result == 'success' && '✅ PASS' || needs.build-and-publish.result == 'skipped' && '⏭️ SKIP' || '❌ FAIL' }} | NPM: ${{ inputs.npm-publish && 'Published' || 'Skipped' }} |" >> "$GITHUB_STEP_SUMMARY"
           echo "| **Artifacts** | ${{ needs.artifacts.result == 'success' && '✅ PASS' || needs.artifacts.result == 'skipped' && '⏭️ SKIP' || '❌ FAIL' }} | Release assets |" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           
-          if [ "${{ needs.release.outputs.release-created }}" = "true" ]; then
-            echo "🎉 **Node.js Release ${{ needs.release.outputs.version }} Successfully Created!**" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$NEEDS_RELEASE_RELEASE_CREATED" = "true" ]; then
+            echo "🎉 **Node.js Release $NEEDS_RELEASE_VERSION Successfully Created!**" >> "$GITHUB_STEP_SUMMARY"
             echo "" >> "$GITHUB_STEP_SUMMARY"
             echo "**Release Information:**" >> "$GITHUB_STEP_SUMMARY"
-            echo "- **Version:** ${{ needs.release.outputs.version }}" >> "$GITHUB_STEP_SUMMARY"
-            echo "- **GitHub Release:** ${{ github.server_url }}/${{ github.repository }}/releases/tag/${{ needs.release.outputs.tag-name }}" >> "$GITHUB_STEP_SUMMARY"
+            echo "- **Version:** $NEEDS_RELEASE_VERSION" >> "$GITHUB_STEP_SUMMARY"
+            echo "- **GitHub Release:** ${{ github.server_url }}/${{ github.repository }}/releases/tag/$NEEDS_RELEASE_TAG_NAME" >> "$GITHUB_STEP_SUMMARY"
             
             if [ "${{ inputs.npm-publish }}" = "true" ]; then
-              echo "- **NPM Package:** \`npm install ${{ github.event.repository.name }}@${{ needs.release.outputs.version }}\`" >> "$GITHUB_STEP_SUMMARY"
+              echo "- **NPM Package:** \`npm install $EVENT_REPOSITORY_NAME@$NEEDS_RELEASE_VERSION\`" >> "$GITHUB_STEP_SUMMARY"
             else
               echo "- **NPM Publishing:** Skipped (enable with workflow_dispatch input)" >> "$GITHUB_STEP_SUMMARY"
             fi

@@ -71,6 +71,9 @@ jobs:
     if: github.event_name != 'pull_request'
     steps:
       - name: Verify Manifest
+        env:
+          NEEDS_DOCKER_BUILD_IMAGE_URL: ${{ needs.docker-build.outputs.image-url }}
+          NEEDS_DOCKER_BUILD_IMAGE_DIGEST: ${{ needs.docker-build.outputs.image-digest }}
         run: |
           echo "## Multi-Platform Build Summary" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
@@ -80,5 +83,5 @@ jobs:
           echo "- linux/arm/v7" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "### Image" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **URL:** \`${{ needs.docker-build.outputs.image-url }}\`" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Digest:** \`${{ needs.docker-build.outputs.image-digest }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **URL:** \`$NEEDS_DOCKER_BUILD_IMAGE_URL\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Digest:** \`$NEEDS_DOCKER_BUILD_IMAGE_DIGEST\`" >> "$GITHUB_STEP_SUMMARY"

@@ -208,6 +208,7 @@ jobs:
           # A git ref is attacker-chosen: branch names may contain $ ` ; | & ( ).
           # It therefore travels through the environment, never the script body.
           GIT_REF_NAME: ${{ github.ref_name }}
+          INPUT_TARGET: ${{ inputs.target || 'esp32s3' }}
         run: |
           VERSION="$GIT_REF_NAME"
 
@@ -218,7 +219,7 @@ jobs:
           - **Version**: ${VERSION}
           - **Date**: $(date -u +"%Y-%m-%d %H:%M:%S UTC")
           - **Commit**: ${{ github.sha }}
-          - **Target**: ${{ inputs.target || 'esp32s3' }}
+          - **Target**: $INPUT_TARGET
 
           ## Security Features
           - **Secure Boot**: Enabled (v2)

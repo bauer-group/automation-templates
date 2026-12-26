@@ -120,6 +120,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: 📊 Generate Summary
+        env:
+          VALIDATE_COMPOSE_RESULT: ${{ needs.validate-compose.outputs.valid == 'true' && '✅ Valid' || '❌ Invalid' }}
+          NEEDS_VALIDATE_COMPOSE_SERVICE_COUNT: ${{ needs.validate-compose.outputs.service-count }}
+          VALIDATE_SCRIPTS_RESULT: ${{ needs.validate-scripts.outputs.passed == 'true' && '✅ Passed' || '❌ Failed' }}
+          NEEDS_VALIDATE_SCRIPTS_FILES_CHECKED: ${{ needs.validate-scripts.outputs.files-checked }}
+          NEEDS_VALIDATE_SCRIPTS_ISSUES_FOUND: ${{ needs.validate-scripts.outputs.issues-found }}
         run: |
           echo "## 🚀 Release Pipeline Summary" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
@@ -127,8 +133,8 @@ jobs:
           echo "### Validation Results" >> "$GITHUB_STEP_SUMMARY"
           echo "| Check | Status | Details |" >> "$GITHUB_STEP_SUMMARY"
           echo "|-------|--------|---------|" >> "$GITHUB_STEP_SUMMARY"
-          echo "| Docker Compose | ${{ needs.validate-compose.outputs.valid == 'true' && '✅ Valid' || '❌ Invalid' }} | ${{ needs.validate-compose.outputs.service-count }} services |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| Shell Scripts | ${{ needs.validate-scripts.outputs.passed == 'true' && '✅ Passed' || '❌ Failed' }} | ${{ needs.validate-scripts.outputs.files-checked }} files, ${{ needs.validate-scripts.outputs.issues-found }} issues |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Docker Compose | $VALIDATE_COMPOSE_RESULT | $NEEDS_VALIDATE_COMPOSE_SERVICE_COUNT services |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Shell Scripts | $VALIDATE_SCRIPTS_RESULT | $NEEDS_VALIDATE_SCRIPTS_FILES_CHECKED files, $NEEDS_VALIDATE_SCRIPTS_ISSUES_FOUND issues |" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
 
           if [ "${{ needs.release.result }}" = "success" ]; then

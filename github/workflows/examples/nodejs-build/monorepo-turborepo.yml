@@ -155,8 +155,11 @@ jobs:
           path: .
       
       - name: Deploy ${{ matrix.app.name }}
+        env:
+          MATRIX_APP_NAME: ${{ matrix.app.name }}
+          MATRIX_APP_DEPLOY: ${{ matrix.app.deploy }}
         run: |
-          echo "Deploying ${{ matrix.app.name }} to ${{ matrix.app.deploy }}"
+          echo "Deploying $MATRIX_APP_NAME to $MATRIX_APP_DEPLOY"
           # Add deployment logic based on matrix.app.deploy
   
   e2e-tests:

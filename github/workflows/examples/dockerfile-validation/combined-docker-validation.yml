@@ -57,29 +57,38 @@ jobs:
     if: always()
     steps:
       - name: 📊 Generate Summary
+        env:
+          NEEDS_DOCKERFILE_LINT_PASSED: ${{ needs.dockerfile-lint.outputs.passed }}
+          NEEDS_DOCKERFILE_LINT_FILES_CHECKED: ${{ needs.dockerfile-lint.outputs.files-checked }}
+          NEEDS_DOCKERFILE_LINT_ISSUES_FOUND: ${{ needs.dockerfile-lint.outputs.issues-found }}
+          NEEDS_COMPOSE_VALIDATE_VALID: ${{ needs.compose-validate.outputs.valid }}
+          NEEDS_COMPOSE_VALIDATE_SERVICE_COUNT: ${{ needs.compose-validate.outputs.service-count }}
+          NEEDS_SHELLCHECK_PASSED: ${{ needs.shellcheck.outputs.passed }}
+          NEEDS_SHELLCHECK_FILES_CHECKED: ${{ needs.shellcheck.outputs.files-checked }}
+          NEEDS_SHELLCHECK_ISSUES_FOUND: ${{ needs.shellcheck.outputs.issues-found }}
         run: |
           echo "## 🐳 Docker Validation Summary" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
 
           # Hadolint
-          if [ "${{ needs.dockerfile-lint.outputs.passed }}" = "true" ]; then
-            echo "✅ **Hadolint** - ${{ needs.dockerfile-lint.outputs.files-checked }} files checked" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$NEEDS_DOCKERFILE_LINT_PASSED" = "true" ]; then
+            echo "✅ **Hadolint** - $NEEDS_DOCKERFILE_LINT_FILES_CHECKED files checked" >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "❌ **Hadolint** - ${{ needs.dockerfile-lint.outputs.issues-found }} issues found" >> "$GITHUB_STEP_SUMMARY"
+            echo "❌ **Hadolint** - $NEEDS_DOCKERFILE_LINT_ISSUES_FOUND issues found" >> "$GITHUB_STEP_SUMMARY"
           fi
 
           # Compose
-          if [ "${{ needs.compose-validate.outputs.valid }}" = "true" ]; then
-            echo "✅ **Docker Compose** - ${{ needs.compose-validate.outputs.service-count }} services validated" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$NEEDS_COMPOSE_VALIDATE_VALID" = "true" ]; then
+            echo "✅ **Docker Compose** - $NEEDS_COMPOSE_VALIDATE_SERVICE_COUNT services validated" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "❌ **Docker Compose** - Invalid configuration" >> "$GITHUB_STEP_SUMMARY"
           fi
 
           # ShellCheck
-          if [ "${{ needs.shellcheck.outputs.passed }}" = "true" ]; then
-            echo "✅ **ShellCheck** - ${{ needs.shellcheck.outputs.files-checked }} scripts checked" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$NEEDS_SHELLCHECK_PASSED" = "true" ]; then
+            echo "✅ **ShellCheck** - $NEEDS_SHELLCHECK_FILES_CHECKED scripts checked" >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "❌ **ShellCheck** - ${{ needs.shellcheck.outputs.issues-found }} issues found" >> "$GITHUB_STEP_SUMMARY"
+            echo "❌ **ShellCheck** - $NEEDS_SHELLCHECK_ISSUES_FOUND issues found" >> "$GITHUB_STEP_SUMMARY"
           fi
 
           echo "" >> "$GITHUB_STEP_SUMMARY"
@@ -87,9 +96,9 @@ jobs:
           echo "" >> "$GITHUB_STEP_SUMMARY"
 
           # Overall Status
-          if [ "${{ needs.dockerfile-lint.outputs.passed }}" = "true" ] && \
-             [ "${{ needs.compose-validate.outputs.valid }}" = "true" ] && \
-             [ "${{ needs.shellcheck.outputs.passed }}" = "true" ]; then
+          if [ "$NEEDS_DOCKERFILE_LINT_PASSED" = "true" ] && \
+             [ "$NEEDS_COMPOSE_VALIDATE_VALID" = "true" ] && \
+             [ "$NEEDS_SHELLCHECK_PASSED" = "true" ]; then
             echo "### ✅ All validations passed!" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "### ⚠️ Some validations failed - please review above" >> "$GITHUB_STEP_SUMMARY"

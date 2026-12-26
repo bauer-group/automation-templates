@@ -159,9 +159,16 @@ jobs:
           # A git ref is attacker-chosen: branch names may contain $ ` ; | & ( ).
           # It therefore travels through the environment, never the script body.
           GIT_REF_NAME: ${{ github.ref_name }}
+          NEEDS_SECURITY_ANALYSIS_SECURITY_SCORE: ${{ needs.security-analysis.outputs.security-score }}
+          NEEDS_COMPLIANCE_CHECK_COMPLIANCE_STATUS: ${{ needs.compliance-check.outputs.compliance-status }}
+          NEEDS_SECURITY_ANALYSIS_SECRETS_FOUND: ${{ needs.security-analysis.outputs.secrets-found }}
+          NEEDS_SECURITY_ANALYSIS_VULNERABILITIES_FOUND: ${{ needs.security-analysis.outputs.vulnerabilities-found }}
         run: |
-          SECURITY_SCORE="${{ needs.security-analysis.outputs.security-score }}"
-          COMPLIANCE_STATUS="${{ needs.compliance-check.outputs.compliance-status }}"
+          SECURITY_SCORE="$NEEDS_SECURITY_ANALYSIS_SECURITY_SCORE"
+          # Only a number may reach the arithmetic below: bash evaluates text there.
+          SCORE="$SECURITY_SCORE"
+          [[ "$SCORE" =~ ^[0-9]+$ ]] || SCORE=0
+          COMPLIANCE_STATUS="$NEEDS_COMPLIANCE_CHECK_COMPLIANCE_STATUS"
           
           echo "### 🛡️ Security Monitoring Report" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
@@ -172,21 +179,21 @@ jobs:
           
           echo "| Security Metric | Value | Status |" >> "$GITHUB_STEP_SUMMARY"
           echo "|----------------|--------|--------|" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Security Score** | $SECURITY_SCORE/100 | $([[ $SECURITY_SCORE -ge 95 ]] && echo "🟢 Excellent" || [[ $SECURITY_SCORE -ge 80 ]] && echo "🟡 Good" || echo "🔴 Needs Attention") |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Security Score** | $SECURITY_SCORE/100 | $([[ $SCORE -ge 95 ]] && echo "🟢 Excellent" || [[ $SCORE -ge 80 ]] && echo "🟡 Good" || echo "🔴 Needs Attention") |" >> "$GITHUB_STEP_SUMMARY"
           echo "| **License Compliance** | $COMPLIANCE_STATUS | $([[ '$COMPLIANCE_STATUS' == 'pass' ]] && echo "🟢 Compliant" || echo "🔴 Issues Found") |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Secrets Found** | ${{ needs.security-analysis.outputs.secrets-found }} | $([[ '${{ needs.security-analysis.outputs.secrets-found }}' == 'false' ]] && echo "🟢 Clean" || echo "🔴 Found") |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Vulnerabilities** | ${{ needs.security-analysis.outputs.vulnerabilities-found }} | $([[ '${{ needs.security-analysis.outputs.vulnerabilities-found }}' == 'false' ]] && echo "🟢 Clean" || echo "🔴 Found") |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Secrets Found** | $NEEDS_SECURITY_ANALYSIS_SECRETS_FOUND | $([[ "$NEEDS_SECURITY_ANALYSIS_SECRETS_FOUND" == 'false' ]] && echo "🟢 Clean" || echo "🔴 Found") |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Vulnerabilities** | $NEEDS_SECURITY_ANALYSIS_VULNERABILITIES_FOUND | $([[ "$NEEDS_SECURITY_ANALYSIS_VULNERABILITIES_FOUND" == 'false' ]] && echo "🟢 Clean" || echo "🔴 Found") |" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           
           # Generate security recommendations
           echo "### 🔧 Security Recommendations" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           
-          if [[ $SECURITY_SCORE -lt 95 ]]; then
+          if [[ $SCORE -lt 95 ]]; then
             echo "- 🔍 **Review security scan results** and address findings" >> "$GITHUB_STEP_SUMMARY"
           fi
           
-          if [[ '${{ needs.security-analysis.outputs.secrets-found }}' == 'true' ]]; then
+          if [[ "$NEEDS_SECURITY_ANALYSIS_SECRETS_FOUND" == 'true' ]]; then
             echo "- 🚨 **Immediate Action:** Secrets detected - rotate credentials immediately" >> "$GITHUB_STEP_SUMMARY"
           fi
           
@@ -199,10 +206,13 @@ jobs:
 
       - name: 📢 Security Alert Notification
         if: needs.security-analysis.outputs.secrets-found == 'true' || needs.security-analysis.outputs.security-score < 80
+        env:
+          NEEDS_SECURITY_ANALYSIS_SECURITY_SCORE: ${{ needs.security-analysis.outputs.security-score }}
+          NEEDS_SECURITY_ANALYSIS_SECRETS_FOUND: ${{ needs.security-analysis.outputs.secrets-found }}
         run: |
           echo "🚨 SECURITY ALERT: Critical security issues detected!"
-          echo "Security Score: ${{ needs.security-analysis.outputs.security-score }}/100"
-          echo "Secrets Found: ${{ needs.security-analysis.outputs.secrets-found }}"
+          echo "Security Score: $NEEDS_SECURITY_ANALYSIS_SECURITY_SCORE/100"
+          echo "Secrets Found: $NEEDS_SECURITY_ANALYSIS_SECRETS_FOUND"
           echo "Immediate review and action required."
           
           # In a real environment, you might want to:

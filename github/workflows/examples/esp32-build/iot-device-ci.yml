@@ -149,11 +149,12 @@ jobs:
           OTA_SERVER_URL: ${{ vars.OTA_SERVER_URL }}
           OTA_API_KEY: ${{ secrets.OTA_API_KEY }}
           GIT_REF_NAME: ${{ github.ref_name }}
+          MATRIX_TARGET: ${{ matrix.target }}
         run: |
           VERSION="$GIT_REF_NAME"
           VERSION="${VERSION#v}"
 
-          echo "Deploying firmware for ${{ matrix.target }} version $VERSION"
+          echo "Deploying firmware for $MATRIX_TARGET version $VERSION"
 
           # Find the firmware binary
           FIRMWARE_FILE=$(find firmware -name "*.bin" -type f | head -1)
@@ -168,7 +169,7 @@ jobs:
             -H "Authorization: Bearer ${OTA_API_KEY}" \
             -H "Content-Type: multipart/form-data" \
             -F "firmware=@${FIRMWARE_FILE}" \
-            -F "target=${{ matrix.target }}" \
+            -F "target=$MATRIX_TARGET" \
             -F "version=${VERSION}" \
             -F "channel=stable"
 

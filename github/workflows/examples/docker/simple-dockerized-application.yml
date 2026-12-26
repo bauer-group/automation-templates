@@ -108,19 +108,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Generate Summary
+        env:
+          NEEDS_DOCKER_BUILD_IMAGE_PUSHED: ${{ needs.docker-build.outputs.image-pushed }}
+          NEEDS_DOCKER_BUILD_IMAGE_URL: ${{ needs.docker-build.outputs.image-url }}
+          NEEDS_DOCKER_BUILD_IMAGE_DIGEST: ${{ needs.docker-build.outputs.image-digest }}
+          NEEDS_DOCKER_BUILD_SECURITY_SCAN_PASSED: ${{ needs.docker-build.outputs.security-scan-passed }}
         run: |
           echo "## 🐳 Docker Build Summary" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
 
-          if [ "${{ needs.docker-build.outputs.image-pushed }}" = "true" ]; then
+          if [ "$NEEDS_DOCKER_BUILD_IMAGE_PUSHED" = "true" ]; then
             echo "✅ **Image pushed successfully**" >> "$GITHUB_STEP_SUMMARY"
             echo "" >> "$GITHUB_STEP_SUMMARY"
             echo "| Property | Value |" >> "$GITHUB_STEP_SUMMARY"
             echo "|----------|-------|" >> "$GITHUB_STEP_SUMMARY"
-            echo "| Image | \`${{ needs.docker-build.outputs.image-url }}\` |" >> "$GITHUB_STEP_SUMMARY"
-            echo "| Digest | \`${{ needs.docker-build.outputs.image-digest }}\` |" >> "$GITHUB_STEP_SUMMARY"
+            echo "| Image | \`$NEEDS_DOCKER_BUILD_IMAGE_URL\` |" >> "$GITHUB_STEP_SUMMARY"
+            echo "| Digest | \`$NEEDS_DOCKER_BUILD_IMAGE_DIGEST\` |" >> "$GITHUB_STEP_SUMMARY"
             echo "| Security Scan | ✅ Passed |" >> "$GITHUB_STEP_SUMMARY"
-          elif [ "${{ needs.docker-build.outputs.security-scan-passed }}" = "false" ]; then
+          elif [ "$NEEDS_DOCKER_BUILD_SECURITY_SCAN_PASSED" = "false" ]; then
             echo "❌ **Image NOT pushed - Security scan failed**" >> "$GITHUB_STEP_SUMMARY"
             echo "" >> "$GITHUB_STEP_SUMMARY"
             echo "Vulnerabilities above the threshold were found." >> "$GITHUB_STEP_SUMMARY"

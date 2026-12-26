@@ -108,6 +108,8 @@ jobs:
     if: always()
     steps:
       - name: Generate Security Report
+        env:
+          NEEDS_DOCKER_BUILD_IMAGE_DIGEST: ${{ needs.docker-build.outputs.image-digest }}
         run: |
           echo "## Security Scan Results" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
@@ -119,7 +121,7 @@ jobs:
           echo "- **SBOM Generated:** Yes (CycloneDX)" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "### Image Details" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Digest:** \`${{ needs.docker-build.outputs.image-digest }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Digest:** \`$NEEDS_DOCKER_BUILD_IMAGE_DIGEST\`" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Notify Security Team
         if: failure()

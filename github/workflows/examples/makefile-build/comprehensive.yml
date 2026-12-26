@@ -55,9 +55,11 @@ jobs:
       
       - name: 📝 Determine Version
         id: version
+        env:
+          EVENT_RELEASE_TAG_NAME: ${{ github.event.release.tag_name }}
         run: |
           if [ "${{ github.event_name }}" = "release" ]; then
-            echo "version=${{ github.event.release.tag_name }}" >> "$GITHUB_OUTPUT"
+            echo "version=$EVENT_RELEASE_TAG_NAME" >> "$GITHUB_OUTPUT"
           else
             echo "version=${{ github.sha }}" >> "$GITHUB_OUTPUT"
           fi
@@ -162,14 +164,18 @@ jobs:
           fetch-depth: 0
       
       - name: 🔧 Setup Compiler Environment
+        env:
+          MATRIX_CC: ${{ matrix.cc }}
+          MATRIX_CXX: ${{ matrix.cxx }}
+          MATRIX_CONFIG: ${{ matrix.config }}
         run: |
-          export CC=${{ matrix.cc }}
-          export CXX=${{ matrix.cxx }}
-          echo "CC=${{ matrix.cc }}" >> "$GITHUB_ENV"
-          echo "CXX=${{ matrix.cxx }}" >> "$GITHUB_ENV"
+          export CC="$MATRIX_CC"
+          export CXX="$MATRIX_CXX"
+          echo "CC=$MATRIX_CC" >> "$GITHUB_ENV"
+          echo "CXX=$MATRIX_CXX" >> "$GITHUB_ENV"
           
           # Set build-specific flags
-          if [ "${{ matrix.config }}" = "debug" ]; then
+          if [ "$MATRIX_CONFIG" = "debug" ]; then
             echo "CFLAGS=-O0 -g3 -Wall -Wextra -DDEBUG" >> "$GITHUB_ENV"
             echo "CXXFLAGS=-O0 -g3 -Wall -Wextra -DDEBUG" >> "$GITHUB_ENV"
           else
@@ -413,6 +419,8 @@ jobs:
           # A git ref is attacker-chosen: branch names may contain $ ` ; | & ( ).
           # It therefore travels through the environment, never the script body.
           GIT_REF_NAME: ${{ github.ref_name }}
+          NEEDS_PRE_FLIGHT_VERSION: ${{ needs.pre-flight.outputs.version }}
+          NEEDS_PRE_FLIGHT_SHOULD_BUILD: ${{ needs.pre-flight.outputs.should-build }}
         run: |
           cat >> "$GITHUB_STEP_SUMMARY" << EOF
           # 🚀 Comprehensive Build Summary
@@ -421,12 +429,12 @@ jobs:
           - **Trigger:** ${{ github.event_name }}
           - **Branch/Tag:** "$GIT_REF_NAME"
           - **Commit:** \`${{ github.sha }}\`
-          - **Version:** ${{ needs.pre-flight.outputs.version }}
+          - **Version:** $NEEDS_PRE_FLIGHT_VERSION
           
           ## Pipeline Results
           | Stage | Status | Details |
           |-------|--------|---------|
-          | 🔍 Pre-flight | ${{ needs.pre-flight.result }} | Code changes: ${{ needs.pre-flight.outputs.should-build }} |
+          | 🔍 Pre-flight | ${{ needs.pre-flight.result }} | Code changes: $NEEDS_PRE_FLIGHT_SHOULD_BUILD |
           | 🛡️ Security & Compliance | ${{ needs.security-compliance.result }} | Security scan completed |
           | 🌐 Multi-Platform Build | ${{ needs.build-matrix.result }} | Matrix build across platforms |
           | 🔍 Code Quality | ${{ needs.code-quality.result }} | Static analysis completed |

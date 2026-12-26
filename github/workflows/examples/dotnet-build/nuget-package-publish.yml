@@ -70,9 +70,11 @@ jobs:
           dotnet-version: '8.0.x'
       
       - name: Publish to GitHub Packages
+        env:
+          SECRET_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           dotnet nuget push packages/*.nupkg \
-            --api-key ${{ secrets.GITHUB_TOKEN }} \
+            --api-key "$SECRET_GITHUB_TOKEN" \
             --source https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json \
             --skip-duplicate
   

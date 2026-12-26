@@ -100,13 +100,18 @@ jobs:
 
     steps:
       - name: 📊 Build Summary
+        env:
+          NEEDS_BUILD_AND_RELEASE_PLUGIN_VERSION: ${{ needs.build-and-release.outputs.plugin-version }}
+          NEEDS_BUILD_AND_RELEASE_ZIP_FILENAME: ${{ needs.build-and-release.outputs.zip-filename }}
+          NEEDS_BUILD_AND_RELEASE_STORE_UPLOADED: ${{ needs.build-and-release.outputs.store-uploaded }}
+          NEEDS_BUILD_AND_RELEASE_RELEASE_CREATED: ${{ needs.build-and-release.outputs.release-created }}
         run: |
           if [ "${{ needs.build-and-release.result }}" == "success" ]; then
             echo "✅ Plugin build and release successful!"
-            echo "Version: ${{ needs.build-and-release.outputs.plugin-version }}"
-            echo "Zip: ${{ needs.build-and-release.outputs.zip-filename }}"
-            echo "Store Upload: ${{ needs.build-and-release.outputs.store-uploaded }}"
-            echo "Release: ${{ needs.build-and-release.outputs.release-created }}"
+            echo "Version: $NEEDS_BUILD_AND_RELEASE_PLUGIN_VERSION"
+            echo "Zip: $NEEDS_BUILD_AND_RELEASE_ZIP_FILENAME"
+            echo "Store Upload: $NEEDS_BUILD_AND_RELEASE_STORE_UPLOADED"
+            echo "Release: $NEEDS_BUILD_AND_RELEASE_RELEASE_CREATED"
           else
             echo "❌ Plugin build failed!"
             exit 1

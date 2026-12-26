@@ -132,15 +132,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Generate Security Report
+        env:
+          NEEDS_DOCKER_BUILD_IMAGE_URL: ${{ needs.docker-build.outputs.image-url }}
+          NEEDS_DOCKER_BUILD_IMAGE_DIGEST: ${{ needs.docker-build.outputs.image-digest }}
+          NEEDS_DOCKER_BUILD_SECURITY_REPORT: ${{ needs.docker-build.outputs.security-report }}
         run: |
           echo "## Enterprise Security Report" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "### Build Status: ${{ needs.docker-build.result }}" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "### Image Details" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Image URL:** \`${{ needs.docker-build.outputs.image-url }}\`" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Digest:** \`${{ needs.docker-build.outputs.image-digest }}\`" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Security Report:** ${{ needs.docker-build.outputs.security-report }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Image URL:** \`$NEEDS_DOCKER_BUILD_IMAGE_URL\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Digest:** \`$NEEDS_DOCKER_BUILD_IMAGE_DIGEST\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Security Report:** $NEEDS_DOCKER_BUILD_SECURITY_REPORT" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Notify Security Team
         if: failure()

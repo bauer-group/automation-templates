@@ -91,19 +91,24 @@ jobs:
 
     steps:
       - name: Build Results Summary
+        env:
+          NEEDS_DOCKER_BUILD_IMAGE_URL: ${{ needs.docker-build.outputs.image-url }}
+          NEEDS_DOCKER_BUILD_IMAGE_DIGEST: ${{ needs.docker-build.outputs.image-digest }}
+          NEEDS_DOCKER_BUILD_SECURITY_SCAN_PASSED: ${{ needs.docker-build.outputs.security-scan-passed }}
+          NEEDS_DOCKER_BUILD_IMAGE_PUSHED: ${{ needs.docker-build.outputs.image-pushed }}
         run: |
           echo "## Docker Hub Build Summary" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "### Image Information" >> "$GITHUB_STEP_SUMMARY"
           echo "- **Registry:** Docker Hub (docker.io)" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Image URL:** \`${{ needs.docker-build.outputs.image-url }}\`" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Digest:** \`${{ needs.docker-build.outputs.image-digest }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Image URL:** \`$NEEDS_DOCKER_BUILD_IMAGE_URL\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Digest:** \`$NEEDS_DOCKER_BUILD_IMAGE_DIGEST\`" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
 
           echo "### Security Status" >> "$GITHUB_STEP_SUMMARY"
-          if [ "${{ needs.docker-build.outputs.security-scan-passed }}" = "true" ]; then
+          if [ "$NEEDS_DOCKER_BUILD_SECURITY_SCAN_PASSED" = "true" ]; then
             echo "✅ Security scan passed" >> "$GITHUB_STEP_SUMMARY"
-          elif [ "${{ needs.docker-build.outputs.security-scan-passed }}" = "false" ]; then
+          elif [ "$NEEDS_DOCKER_BUILD_SECURITY_SCAN_PASSED" = "false" ]; then
             echo "❌ Security scan failed - vulnerabilities found" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "⏭️ Security scan skipped" >> "$GITHUB_STEP_SUMMARY"
@@ -111,9 +116,9 @@ jobs:
           echo "" >> "$GITHUB_STEP_SUMMARY"
 
           echo "### Build Result" >> "$GITHUB_STEP_SUMMARY"
-          if [ "${{ needs.docker-build.outputs.image-pushed }}" = "true" ]; then
+          if [ "$NEEDS_DOCKER_BUILD_IMAGE_PUSHED" = "true" ]; then
             echo "✅ Image pushed successfully!" >> "$GITHUB_STEP_SUMMARY"
-          elif [ "${{ needs.docker-build.outputs.security-scan-passed }}" = "false" ]; then
+          elif [ "$NEEDS_DOCKER_BUILD_SECURITY_SCAN_PASSED" = "false" ]; then
             echo "❌ Image NOT pushed due to security vulnerabilities" >> "$GITHUB_STEP_SUMMARY"
           elif [ "${{ needs.docker-build.result }}" = "success" ]; then
             echo "ℹ️ Build completed (push skipped)" >> "$GITHUB_STEP_SUMMARY"

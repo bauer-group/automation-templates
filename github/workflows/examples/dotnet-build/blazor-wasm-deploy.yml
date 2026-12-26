@@ -62,8 +62,10 @@ jobs:
         uses: actions/configure-pages@v4
       
       - name: Fix base href
+        env:
+          EVENT_REPOSITORY_NAME: ${{ github.event.repository.name }}
         run: |
-          sed -i 's/<base href="\/" \/>/<base href="\/${{ github.event.repository.name }}\/" \/>/g' dist/index.html
+          sed -i 's/<base href="\/" \/>/<base href="\/'"$EVENT_REPOSITORY_NAME"'\/" \/>/g' dist/index.html
       
       - name: Add .nojekyll
         run: touch dist/.nojekyll

@@ -178,20 +178,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Generate Summary
+        env:
+          NEEDS_RELEASE_RELEASE_CREATED: ${{ needs.release.outputs.release-created }}
+          NEEDS_RELEASE_VERSION: ${{ needs.release.outputs.version }}
+          NEEDS_DOCKER_BUILD_RELEASE_IMAGE_PUSHED: ${{ needs.docker-build-release.outputs.image-pushed }}
         run: |
           echo "### 🚀 Release & Docker Build Pipeline" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
 
-          if [ "${{ needs.release.outputs.release-created }}" = "true" ]; then
-            echo "✅ **Release ${{ needs.release.outputs.version }} created successfully!**" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$NEEDS_RELEASE_RELEASE_CREATED" = "true" ]; then
+            echo "✅ **Release $NEEDS_RELEASE_VERSION created successfully!**" >> "$GITHUB_STEP_SUMMARY"
             echo "" >> "$GITHUB_STEP_SUMMARY"
 
             # Check if image was pushed
-            if [ "${{ needs.docker-build-release.outputs.image-pushed }}" = "true" ]; then
+            if [ "$NEEDS_DOCKER_BUILD_RELEASE_IMAGE_PUSHED" = "true" ]; then
               echo "| Registry | Tags |" >> "$GITHUB_STEP_SUMMARY"
               echo "|----------|------|" >> "$GITHUB_STEP_SUMMARY"
-              echo "| GHCR | \`${{ needs.release.outputs.version }}\`, \`latest\` |" >> "$GITHUB_STEP_SUMMARY"
-              echo "| Docker Hub | \`${{ needs.release.outputs.version }}\`, \`latest\` |" >> "$GITHUB_STEP_SUMMARY"
+              echo "| GHCR | \`$NEEDS_RELEASE_VERSION\`, \`latest\` |" >> "$GITHUB_STEP_SUMMARY"
+              echo "| Docker Hub | \`$NEEDS_RELEASE_VERSION\`, \`latest\` |" >> "$GITHUB_STEP_SUMMARY"
             else
               echo "⚠️ **Image was NOT pushed** (security scan may have failed)" >> "$GITHUB_STEP_SUMMARY"
               echo "" >> "$GITHUB_STEP_SUMMARY"

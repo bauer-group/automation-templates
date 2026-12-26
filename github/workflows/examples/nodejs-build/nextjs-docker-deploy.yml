@@ -131,6 +131,8 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       
       - name: Deploy to Kubernetes
+        env:
+          SECRET_KUBE_CONFIG: ${{ secrets.KUBE_CONFIG }}
         run: |
           # Install kubectl
           curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
@@ -138,12 +140,12 @@ jobs:
           sudo mv kubectl /usr/local/bin/
           
           # Configure kubectl
-          echo "${{ secrets.KUBE_CONFIG }}" | base64 -d > kubeconfig
+          echo "$SECRET_KUBE_CONFIG" | base64 -d > kubeconfig
           export KUBECONFIG=kubeconfig
           
           # Update deployment
           kubectl set image deployment/nextjs-app \
-            app=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }} \
+            "app=$REGISTRY/$IMAGE_NAME:${{ github.sha }}" \
             -n production
           
           # Wait for rollout

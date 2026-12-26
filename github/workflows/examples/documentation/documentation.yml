@@ -189,18 +189,21 @@ jobs:
           # It therefore travels through the environment, never the script body.
           GIT_REF_NAME: ${{ github.ref_name }}
           GIT_REF: ${{ github.ref }}
+          README_RESULT: ${{ needs.generate-documentation.outputs.readme_updated && '✅ Updated' || '⏭️ No changes' }}
+          VALIDATION_RESULT: ${{ needs.generate-documentation.outputs.validation_passed && '✅ Passed' || '❌ Failed' }}
+          NEEDS_GENERATE_DOCUMENTATION_README_UPDATED: ${{ needs.generate-documentation.outputs.readme_updated }}
         run: |
           echo "### 📄 Documentation Validation Summary" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "| Check | Status |" >> "$GITHUB_STEP_SUMMARY"
           echo "|-------|--------|" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **README Generated** | ${{ needs.generate-documentation.outputs.readme_updated && '✅ Updated' || '⏭️ No changes' }} |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Template Validation** | ${{ needs.generate-documentation.outputs.validation_passed && '✅ Passed' || '❌ Failed' }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **README Generated** | $README_RESULT |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Template Validation** | $VALIDATION_RESULT |" >> "$GITHUB_STEP_SUMMARY"
           echo "| **Link Validation** | ✅ Completed |" >> "$GITHUB_STEP_SUMMARY"
           echo "| **Structure Check** | ✅ Passed |" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           
-          if [ "${{ needs.generate-documentation.outputs.readme_updated }}" = "true" ]; then
+          if [ "$NEEDS_GENERATE_DOCUMENTATION_README_UPDATED" = "true" ]; then
             echo "📝 **Documentation updated successfully!**" >> "$GITHUB_STEP_SUMMARY"
             echo "" >> "$GITHUB_STEP_SUMMARY"
             echo "**Changes include:**" >> "$GITHUB_STEP_SUMMARY"

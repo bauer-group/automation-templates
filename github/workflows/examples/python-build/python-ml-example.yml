@@ -98,27 +98,27 @@ jobs:
         run: |
           python scripts/train.py \
             --data data/processed/ \
-            --model-name ${{ env.MODEL_NAME }} \
-            --experiment-name ${{ env.EXPERIMENT_NAME }} \
+            --model-name "$MODEL_NAME" \
+            --experiment-name "$EXPERIMENT_NAME" \
             --output models/
 
       - name: Evaluate model
         run: |
           python scripts/evaluate.py \
-            --model models/${{ env.MODEL_NAME }} \
+            --model "models/$MODEL_NAME" \
             --data data/processed/test/ \
             --output reports/evaluation/
 
       - name: Model validation
         run: |
           python scripts/validate_model.py \
-            --model models/${{ env.MODEL_NAME }} \
+            --model "models/$MODEL_NAME" \
             --threshold 0.85
 
       - name: Generate model documentation
         run: |
           python scripts/generate_model_docs.py \
-            --model models/${{ env.MODEL_NAME }} \
+            --model "models/$MODEL_NAME" \
             --output docs/model/
 
       - name: Upload model artifacts
@@ -171,7 +171,7 @@ jobs:
 
       - name: Load testing
         run: |
-          python scripts/load_test.py --model models/${{ env.MODEL_NAME }}
+          python scripts/load_test.py --model "models/$MODEL_NAME"
 
   security-scan:
     runs-on: ubuntu-latest

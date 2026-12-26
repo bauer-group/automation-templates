@@ -129,6 +129,13 @@ jobs:
           # A git ref is attacker-chosen: branch names may contain $ ` ; | & ( ).
           # It therefore travels through the environment, never the script body.
           GIT_REF_NAME: ${{ github.ref_name }}
+          NEEDS_SECURITY_SCAN_SECURITY_SCORE: ${{ needs.security-scan.outputs.security-score || 'N/A' }}
+          NEEDS_LICENSE_COMPLIANCE_COMPLIANCE_STATUS: ${{ needs.license-compliance.outputs.compliance-status || 'N/A' }}
+          RELEASE_CREATED_OR_FALSE: ${{ needs.release-management.outputs.release-created || 'false' }}
+          NEEDS_ARTIFACT_GENERATION_ARTIFACTS_GENERATED: ${{ needs.artifact-generation.outputs.artifacts-generated || 'false' }}
+          NEEDS_RELEASE_MANAGEMENT_RELEASE_CREATED: ${{ needs.release-management.outputs.release-created }}
+          NEEDS_RELEASE_MANAGEMENT_VERSION: ${{ needs.release-management.outputs.version }}
+          NEEDS_RELEASE_MANAGEMENT_TAG_NAME: ${{ needs.release-management.outputs.tag-name }}
         run: |
           echo "### 🔄 Modular CI/CD Pipeline Summary" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
@@ -140,19 +147,19 @@ jobs:
           
           echo "| Module | Status | Details |" >> "$GITHUB_STEP_SUMMARY"
           echo "|--------|--------|---------|" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Security Scan** | ${{ needs.security-scan.result == 'success' && '✅ PASS' || '❌ FAIL' }} | Score: ${{ needs.security-scan.outputs.security-score || 'N/A' }}/100 |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **License Compliance** | ${{ needs.license-compliance.result == 'success' && '✅ PASS' || '❌ FAIL' }} | Status: ${{ needs.license-compliance.outputs.compliance-status || 'N/A' }} |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Release Management** | ${{ needs.release-management.result == 'success' && '✅ PASS' || '❌ FAIL' }} | Created: ${{ needs.release-management.outputs.release-created || 'false' }} |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Artifact Generation** | ${{ needs.artifact-generation.result == 'success' && '✅ PASS' || needs.artifact-generation.result == 'skipped' && '⏭️ SKIP' || '❌ FAIL' }} | Generated: ${{ needs.artifact-generation.outputs.artifacts-generated || 'false' }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Security Scan** | ${{ needs.security-scan.result == 'success' && '✅ PASS' || '❌ FAIL' }} | Score: $NEEDS_SECURITY_SCAN_SECURITY_SCORE/100 |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **License Compliance** | ${{ needs.license-compliance.result == 'success' && '✅ PASS' || '❌ FAIL' }} | Status: $NEEDS_LICENSE_COMPLIANCE_COMPLIANCE_STATUS |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Release Management** | ${{ needs.release-management.result == 'success' && '✅ PASS' || '❌ FAIL' }} | Created: $RELEASE_CREATED_OR_FALSE |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Artifact Generation** | ${{ needs.artifact-generation.result == 'success' && '✅ PASS' || needs.artifact-generation.result == 'skipped' && '⏭️ SKIP' || '❌ FAIL' }} | Generated: $NEEDS_ARTIFACT_GENERATION_ARTIFACTS_GENERATED |" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           
-          if [ "${{ needs.release-management.outputs.release-created }}" = "true" ]; then
-            echo "🎉 **Release ${{ needs.release-management.outputs.version }} created successfully!**" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$NEEDS_RELEASE_MANAGEMENT_RELEASE_CREATED" = "true" ]; then
+            echo "🎉 **Release $NEEDS_RELEASE_MANAGEMENT_VERSION created successfully!**" >> "$GITHUB_STEP_SUMMARY"
             echo "" >> "$GITHUB_STEP_SUMMARY"
             echo "**Release Information:**" >> "$GITHUB_STEP_SUMMARY"
-            echo "- Version: ${{ needs.release-management.outputs.version }}" >> "$GITHUB_STEP_SUMMARY"
-            echo "- Tag: ${{ needs.release-management.outputs.tag-name }}" >> "$GITHUB_STEP_SUMMARY"
-            echo "- URL: https://github.com/${{ github.repository }}/releases/tag/${{ needs.release-management.outputs.tag-name }}" >> "$GITHUB_STEP_SUMMARY"
+            echo "- Version: $NEEDS_RELEASE_MANAGEMENT_VERSION" >> "$GITHUB_STEP_SUMMARY"
+            echo "- Tag: $NEEDS_RELEASE_MANAGEMENT_TAG_NAME" >> "$GITHUB_STEP_SUMMARY"
+            echo "- URL: https://github.com/${{ github.repository }}/releases/tag/$NEEDS_RELEASE_MANAGEMENT_TAG_NAME" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "ℹ️ **No release created.** Pipeline completed successfully." >> "$GITHUB_STEP_SUMMARY"
           fi

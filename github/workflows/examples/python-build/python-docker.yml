@@ -96,7 +96,7 @@ jobs:
     steps:
     - name: Deploy to staging
       run: |
-        echo "Deploying ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }} to staging"
+        echo "Deploying $REGISTRY/$IMAGE_NAME:${{ github.sha }} to staging"
         # Add your deployment commands here
 
   deploy-production:
@@ -115,5 +115,5 @@ jobs:
         # It therefore travels through the environment, never the script body.
         GIT_REF_NAME: ${{ github.ref_name }}
       run: |
-        echo "Deploying ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${GIT_REF_NAME} to production"
+        echo "Deploying $REGISTRY/$IMAGE_NAME:${GIT_REF_NAME} to production"
         # Add your deployment commands here

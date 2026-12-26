@@ -81,7 +81,7 @@ jobs:
       - name: Submit to Packagist
         run: |
           echo "Package will be automatically synced to Packagist via webhook"
-          # Or use manual submission:
+          # Or use manual submission, with both secrets passed through env:
           # curl -XPOST -H'content-type:application/json' \
-          #   "https://packagist.org/api/update-package?username=${{ secrets.PACKAGIST_USERNAME }}&apiToken=${{ secrets.PACKAGIST_TOKEN }}" \
+          #   "https://packagist.org/api/update-package?username=$PACKAGIST_USERNAME&apiToken=$PACKAGIST_TOKEN" \
           #   -d'{"repository":{"url":"https://github.com/${{ github.repository }}"}}'
