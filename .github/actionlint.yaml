@@ -4,6 +4,11 @@
 # Everything suppressed here is a KNOWN actionlint limitation, never a real defect
 # that was inconvenient to fix. Each entry states why it is safe to ignore.
 
+self-hosted-runner:
+  labels:
+    # Example for tests on real boards (github/workflows/examples/firmware-release/)
+    - firmware-lab
+
 paths:
   "**/*.yml":
     ignore:
@@ -24,3 +29,15 @@ paths:
       # is of the form `[[ "${{ github.<x> }}" == <pattern> ]]`, which matches
       # correctly at runtime once the expression expands.
       - 'SC2193'
+
+      # `cache-mode` of a job is documented by GitHub and takes the write access to
+      # the cache away from the token of that job. The firmware templates set it in the
+      # jobs that hold a signing key. actionlint 1.7.12, the latest release, does not
+      # know the key. Remove this line once a release does.
+      - 'unexpected key "cache-mode" for "job" section'
+
+      # `job.workflow_repository` and `job.workflow_sha` name the file that defines the
+      # running job. The firmware templates load their tools with them, and a run proved
+      # both on a push. actionlint 1.7.12 does not know the two properties. Remove this
+      # line once a release does.
+      - 'property "workflow_(repository|sha)" is not defined in object type'

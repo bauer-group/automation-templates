@@ -1,0 +1,530 @@
+# Model for the tests of the contract (tools/tests/test_firmware_contract.py), not a real template:
+# the smallest workflow that follows every rule. The steps do nothing useful.
+name: "📟 ESP32 Build"
+
+on:
+  workflow_call:
+    inputs:
+      project-path:
+        description: 'Directory of the firmware project in the repository. Every other path is relative to it'
+        type: string
+        required: false
+        default: '.'
+      project-name:
+        description: 'Name in file and artifact names: letters, digits, dot, underscore, hyphen, at most 64. Empty: last part of project-path, or the repository name'
+        type: string
+        required: false
+        default: ''
+      version:
+        description: 'Firmware version, for example 1.4.0. Empty: the tag without v, otherwise a development version'
+        type: string
+        required: false
+        default: ''
+      build-args:
+        description: 'Extra CMake arguments. Quotes group words, nothing is executed'
+        type: string
+        required: false
+        default: ''
+      pre-build-command:
+        description: 'Command to run in project-path before each build and test, for example a code generator'
+        type: string
+        required: false
+        default: ''
+      host-tests:
+        description: 'Host tests to run. ESP32 and Zephyr: directory, relative to project-path. STM32: CMake preset. PlatformIO: JSON list of environments. Empty: none'
+        type: string
+        required: false
+        default: ''
+      simulation-tests:
+        description: 'Test file or directory for the simulator, relative to project-path. Empty: none'
+        type: string
+        required: false
+        default: ''
+      simulation-builds:
+        description: 'JSON list of the build names to simulate. Empty list: all'
+        type: string
+        required: false
+        default: '[]'
+      size-budget:
+        description: 'One limit per line, for example FLASH=90%, RAM=60K or Debug/FLASH=98%. Over the limit fails the build'
+        type: string
+        required: false
+        default: ''
+      static-analysis:
+        description: 'Run cppcheck on the files of the project. Errors and warnings fail the build'
+        type: boolean
+        required: false
+        default: true
+      static-analysis-exclude:
+        description: 'Files that the static analysis leaves out: one pattern per line, relative to project-path'
+        type: string
+        required: false
+        default: ''
+      sbom:
+        description: 'Create a software bill of materials (SBOM) for each build'
+        type: boolean
+        required: false
+        default: true
+      signing-public-key:
+        description: 'Public key as a PEM file, relative to project-path, or as PEM text. Not empty: release builds are signed'
+        type: string
+        required: false
+        default: ''
+      signing-environment:
+        description: 'GitHub environment of the signing job, for approvals and environment secrets'
+        type: string
+        required: false
+        default: ''
+      submodules:
+        description: 'Submodules to check out: recursive, true or false'
+        type: string
+        required: false
+        default: 'recursive'
+      artifact-retention-days:
+        description: 'Days to keep the uploaded artifacts'
+        type: number
+        required: false
+        default: 30
+      runs-on:
+        description: 'Runner label, or a JSON array of labels'
+        type: string
+        required: false
+        default: 'ubuntu-24.04'
+      timeout-minutes:
+        description: 'Time limit in minutes for each build, test and simulation job'
+        type: number
+        required: false
+        default: 45
+      idf-version:
+        description: 'Own input'
+        type: string
+        required: true
+      targets:
+        description: 'Own input'
+        type: string
+        required: true
+      configs:
+        description: 'Own input'
+        type: string
+        required: false
+        default: '["default"]'
+      emulator:
+        description: 'Own input'
+        type: string
+        required: false
+        default: 'auto'
+    secrets:
+      FIRMWARE_SIGNING_KEY_PEM:
+        description: 'Private key in PEM format'
+        required: false
+    outputs:
+      version:
+        description: 'Common output'
+        value: ${{ jobs.prepare.outputs.version }}
+      project:
+        description: 'Common output'
+        value: ${{ jobs.prepare.outputs.project }}
+      builds:
+        description: 'Common output'
+        value: ${{ jobs.prepare.outputs.builds }}
+      release-build:
+        description: 'Common output'
+        value: ${{ jobs.prepare.outputs.release-build }}
+      artifact-pattern:
+        description: 'Common output'
+        value: ${{ jobs.prepare.outputs.artifact-pattern }}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  prepare:
+    name: "🔧 Prepare"
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      project: ${{ steps.plan.outputs.project }}
+      builds: ${{ steps.plan.outputs.builds }}
+      release-build: ${{ steps.plan.outputs.release-build }}
+      artifact-pattern: ${{ steps.plan.outputs.artifact-pattern }}
+      commit: ${{ steps.plan.outputs.commit }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+      simulation-matrix: ${{ steps.plan.outputs.simulation-matrix }}
+      public-key: ${{ steps.plan.outputs.public-key }}
+      public-key-type: ${{ steps.plan.outputs.public-key-type }}
+    steps:
+      - name: "🧹 Clean Working Directories"
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf firmware-tools-checkout firmware-build firmware-out firmware-simulation firmware-reports \
+            firmware-baseline firmware-cache firmware-in firmware-release
+
+      - name: "📥 Checkout Repository"
+        uses: actions/checkout@v7
+        with:
+          submodules: ${{ inputs.submodules }}
+          persist-credentials: false
+
+      - name: "🧰 Get Firmware Tools"
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: firmware-tools-checkout
+          sparse-checkout: .github/firmware
+          persist-credentials: false
+
+      - name: "🧰 Load Firmware Tools"
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf "$RUNNER_TEMP/firmware-tools"
+          mv firmware-tools-checkout "$RUNNER_TEMP/firmware-tools"
+          echo "FIRMWARE_TOOLS=$RUNNER_TEMP/firmware-tools/.github/firmware" >> "$GITHUB_ENV"
+
+      - name: "🔧 Plan Build"
+        id: plan
+        env:
+          INPUT_PROJECT_PATH: ${{ inputs.project-path }}
+          INPUT_PROJECT_NAME: ${{ inputs.project-name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_SIZE_BUDGET: ${{ inputs.size-budget }}
+          INPUT_SIMULATION_TESTS: ${{ inputs.simulation-tests }}
+          INPUT_SIMULATION_BUILDS: ${{ inputs.simulation-builds }}
+          INPUT_HOST_TESTS: ${{ inputs.host-tests }}
+          INPUT_SIGNING_PUBLIC_KEY: ${{ inputs.signing-public-key }}
+          INPUT_EMULATOR: ${{ inputs.emulator }}
+          INPUT_TARGETS: ${{ inputs.targets }}
+          INPUT_CONFIGS: ${{ inputs.configs }}
+          INPUT_IDF_VERSION: ${{ inputs.idf-version }}
+        run: python3 -I "$FIRMWARE_TOOLS/firmware.py" plan --platform esp-idf --target-env INPUT_TARGETS --config-env INPUT_CONFIGS
+
+  build:
+    name: "🏗️ Build (${{ matrix.target }} · ${{ matrix.config }})"
+    needs: prepare
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    permissions:
+      contents: read
+    container:
+      image: espressif/idf:${{ inputs.idf-version }}
+    env:
+      FIRMWARE_VERSION: ${{ needs.prepare.outputs.version }}
+      FIRMWARE_PROJECT: ${{ needs.prepare.outputs.project }}
+      FIRMWARE_COMMIT: ${{ needs.prepare.outputs.commit }}
+      FIRMWARE_BUILD: ${{ matrix.id }}
+      FIRMWARE_PUBLIC_KEY: ${{ needs.prepare.outputs.public-key }}
+      FIRMWARE_KEY_TYPE: ${{ needs.prepare.outputs.public-key-type }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    steps:
+      - name: "🧹 Clean Working Directories"
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf firmware-tools-checkout firmware-build firmware-out firmware-simulation firmware-reports \
+            firmware-baseline firmware-cache firmware-in firmware-release
+
+      - name: "📥 Checkout Repository"
+        uses: actions/checkout@v7
+        with:
+          submodules: ${{ inputs.submodules }}
+          persist-credentials: false
+
+      - name: "🧰 Get Firmware Tools"
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: firmware-tools-checkout
+          sparse-checkout: .github/firmware
+          persist-credentials: false
+
+      - name: "🧰 Load Firmware Tools"
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf "$RUNNER_TEMP/firmware-tools"
+          mv firmware-tools-checkout "$RUNNER_TEMP/firmware-tools"
+          echo "FIRMWARE_TOOLS=$RUNNER_TEMP/firmware-tools/.github/firmware" >> "$GITHUB_ENV"
+
+      - name: "💾 Restore Compiler Cache"
+        uses: actions/cache/restore@v6
+        with:
+          path: firmware-cache/ccache
+          key: firmware-ccache/esp-idf/${{ inputs.idf-version }}/${{ needs.prepare.outputs.project }}/${{ matrix.id }}/${{ github.sha }}
+          restore-keys: |
+            firmware-ccache/esp-idf/${{ inputs.idf-version }}/${{ needs.prepare.outputs.project }}/${{ matrix.id }}/
+
+      - name: "🔧 Pre-Build Command"
+        id: pre-build
+        if: inputs.pre-build-command != ''
+        env:
+          INPUT_PRE_BUILD_COMMAND: ${{ inputs.pre-build-command }}
+        run: |
+          # allow-in-run: $INPUT_PRE_BUILD_COMMAND - the input is the command to run
+          set -euo pipefail
+          bash -c "$INPUT_PRE_BUILD_COMMAND"
+
+      - name: "🏗️ Build"
+        id: build
+        env:
+          INPUT_BUILD_ARGS: ${{ inputs.build-args }}
+          MATRIX_TARGET: ${{ matrix.target }}
+          MATRIX_CONFIG: ${{ matrix.config }}
+        run: |
+          set -euo pipefail
+          echo "$MATRIX_TARGET $MATRIX_CONFIG $INPUT_BUILD_ARGS"
+
+      - name: "🔍 Verify"
+        id: verify
+        run: echo "$FIRMWARE_VERSION $FIRMWARE_KEY_TYPE"
+
+      - name: "📊 Measure Size"
+        id: size
+        run: echo size
+
+      - name: "📦 Package"
+        id: package
+        env:
+          INPUT_SBOM: ${{ inputs.sbom }}
+        run: echo "$INPUT_SBOM"
+
+      - name: "📤 Upload Firmware"
+        uses: actions/upload-artifact@v7
+        with:
+          name: firmware-${{ matrix.artifact }}
+          path: firmware-out/
+          retention-days: ${{ inputs.artifact-retention-days }}
+
+      - name: "📊 Check Size Budget"
+        id: size-budget
+        env:
+          INPUT_SIZE_BUDGET: ${{ inputs.size-budget }}
+        run: echo "$INPUT_SIZE_BUDGET"
+
+      - name: "🔍 Static Analysis"
+        id: static-analysis
+        if: inputs.static-analysis && !cancelled() && steps.package.outcome == 'success'
+        env:
+          INPUT_STATIC_ANALYSIS_EXCLUDE: ${{ inputs.static-analysis-exclude }}
+        run: echo "$INPUT_STATIC_ANALYSIS_EXCLUDE"
+
+      - name: "💾 Save Size Baseline"
+        if: github.ref_type == 'branch' && (github.event_name == 'schedule' || (contains(fromJSON('["push","workflow_dispatch"]'), github.event_name) && github.ref_name == github.event.repository.default_branch))
+        uses: actions/cache/save@v6
+        with:
+          path: firmware-baseline
+          key: firmware-size/${{ needs.prepare.outputs.project }}/${{ matrix.id }}/${{ github.sha }}
+
+  host-tests:
+    name: "🧪 Host Tests"
+    needs: prepare
+    if: inputs.host-tests != ''
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    permissions:
+      contents: read
+    container:
+      image: espressif/idf:${{ inputs.idf-version }}
+    steps:
+      - name: "🧹 Clean Working Directories"
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf firmware-tools-checkout firmware-build firmware-out firmware-simulation firmware-reports \
+            firmware-baseline firmware-cache firmware-in firmware-release
+
+      - name: "📥 Checkout Repository"
+        uses: actions/checkout@v7
+        with:
+          submodules: ${{ inputs.submodules }}
+          persist-credentials: false
+
+      - name: "🧰 Get Firmware Tools"
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: firmware-tools-checkout
+          sparse-checkout: .github/firmware
+          persist-credentials: false
+
+      - name: "🧰 Load Firmware Tools"
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf "$RUNNER_TEMP/firmware-tools"
+          mv firmware-tools-checkout "$RUNNER_TEMP/firmware-tools"
+          echo "FIRMWARE_TOOLS=$RUNNER_TEMP/firmware-tools/.github/firmware" >> "$GITHUB_ENV"
+
+      - name: "🔧 Pre-Build Command"
+        id: pre-build
+        if: inputs.pre-build-command != ''
+        env:
+          INPUT_PRE_BUILD_COMMAND: ${{ inputs.pre-build-command }}
+        run: bash -c "$INPUT_PRE_BUILD_COMMAND"
+
+      - name: "🧪 Run Host Tests"
+        id: host-tests
+        env:
+          INPUT_HOST_TESTS: ${{ inputs.host-tests }}
+        run: echo "$INPUT_HOST_TESTS"
+
+  simulation:
+    name: "🧪 Simulation (${{ matrix.id }})"
+    needs: [prepare, build]
+    if: inputs.simulation-tests != ''
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.simulation-matrix) }}
+    steps:
+      - name: "🧹 Clean Working Directories"
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf firmware-tools-checkout firmware-build firmware-out firmware-simulation firmware-reports \
+            firmware-baseline firmware-cache firmware-in firmware-release
+
+      - name: "📥 Checkout Repository"
+        uses: actions/checkout@v7
+        with:
+          submodules: ${{ inputs.submodules }}
+          persist-credentials: false
+
+      - name: "🧰 Get Firmware Tools"
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: firmware-tools-checkout
+          sparse-checkout: .github/firmware
+          persist-credentials: false
+
+      - name: "🧰 Load Firmware Tools"
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf "$RUNNER_TEMP/firmware-tools"
+          mv firmware-tools-checkout "$RUNNER_TEMP/firmware-tools"
+          echo "FIRMWARE_TOOLS=$RUNNER_TEMP/firmware-tools/.github/firmware" >> "$GITHUB_ENV"
+
+      - name: "🧪 Run Simulation"
+        id: simulation
+        env:
+          INPUT_SIMULATION_TESTS: ${{ inputs.simulation-tests }}
+          MATRIX_EMULATOR: ${{ matrix.emulator }}
+        run: echo "$INPUT_SIMULATION_TESTS $MATRIX_EMULATOR"
+
+  sign:
+    name: "🔐 Sign (${{ matrix.id }})"
+    needs: [prepare, build, host-tests, simulation]
+    if: >-
+      !cancelled() && needs.build.result == 'success' && !contains(needs.*.result, 'failure') &&
+      inputs.signing-public-key != '' && needs.prepare.outputs.release-build == 'true'
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    environment: ${{ inputs.signing-environment }}
+    cache-mode: none
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    steps:
+      - name: "🧹 Clean Working Directories"
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf firmware-tools-checkout firmware-build firmware-out firmware-simulation firmware-reports \
+            firmware-baseline firmware-cache firmware-in firmware-release
+
+      - name: "🧰 Get Firmware Tools"
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: firmware-tools-checkout
+          sparse-checkout: .github/firmware
+          persist-credentials: false
+
+      - name: "🧰 Load Firmware Tools"
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf "$RUNNER_TEMP/firmware-tools"
+          mv firmware-tools-checkout "$RUNNER_TEMP/firmware-tools"
+          echo "FIRMWARE_TOOLS=$RUNNER_TEMP/firmware-tools/.github/firmware" >> "$GITHUB_ENV"
+
+      - name: "🔐 Sign"
+        id: sign
+        env:
+          FIRMWARE_SIGNING_KEY_PEM: ${{ secrets.FIRMWARE_SIGNING_KEY_PEM }}
+        run: |
+          set -euo pipefail
+          [ -n "$FIRMWARE_SIGNING_KEY_PEM" ] || { echo "::error title=Signing::The secret is empty."; exit 1; }
+
+      - name: "🔍 Verify Signature"
+        id: verify-signature
+        run: echo verify
+
+      - name: "📦 Package Signed Firmware"
+        id: resign
+        run: echo resign
+
+  gate:
+    name: "✅ Firmware Gate"
+    needs: [prepare, build, host-tests, simulation, sign]
+    if: always()
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: "🧹 Clean Working Directories"
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf firmware-tools-checkout firmware-build firmware-out firmware-simulation firmware-reports \
+            firmware-baseline firmware-cache firmware-in firmware-release
+
+      - name: "🧰 Get Firmware Tools"
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: firmware-tools-checkout
+          sparse-checkout: .github/firmware
+          persist-credentials: false
+
+      - name: "🧰 Load Firmware Tools"
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf "$RUNNER_TEMP/firmware-tools"
+          mv firmware-tools-checkout "$RUNNER_TEMP/firmware-tools"
+          echo "FIRMWARE_TOOLS=$RUNNER_TEMP/firmware-tools/.github/firmware" >> "$GITHUB_ENV"
+
+      - name: "✅ Check Results"
+        id: gate
+        env:
+          FIRMWARE_NEEDS: ${{ toJSON(needs) }}
+          FIRMWARE_EXPECTED: >-
+            {"prepare": true, "build": true,
+            "host-tests": ${{ inputs.host-tests != '' }},
+            "simulation": ${{ inputs.simulation-tests != '' }},
+            "sign": ${{ inputs.signing-public-key != '' && needs.prepare.outputs.release-build == 'true' }}}
+        run: python3 -I "$FIRMWARE_TOOLS/firmware.py" gate

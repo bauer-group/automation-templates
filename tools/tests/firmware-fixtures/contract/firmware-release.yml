@@ -1,0 +1,138 @@
+# Model for the tests of the contract (tools/tests/test_firmware_contract.py), not a real template:
+# the smallest workflow that follows every rule. The steps do nothing useful.
+name: "🚀 Firmware Release"
+
+on:
+  workflow_call:
+    inputs:
+      runs-on:
+        description: 'Runner label, or a JSON array of labels'
+        type: string
+        required: false
+        default: 'ubuntu-24.04'
+      tag:
+        description: 'Own input'
+        type: string
+        required: true
+      version:
+        description: 'Own input'
+        type: string
+        required: false
+        default: ''
+      artifact-pattern:
+        description: 'Own input'
+        type: string
+        required: false
+        default: 'firmware-*@*'
+      attach-symbols:
+        description: 'Own input'
+        type: boolean
+        required: false
+        default: true
+      attest:
+        description: 'Own input'
+        type: boolean
+        required: false
+        default: true
+      dry-run:
+        description: 'Own input'
+        type: boolean
+        required: false
+        default: false
+      timeout-minutes:
+        description: 'Own input'
+        type: number
+        required: false
+        default: 15
+    outputs:
+      release-url:
+        description: 'Output'
+        value: ${{ jobs.release.outputs.release-url }}
+      assets:
+        description: 'Output'
+        value: ${{ jobs.release.outputs.assets }}
+      attested:
+        description: 'Output'
+        value: ${{ jobs.release.outputs.attested }}
+      published:
+        description: 'Output'
+        value: ${{ jobs.release.outputs.published }}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  release:
+    name: "🚀 Release"
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    cache-mode: none
+    outputs:
+      release-url: ${{ steps.publish.outputs.release-url }}
+      assets: ${{ steps.assemble.outputs.assets }}
+      attested: ${{ steps.attest.outcome == 'success' }}
+      published: ${{ steps.publish.outputs.published }}
+    steps:
+      - name: "🧹 Clean Working Directories"
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf firmware-tools-checkout firmware-build firmware-out firmware-simulation firmware-reports \
+            firmware-baseline firmware-cache firmware-in firmware-release
+
+      - name: "🧰 Get Firmware Tools"
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: firmware-tools-checkout
+          sparse-checkout: .github/firmware
+          persist-credentials: false
+
+      - name: "🧰 Load Firmware Tools"
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf "$RUNNER_TEMP/firmware-tools"
+          mv firmware-tools-checkout "$RUNNER_TEMP/firmware-tools"
+          echo "FIRMWARE_TOOLS=$RUNNER_TEMP/firmware-tools/.github/firmware" >> "$GITHUB_ENV"
+
+      - name: "📥 Download Firmware"
+        uses: actions/download-artifact@v8
+        with:
+          pattern: ${{ inputs.artifact-pattern }}
+          path: firmware-in
+          merge-multiple: false
+
+      - name: "📦 Assemble Assets"
+        id: assemble
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_ATTACH_SYMBOLS: ${{ inputs.attach-symbols }}
+          FIRMWARE_COMMIT: ${{ github.sha }}
+        run: echo "$INPUT_VERSION $INPUT_TAG $INPUT_ATTACH_SYMBOLS $FIRMWARE_COMMIT"
+
+      - name: "🔐 Attest Provenance"
+        id: attest
+        if: inputs.attest && !inputs.dry-run
+        uses: actions/attest@v4
+        with:
+          subject-checksums: firmware-release/SHA256SUMS
+
+      - name: "🚀 Publish Release"
+        id: publish
+        if: ${{ !inputs.dry-run }}
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release view "$INPUT_TAG"
