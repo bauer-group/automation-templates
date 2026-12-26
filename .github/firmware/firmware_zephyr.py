@@ -308,25 +308,26 @@ def print_parameters(args: argparse.Namespace) -> None:
 
 # --- Static analysis ------------------------------------------------------------------------------------
 
-def macros(args: argparse.Namespace) -> None:
-    """All macros that the compiler sees before the first line of a file, as a header for cppcheck.
+def preprocess(args: argparse.Namespace) -> None:
+    """Lets the compiler of the build expand every file, for cppcheck.
 
-    cppcheck knows neither the compiler nor -imacros, by which Zephyr passes its configuration. Without
-    them it stops at an #error in the first header of Zephyr, and says nothing about the project.
+    cppcheck cannot do it itself: it does not know -imacros, by which Zephyr passes the configuration,
+    and it gives up at the macros of the devicetree. The compiler keeps the comments and the names of
+    the files, so findings and "cppcheck-suppress" still belong to the right line.
     """
-    entry = firmware.read_json(args.input, "Compilation database")[0]
-    words, command = iter(shlex.split(entry["command"])), []
-    for word in words:
-        if word in ("-o", "-c", "-MF", "-MT", "-MQ"):
-            next(words, "")
-        elif not word.startswith(("-D", "-MD")):   # cppcheck reads -D itself, for each file
-            command.append(word)
-    done = subprocess.run([*command, "-dM", "-E", "-x", "c", os.devnull], cwd=entry["directory"], capture_output=True,
-                          text=True, timeout=120)
-    if done.returncode or "#define __GNUC__" not in done.stdout:
-        raise Failure(f"The compiler does not show its macros: {done.stderr.strip() or 'no __GNUC__'}", "Static analysis")
-    args.out.write_text(done.stdout, encoding="utf-8")
-    print(f"{done.stdout.count(chr(10))} macros of the compiler and of the configuration")
+    for number, entry in enumerate(firmware.read_json(args.input, "Compilation database")):
+        words, command = iter(shlex.split(entry["command"])), []
+        for word in words:
+            if word in ("-o", "-MF", "-MT", "-MQ"):
+                next(words, "")
+            elif word not in ("-c", "-MD", "-MMD"):
+                command.append(word)
+        target = args.out / str(number) / Path(entry["file"]).name
+        target.parent.mkdir(parents=True)
+        done = subprocess.run([*command, "-E", "-C", "-o", str(target.resolve())], cwd=entry["directory"], capture_output=True,
+                              text=True, encoding="utf-8", errors="replace", timeout=300)
+        if done.returncode:
+            raise Failure(f"{entry['file']} cannot be preprocessed: {done.stderr.strip()}", "Static analysis")
 
 
 # --- Messages for a failed build ------------------------------------------------------------------------
@@ -361,9 +362,9 @@ def register(commands: Any) -> None:
     command.add_argument("--version", required=True, help="content of SDK_VERSION of Zephyr")
     command.add_argument("--dest", type=Path, metavar="DIR")
 
-    command = firmware.add_command(commands, "zephyr-macros", macros, "write the macros of a build for cppcheck")
-    command.add_argument("--in", dest="input", required=True, type=Path, help="compile_commands.json, its first file counts")
-    command.add_argument("--out", required=True, type=Path)
+    command = firmware.add_command(commands, "zephyr-preprocess", preprocess, "let the compiler expand files for cppcheck")
+    command.add_argument("--in", dest="input", required=True, type=Path, help="compile_commands.json")
+    command.add_argument("--out", required=True, type=Path, metavar="DIR", help="must not exist yet")
 
     command = firmware.add_command(commands, "zephyr-explain", explain, "say why west build failed")
     command.add_argument("--log", required=True, type=Path)

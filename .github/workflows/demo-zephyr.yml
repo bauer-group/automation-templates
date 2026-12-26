@@ -376,8 +376,11 @@ jobs:
           set -euo pipefail
           # shellcheck source=/dev/null
           . "$RUNNER_TEMP/step.sh"
+          TESTS=repo/demos/zephyr/tests/ringbuf/src/main.c
+          sed -i '/test_refuses_to_read_when_empty/,$d' "$TESTS"      # its line of ringbuf.c is not reached now
           step host-tests host-tests --env INPUT_HOST_TESTS=tests
           step host-tests coverage --env INPUT_COVERAGE_MINIMUM=100 --expect-failure 'Line coverage .* minimum 100 %'
+          git -C repo checkout -- "${TESTS#repo/}"
 
       - name: "🧪 Failing Unit Test"
         shell: bash

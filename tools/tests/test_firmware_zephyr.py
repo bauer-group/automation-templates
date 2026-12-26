@@ -344,19 +344,21 @@ def signing_parameters(place):
 
 # --- Static analysis ------------------------------------------------------------------------------------
 
-@case("zephyr-macros: asks the compiler of the build, without what belongs to one file")
-def macros(place):
-    compiler = place.write("cc.py", "import sys\nprint('#define __GNUC__ 14\\n#define ARGS', *sys.argv[1:])\n")
+@case("zephyr-preprocess: the compiler of the build expands each file with its own options")
+def preprocess(place):
+    compiler = place.write("cc.py", "import sys\nopen(sys.argv[-1], 'w').write(' '.join(sys.argv[1:-1]))\n")
     python = Path(sys.executable).as_posix()
-    command = (f'"{python}" "{compiler.as_posix()}" -DNAME=\\"a\\" -Iinclude -mcpu=cortex-m7 -imacros autoconf.h -MD -MT x.o '
-               "-MF x.d -o x.o -c x.c")
-    database = place.write("cc.json", json.dumps([{"directory": str(place.workspace), "command": command, "file": "x.c"}]))
-    out = place.workspace / "macros.h"
-    place.run("zephyr-macros", "--in", database, "--out", out)
-    equal(out.read_text().splitlines()[1],
-          f"#define ARGS -Iinclude -mcpu=cortex-m7 -imacros autoconf.h -dM -E -x c {os.devnull}")
-    compiler.write_text("import sys\nsys.exit('no such option')\n")
-    place.run("zephyr-macros", "--in", database, "--out", out, code=1, match="no such option")
+    command = (f'"{python}" "{compiler.as_posix()}" -DNAME=\\"a\\" -Iinclude -imacros autoconf.h -MD -MT x.o -MF x.d -o x.o '
+               "-c {}")
+    database = place.write("cc.json", json.dumps([
+        {"directory": str(place.workspace), "command": command.format(name), "file": name} for name in ("src/main.c", "b/main.c")]))
+    place.run("zephyr-preprocess", "--in", database, "--out", place.workspace / "out")
+    for number, name in enumerate(("src/main.c", "b/main.c")):
+        equal((place.workspace / f"out/{number}/main.c").read_text(),
+              f'-DNAME="a" -Iinclude -imacros autoconf.h {name} -E -C -o')
+    compiler.write_text("import sys\nsys.exit('no such header')\n")
+    place.run("zephyr-preprocess", "--in", database, "--out", place.workspace / "new", code=1,
+              match="src/main.c cannot be preprocessed: no such header")
 
 
 # --- Messages for a failed build ------------------------------------------------------------------------

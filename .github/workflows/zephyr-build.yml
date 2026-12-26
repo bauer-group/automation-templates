@@ -606,9 +606,12 @@ jobs:
           set -euo pipefail
           python3 -I "$FIRMWARE_TOOLS/firmware.py" compile-commands --in "$FIRMWARE_APP_BUILD/compile_commands.json" \
             --root "$FIRMWARE_PROJECT_DIR" --out firmware-build/filtered.json
-          python3 -I "$FIRMWARE_TOOLS/firmware.py" zephyr-macros --in firmware-build/filtered.json --out firmware-build/macros.h
-          cppcheck --project=firmware-build/filtered.json --enable=warning,performance,portability \
-            --include=firmware-build/macros.h --inline-suppr --xml --output-file=firmware-reports/cppcheck.xml
+          rm -rf firmware-build/preprocessed
+          python3 -I "$FIRMWARE_TOOLS/firmware.py" zephyr-preprocess --in firmware-build/filtered.json --out firmware-build/preprocessed
+          PLATFORM=unix32
+          ! grep -q '^CONFIG_64BIT=y' "$FIRMWARE_APP_BUILD/zephyr/.config" || PLATFORM=unix64
+          cppcheck --enable=warning,performance,portability --inline-suppr --platform="$PLATFORM" --library=gnu \
+            --xml --output-file=firmware-reports/cppcheck.xml firmware-build/preprocessed
           python3 -I "$FIRMWARE_TOOLS/firmware.py" findings --cppcheck-xml firmware-reports/cppcheck.xml
 
       - name: "📤 Upload Reports"
