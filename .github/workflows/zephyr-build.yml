@@ -322,14 +322,12 @@ jobs:
           pip check
 
           SDK="$(cat zephyr/SDK_VERSION)"
+          echo "ZEPHYR_SDK_INSTALL_DIR=$RUNNER_TEMP/zephyr-sdk-$SDK" >> "$GITHUB_ENV"
           python3 -I "$FIRMWARE_TOOLS/firmware.py" zephyr-sdk --version "$SDK"
           echo "zephyr-version=$(west list -f '{revision}' zephyr)" >> "$GITHUB_OUTPUT"
           echo "$RUNNER_TEMP/zephyr/bin" >> "$GITHUB_PATH"
-          {
-            echo "FIRMWARE_PROJECT_DIR=$(realpath "repo/$INPUT_PROJECT_PATH")"
-            echo "ZEPHYR_SDK_INSTALL_DIR=$RUNNER_TEMP/zephyr-sdk-$SDK"
-            echo "CCACHE_DIR=$GITHUB_WORKSPACE/firmware-cache/ccache"
-          } >> "$GITHUB_ENV"
+          echo "FIRMWARE_PROJECT_DIR=$(realpath "repo/$INPUT_PROJECT_PATH")" >> "$GITHUB_ENV"
+          echo "CCACHE_DIR=$GITHUB_WORKSPACE/firmware-cache/ccache" >> "$GITHUB_ENV"
 
       - name: "💾 Restore Zephyr SDK Archives"
         id: sdk-cache
@@ -397,11 +395,9 @@ jobs:
           APP="$(realpath "$FIRMWARE_PROJECT_DIR/$INPUT_APPLICATION_PATH")"
           # Only in this job, never committed. A define for CMake would not reach the image version of MCUboot
           python3 -I "$FIRMWARE_TOOLS/firmware.py" zephyr-version --version "$FIRMWARE_VERSION" --file "$APP/VERSION"
-          {
-            echo "FIRMWARE_APP=$APP"
-            # Sysbuild names the image after the directory of the application
-            echo "FIRMWARE_APP_BUILD=firmware-build/main/$(basename "$APP")"
-          } >> "$GITHUB_ENV"
+          echo "FIRMWARE_APP=$APP" >> "$GITHUB_ENV"
+          # Sysbuild names the image after the directory of the application
+          echo "FIRMWARE_APP_BUILD=firmware-build/main/$(basename "$APP")" >> "$GITHUB_ENV"
           mkdir -p firmware-build firmware-reports
           ccache --zero-stats
 
@@ -721,14 +717,12 @@ jobs:
           pip check
 
           SDK="$(cat zephyr/SDK_VERSION)"
+          echo "ZEPHYR_SDK_INSTALL_DIR=$RUNNER_TEMP/zephyr-sdk-$SDK" >> "$GITHUB_ENV"
           python3 -I "$FIRMWARE_TOOLS/firmware.py" zephyr-sdk --version "$SDK"
           echo "zephyr-version=$(west list -f '{revision}' zephyr)" >> "$GITHUB_OUTPUT"
           echo "$RUNNER_TEMP/zephyr/bin" >> "$GITHUB_PATH"
-          {
-            echo "FIRMWARE_PROJECT_DIR=$(realpath "repo/$INPUT_PROJECT_PATH")"
-            echo "ZEPHYR_SDK_INSTALL_DIR=$RUNNER_TEMP/zephyr-sdk-$SDK"
-            echo "CCACHE_DIR=$GITHUB_WORKSPACE/firmware-cache/ccache"
-          } >> "$GITHUB_ENV"
+          echo "FIRMWARE_PROJECT_DIR=$(realpath "repo/$INPUT_PROJECT_PATH")" >> "$GITHUB_ENV"
+          echo "CCACHE_DIR=$GITHUB_WORKSPACE/firmware-cache/ccache" >> "$GITHUB_ENV"
 
       - name: "💾 Restore Zephyr SDK Archives"
         id: sdk-cache
