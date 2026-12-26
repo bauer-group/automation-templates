@@ -112,11 +112,17 @@ runs:
       run: |
         echo "🗂️ Generating source archives..."
         
-        # Prepare exclude patterns for tar and zip
-        EXCLUDE_PATTERNS=""
-        IFS=',' read -ra EXCLUDES <<< "$INPUT_EXCLUDE_PATHS"
+        # Prepare exclude patterns for tar and zip. Arrays, because zip has to match the
+        # patterns itself: unquoted, the shell replaces dist/* with the entries of dist,
+        # and whatever lies deeper gets into the archive.
+        TAR_EXCLUDES=(--exclude=.git --exclude=artifacts)
+        ZIP_EXCLUDES=(".git/*" "artifacts/*")
+        IFS=', ' read -ra EXCLUDES <<< "$INPUT_EXCLUDE_PATHS"
         for exclude in "${EXCLUDES[@]}"; do
-          EXCLUDE_PATTERNS="$EXCLUDE_PATTERNS --exclude=$exclude"
+          exclude="${exclude%/}"
+          [ -n "$exclude" ] || continue
+          TAR_EXCLUDES+=("--exclude=$exclude")
+          ZIP_EXCLUDES+=("$exclude" "$exclude/*")
         done
         
         # Get project name from repository
@@ -126,7 +132,7 @@ runs:
         # Generate different format archives
         GENERATED_ARCHIVES=""
         
-        IFS=',' read -ra FORMATS <<< "$INPUT_SOURCE_FORMATS"
+        IFS=', ' read -ra FORMATS <<< "$INPUT_SOURCE_FORMATS"
         for format in "${FORMATS[@]}"; do
           case $format in
             "zip")
@@ -134,7 +140,7 @@ runs:
               ARCHIVE_NAME="${PROJECT_NAME}-${VERSION}-source.zip"
               
               # Create zip directly with proper structure
-              zip -r "artifacts/$ARCHIVE_NAME" . -x ".git/*" "artifacts/*" $(echo "$INPUT_EXCLUDE_PATHS" | sed 's/,/ /g' | sed 's/[^ ]*/&\/*/g')
+              zip -r "artifacts/$ARCHIVE_NAME" . -x "${ZIP_EXCLUDES[@]}"
               
               GENERATED_ARCHIVES="$GENERATED_ARCHIVES,$ARCHIVE_NAME"
               echo "✅ Created: $ARCHIVE_NAME"
@@ -143,7 +149,9 @@ runs:
             "tar.gz")
               echo "Creating TAR.GZ archive..."
               ARCHIVE_NAME="${PROJECT_NAME}-${VERSION}-source.tar.gz"
-              tar -czf "artifacts/$ARCHIVE_NAME" --exclude='.git' --exclude='artifacts' $(echo "$INPUT_EXCLUDE_PATHS" | sed 's/,/ --exclude=/g') *
+              # dotglob: files such as .dockerignore belong to the source, as in the ZIP
+              shopt -s dotglob
+              tar -czf "artifacts/$ARCHIVE_NAME" "${TAR_EXCLUDES[@]}" -- *
               GENERATED_ARCHIVES="$GENERATED_ARCHIVES,$ARCHIVE_NAME"
               echo "✅ Created: $ARCHIVE_NAME"
               ;;
@@ -239,7 +247,7 @@ runs:
             else
               # Directory with binaries
               if [[ "$PLATFORM" == "windows" ]]; then
-                (cd "$binary_path" && zip -r "../artifacts/${ARCHIVE_NAME}.zip" .)
+                (cd "$binary_path" && zip -r "$OLDPWD/artifacts/${ARCHIVE_NAME}.zip" .)
                 GENERATED_BINARIES="$GENERATED_BINARIES,${ARCHIVE_NAME}.zip"
               else
                 tar -czf "artifacts/${ARCHIVE_NAME}.tar.gz" -C "$binary_path" .

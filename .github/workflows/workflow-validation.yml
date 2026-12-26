@@ -221,6 +221,12 @@ jobs:
         shell: bash
         run: bash .github/workflows/tests/python-build-poetry-install.test.sh
 
+      # The exclude paths were pasted unquoted into tar and zip: tar archived the first one or
+      # failed on it, and zip let deeper files through. Lists the archives the real steps write.
+      - name: "🧪 artifact-generator: Archives leave out what is excluded"
+        shell: bash
+        run: bash .github/actions/artifact-generator/tests/archives.test.sh
+
       # The merge must cover exactly the commit whose checks and reviews were read,
       # and an approval that was withdrawn, given to an older commit or made without
       # write access must not count. Also: required labels and the branch cleanup.
