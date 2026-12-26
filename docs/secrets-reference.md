@@ -244,7 +244,7 @@ Für R2-Buckets **ohne** gekoppelte CDN-Cache-Invalidierung siehe Cloudflare-R2-
 |--------|-----------|--------------|-------------|
 | `SHOPWARE_ACCOUNT_EMAIL` | shopware5-build | Shopware Account E-Mail | Shopware Account |
 | `SHOPWARE_ACCOUNT_PASSWORD` | shopware5-build | Shopware Account Passwort | Shopware Account |
-| `COMPOSER_AUTH_JSON` | shopware5-build | Composer auth.json Inhalt | JSON mit Repository-Credentials |
+| `COMPOSER_AUTH_JSON` | php-build, shopware5-build | Composer auth.json Inhalt | JSON mit Repository-Credentials |
 
 ### Cross-Repository Access
 

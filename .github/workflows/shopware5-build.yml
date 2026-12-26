@@ -302,21 +302,18 @@ jobs:
         with:
           version: ${{ inputs.shopware-cli-version }}
 
-      - name: 🔐 Configure Composer Auth
-        env:
-          COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH_JSON }}
-        if: env.COMPOSER_AUTH != ''
-        run: |
-          printf '%s\n' "$COMPOSER_AUTH" > auth.json
-          composer config --global --auth --merge-auth auth.json
-          rm auth.json
-          echo "✅ Composer auth configured"
-
       - name: 📚 Install Composer Dependencies
         env:
           DETECTED_COMPOSER_JSON: ${{ steps.detect-system.outputs.composer-json }}
           DETECTED_PLUGIN_ROOT: ${{ steps.detect-system.outputs.plugin-root }}
+          COMPOSER_AUTH_JSON: ${{ secrets.COMPOSER_AUTH_JSON }}
         run: |
+          # Composer reads COMPOSER_AUTH itself and merges it over every auth.json. Set
+          # for this step only, so no file with the secret stays behind.
+          if [ -n "$COMPOSER_AUTH_JSON" ]; then
+            export COMPOSER_AUTH="$COMPOSER_AUTH_JSON"
+          fi
+
           COMPOSER_JSON="$DETECTED_COMPOSER_JSON"
           PLUGIN_ROOT="$DETECTED_PLUGIN_ROOT"
 

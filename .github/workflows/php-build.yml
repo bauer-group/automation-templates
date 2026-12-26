@@ -418,20 +418,6 @@ jobs:
             ${{ runner.os }}-composer-${{ matrix.php-version }}-
             ${{ runner.os }}-composer-
       
-      - name: 🔐 Configure Composer Auth
-        working-directory: ${{ inputs.working-directory }}
-        env:
-          COMPOSER_AUTH_JSON: ${{ secrets.COMPOSER_AUTH_JSON }}
-        run: |
-          if [ -n "$COMPOSER_AUTH_JSON" ]; then
-            printf '%s\n' "$COMPOSER_AUTH_JSON" > auth.json
-            composer config --global --auth --merge-auth auth.json
-            rm auth.json
-            echo "✅ Composer auth configured"
-          else
-            echo "ℹ️ No Composer auth needed"
-          fi
-      
       - name: ✅ Validate Composer Files
         working-directory: ${{ inputs.working-directory }}
         run: |
@@ -446,7 +432,14 @@ jobs:
         env:
           MATRIX_DEPENDENCY_VERSIONS: ${{ matrix.dependency-versions }}
           INPUT_COMPOSER_OPTIONS: ${{ inputs.composer-options }}
+          COMPOSER_AUTH_JSON: ${{ secrets.COMPOSER_AUTH_JSON }}
         run: |
+          # Composer reads COMPOSER_AUTH itself and merges it over every auth.json. Set
+          # for this step only, so no file with the secret stays behind.
+          if [ -n "$COMPOSER_AUTH_JSON" ]; then
+            export COMPOSER_AUTH="$COMPOSER_AUTH_JSON"
+          fi
+
           # Extra arguments: xargs reads quotes the way a shell does and prints one
           # word per line; nothing in the value is expanded or executed.
           COMPOSER_OPTIONS=()
