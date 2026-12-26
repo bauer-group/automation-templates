@@ -4,6 +4,36 @@ All notable changes to this project are documented here. This file is maintained
 automatically by [semantic-release](https://github.com/semantic-release/semantic-release)
 on every release to `main`.
 
+## [11.16.4](https://github.com/bauer-group/automation-templates/compare/v11.16.3...v11.16.4) (2026-12-26)
+
+### 🐛 Bug Fixes
+
+* **actions:** installed scanners from verified releases only ([99d5814](https://github.com/bauer-group/automation-templates/commit/99d5814086c7559cdb7a0370bfd4f1e776bb5f65))
+* **artifact-generator:** applied exclude-paths to every source file ([39230c2](https://github.com/bauer-group/automation-templates/commit/39230c20d4e4c11bc5ee638d5c9d4e78aef8d6ba))
+* **artifact-generator:** split exclude-paths at commas only ([dd4be1b](https://github.com/bauer-group/automation-templates/commit/dd4be1b0e0d7e4ff1014952b08bba6216252849b))
+* **docker-build:** read free space without /var/lib/docker ([f0da4be](https://github.com/bauer-group/automation-templates/commit/f0da4beefc5bb44d39815692125e83eeebf92250))
+* **dotnet-nuget:** passed test arguments to dotnet as an array ([e9216a5](https://github.com/bauer-group/automation-templates/commit/e9216a5b4605032cc69db1a824218ac0314b6009))
+* **examples:** replaced the retiring ubuntu-22.04 image ([370cb7c](https://github.com/bauer-group/automation-templates/commit/370cb7cdfac14183417db6747809f58960681f7f))
+* **examples:** used an accepted repository cleanup profile ([fcbeab6](https://github.com/bauer-group/automation-templates/commit/fcbeab63d6e2eab72dad04976135d72d821a8092))
+* **gitleaks-scan:** made the scan run and count its findings ([2757b42](https://github.com/bauer-group/automation-templates/commit/2757b425ec701f46b24b391c0c1d41fd99f6057e))
+* **license-compliance:** installed pip with a call python3 accepts ([663d7fb](https://github.com/bauer-group/automation-templates/commit/663d7fbefc7cc73a601070c11f273c3958f9e3d5))
+* **license-compliance:** reported unread Python licenses as a warning ([6a915da](https://github.com/bauer-group/automation-templates/commit/6a915da7e4373781d852d83c4d75e84bc5d95300))
+* **php-build:** failed the security gate when no audit can run ([c180923](https://github.com/bauer-group/automation-templates/commit/c1809236f211411b53e665071bcfa61b74c1e172))
+* **php:** passed COMPOSER_AUTH_JSON to Composer in COMPOSER_AUTH ([017ce23](https://github.com/bauer-group/automation-templates/commit/017ce233562b31e37e2b56020609b31253fdb812))
+* **php:** replaced the archived security checker with composer audit ([c4c3093](https://github.com/bauer-group/automation-templates/commit/c4c3093a6415c52d3885a76288e42e53c66e3301))
+* **pr-validation:** showed the real check results in the comment ([1f81e1c](https://github.com/bauer-group/automation-templates/commit/1f81e1c133ccd1b7b4701c7aa29dddf162135a46))
+* **python-build:** failed a test run that found no test ([cafeaba](https://github.com/bauer-group/automation-templates/commit/cafeaba3d1788a0ffb2710063f3f70c8c0ff8ec0))
+* **python-build:** installed Poetry from the package index ([94254e9](https://github.com/bauer-group/automation-templates/commit/94254e9226e5dddbecd9dd50980f2d19336ff77b))
+* **python-build:** made coverage-fail-under fail the build ([25826fd](https://github.com/bauer-group/automation-templates/commit/25826fdf5305249c5213c7dfc81520c707b49705))
+* **python-build:** made unittest and nose2 run the tests ([c32a75d](https://github.com/bauer-group/automation-templates/commit/c32a75d2ff169c764bf239e221e31e8d30876d14))
+* **python-build:** read version and extras from pyproject.toml ([b39aba7](https://github.com/bauer-group/automation-templates/commit/b39aba709f0eb942710a6065a92c044c24ab01a5))
+* **security-generate:** reported a change only for new content ([9746613](https://github.com/bauer-group/automation-templates/commit/9746613a99a7c5a33838d1d8f72d978ab162388a))
+* **security-policy:** let the configured policy version take effect ([2209792](https://github.com/bauer-group/automation-templates/commit/220979274cc31bcc47bc5263c840d8f41970fe48))
+* **security-scan:** verified the uv download before unpacking it ([fdd76c7](https://github.com/bauer-group/automation-templates/commit/fdd76c70dbf2abc50ef015f68c5c2fcd8a30b75b))
+* **semantic-release:** accepted a JSON array of branches ([307c1c9](https://github.com/bauer-group/automation-templates/commit/307c1c954a35fe47badd31ba6184f306627d967d))
+* **validate-dockerfile:** ran Hadolint only with a pinned checksum ([776329c](https://github.com/bauer-group/automation-templates/commit/776329c0a1f49f3bd0c59c6e74f0c4c4afe37aea))
+* **validators:** read plain list inputs and kept names with spaces ([0331d76](https://github.com/bauer-group/automation-templates/commit/0331d762b7260e6b381ff7c821bbad53596ee314))
+
 ## [11.16.3](https://github.com/bauer-group/automation-templates/compare/v11.16.2...v11.16.3) (2026-12-26)
 
 ### 🐛 Bug Fixes
