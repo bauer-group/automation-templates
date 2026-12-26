@@ -462,8 +462,9 @@ jobs:
           CMAKE_ARGS=()
           CONF="$RUNNER_TEMP/mcuboot.conf"
           [ ! -f "$FIRMWARE_APP/sysbuild/mcuboot.conf" ] || CONF="$CONF;$FIRMWARE_APP/sysbuild/mcuboot.conf"
+          # As in sysbuild: this file replaces the overlays of MCUboot, it does not come on top of them
           [ ! -f "$FIRMWARE_APP/sysbuild/mcuboot.overlay" ] ||
-            CMAKE_ARGS+=("-DEXTRA_DTC_OVERLAY_FILE=$FIRMWARE_APP/sysbuild/mcuboot.overlay")
+            CMAKE_ARGS+=("-DDTC_OVERLAY_FILE=$FIRMWARE_APP/sysbuild/mcuboot.overlay")
           west build -d firmware-build/mcuboot -b "$MATRIX_TARGET" --no-sysbuild bootloader/mcuboot/boot/zephyr -- \
             "-DEXTRA_CONF_FILE=$CONF" "${CMAKE_ARGS[@]}"
           python3 -I "$FIRMWARE_TOOLS/firmware.py" zephyr-bootloader --expected "$MCUBOOT" --built firmware-build/mcuboot
