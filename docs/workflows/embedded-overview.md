@@ -24,7 +24,7 @@ page. In the tables, **E** is ESP32, **S** STM32, **P** PlatformIO, **Z** Zephyr
 | 🏗️ Build | One job per build: compile, look for the version **in the finished file**, measure, pack, run cppcheck |
 | 🧪 Host Tests | Runs your unit tests on the runner. Only with `host-tests` |
 | 🧪 Simulation | Starts the finished firmware in a simulator. Only with `simulation-tests`; not in PlatformIO |
-| 🔐 Sign | Signs release builds. Only with `signing-public-key`; ESP32 and Zephyr |
+| 🔐 Sign | Signs release builds, if the build and all tests you asked for are green. Only with `signing-public-key`; ESP32 and Zephyr |
 | ✅ Firmware Gate | Green only if everything you asked for was done and is fine |
 
 A run needs `permissions: contents: read` and, without signing, no secret.

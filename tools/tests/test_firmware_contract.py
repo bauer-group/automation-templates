@@ -115,6 +115,11 @@ RUNNER = "${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inp
 SAVE_CONDITION = ("github.ref_type == 'branch' && (github.event_name == 'schedule' || "
                   "(contains(fromJSON('[\"push\",\"workflow_dispatch\"]'), github.event_name) && "
                   "github.ref_name == github.event.repository.default_branch))")
+# Signs only what passed every configured test. A job that reached its time limit has the result cancelled, and
+# !cancelled() does not see it (run 52025232002).
+SIGN_CONDITION = ("!cancelled() && needs.build.result == 'success' && !contains(needs.*.result, 'failure') && "
+                  "!contains(needs.*.result, 'cancelled') && inputs.signing-public-key != '' && "
+                  "needs.prepare.outputs.release-build == 'true'")
 
 # The first steps of every job. The second and third follow the checkout of the caller, if there is one.
 CLEAN = {"name": "🧹 Clean Working Directories", "shell": "bash", "run": """\
@@ -249,6 +254,12 @@ def check_jobs(name: str, workflow: Dict[str, Any]) -> Iterator[str]:
         # An attestation cannot be deleted, so a release that is refused has to stop before it
         if name == RELEASE and {"check", "attest"} <= set(found) and found.index("check") > found.index("attest"):
             yield f"{job_id}: the step check does not come before attest"
+    if "sign" in workflow["jobs"]:
+        sign = workflow["jobs"]["sign"]
+        if set(sign.get("needs") or ()) != set(workflow["jobs"]) - {"sign", "gate"}:
+            yield "sign: does not need all jobs before it"
+        if one_line(sign.get("if", "")) != SIGN_CONDITION:
+            yield "sign: runs under another condition than the contract"
     if "gate" in workflow["jobs"]:
         gate = workflow["jobs"]["gate"]
         others = set(workflow["jobs"]) - {"gate"}
@@ -506,6 +517,10 @@ BROKEN = [
     (E, "needs: [prepare, build, host-tests, simulation, sign]", "needs: [prepare, build, host-tests, sign]",
      "gate: does not need all other jobs"),
     (E, "    if: always()", "    if: success()", "gate: if is not always()"),
+    (E, "!contains(needs.*.result, 'cancelled') && ", "", "sign: runs under another condition"),
+    (E, " && !contains(needs.*.result, 'failure')", "", "sign: runs under another condition"),
+    (E, "needs: [prepare, build, host-tests, simulation]", "needs: [prepare, build, host-tests]",
+     "sign: does not need all jobs before it"),
     (E, " firmware-in firmware-release\n", " firmware-in\n", "prepare: does not start with the step"),
     (E, "          ref: ${{ job.workflow_sha }}", "          ref: main", "prepare: 🧰 Get Firmware Tools and"),
     (E, "          submodules: ${{ inputs.submodules }}\n          persist-credentials: false\n",

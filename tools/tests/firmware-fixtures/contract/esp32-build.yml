@@ -456,7 +456,7 @@ jobs:
     needs: [prepare, build, host-tests, simulation]
     if: >-
       !cancelled() && needs.build.result == 'success' && !contains(needs.*.result, 'failure') &&
-      inputs.signing-public-key != '' && needs.prepare.outputs.release-build == 'true'
+      !contains(needs.*.result, 'cancelled') && inputs.signing-public-key != '' && needs.prepare.outputs.release-build == 'true'
     runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
     timeout-minutes: 15
     permissions:
