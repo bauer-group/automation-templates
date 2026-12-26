@@ -224,8 +224,10 @@ jobs:
 
       - name: 🔍 Detect Plugin System & Structure
         id: detect-system
+        env:
+          INPUT_PLUGIN_SYSTEM: ${{ inputs.plugin-system }}
         run: |
-          PLUGIN_SYSTEM="${{ inputs.plugin-system }}"
+          PLUGIN_SYSTEM="$INPUT_PLUGIN_SYSTEM"
           PLUGIN_ROOT_DIR="."
 
           echo "🔍 Searching for plugin files..."
@@ -266,7 +268,8 @@ jobs:
           fi
 
           # Export variables
-          echo "plugin-system=$PLUGIN_SYSTEM" >> "$GITHUB_OUTPUT"
+          DELIMITER="EOF_$RANDOM$RANDOM"
+          printf 'plugin-system<<%s\n%s\n%s\n' "$DELIMITER" "$PLUGIN_SYSTEM" "$DELIMITER" >> "$GITHUB_OUTPUT"
           echo "plugin-root=$PLUGIN_ROOT_DIR" >> "$GITHUB_OUTPUT"
           echo "plugin-xml=$PLUGIN_XML" >> "$GITHUB_OUTPUT"
           echo "plugin-json=$PLUGIN_JSON" >> "$GITHUB_OUTPUT"
@@ -304,15 +307,18 @@ jobs:
           COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH_JSON }}
         if: env.COMPOSER_AUTH != ''
         run: |
-          echo '${{ secrets.COMPOSER_AUTH_JSON }}' > auth.json
+          printf '%s\n' "$COMPOSER_AUTH" > auth.json
           composer config --global --auth --merge-auth auth.json
           rm auth.json
           echo "✅ Composer auth configured"
 
       - name: 📚 Install Composer Dependencies
+        env:
+          DETECTED_COMPOSER_JSON: ${{ steps.detect-system.outputs.composer-json }}
+          DETECTED_PLUGIN_ROOT: ${{ steps.detect-system.outputs.plugin-root }}
         run: |
-          COMPOSER_JSON="${{ steps.detect-system.outputs.composer-json }}"
-          PLUGIN_ROOT="${{ steps.detect-system.outputs.plugin-root }}"
+          COMPOSER_JSON="$DETECTED_COMPOSER_JSON"
+          PLUGIN_ROOT="$DETECTED_PLUGIN_ROOT"
 
           if [ -n "$COMPOSER_JSON" ] && [ -f "$COMPOSER_JSON" ]; then
             echo "📦 Installing Composer dependencies in: $PLUGIN_ROOT"
@@ -327,8 +333,10 @@ jobs:
 
       - name: 📚 Install Node.js Dependencies
         if: inputs.node-build
+        env:
+          DETECTED_PLUGIN_ROOT: ${{ steps.detect-system.outputs.plugin-root }}
         run: |
-          PLUGIN_ROOT="${{ steps.detect-system.outputs.plugin-root }}"
+          PLUGIN_ROOT="$DETECTED_PLUGIN_ROOT"
           cd "$PLUGIN_ROOT"
 
           if [ -f "package.json" ]; then
@@ -342,13 +350,16 @@ jobs:
         if: inputs.node-build
         env:
           NODE_OPTIONS: --openssl-legacy-provider
+          # allow-in-run: $INPUT_BUILD_COMMAND - the input is the command to run
+          INPUT_BUILD_COMMAND: ${{ inputs.build-command }}
+          DETECTED_PLUGIN_ROOT: ${{ steps.detect-system.outputs.plugin-root }}
         run: |
-          PLUGIN_ROOT="${{ steps.detect-system.outputs.plugin-root }}"
+          PLUGIN_ROOT="$DETECTED_PLUGIN_ROOT"
           cd "$PLUGIN_ROOT"
 
-          if [ -n "${{ inputs.build-command }}" ]; then
-            echo "🔨 Running custom build command: ${{ inputs.build-command }}"
-            ${{ inputs.build-command }}
+          if [ -n "$INPUT_BUILD_COMMAND" ]; then
+            echo "🔨 Running custom build command: $INPUT_BUILD_COMMAND"
+            eval "$INPUT_BUILD_COMMAND"
           elif [ -f "package.json" ]; then
             echo "🔨 Running npm build script"
             npm run build || npm run prod || echo "⚠️ No build script found in package.json"
@@ -358,18 +369,25 @@ jobs:
 
       - name: 🏷️ Extract Plugin Information
         id: version
+        env:
+          INPUT_PLUGIN_NAME: ${{ inputs.plugin-name }}
+          DETECTED_PLUGIN_ROOT: ${{ steps.detect-system.outputs.plugin-root }}
+          DETECTED_COMPOSER_JSON: ${{ steps.detect-system.outputs.composer-json }}
+          DETECTED_PLUGIN_JSON: ${{ steps.detect-system.outputs.plugin-json }}
+          DETECTED_PLUGIN_XML: ${{ steps.detect-system.outputs.plugin-xml }}
+          REPOSITORY_NAME: ${{ github.event.repository.name }}
         run: |
           PLUGIN_NAME=""
           PLUGIN_VERSION=""
-          PLUGIN_ROOT="${{ steps.detect-system.outputs.plugin-root }}"
+          PLUGIN_ROOT="$DETECTED_PLUGIN_ROOT"
 
           echo "📦 Extracting plugin information from: $PLUGIN_ROOT"
           echo ""
 
           # Try to extract from found files using saved paths
-          COMPOSER_JSON="${{ steps.detect-system.outputs.composer-json }}"
-          PLUGIN_JSON="${{ steps.detect-system.outputs.plugin-json }}"
-          PLUGIN_XML="${{ steps.detect-system.outputs.plugin-xml }}"
+          COMPOSER_JSON="$DETECTED_COMPOSER_JSON"
+          PLUGIN_JSON="$DETECTED_PLUGIN_JSON"
+          PLUGIN_XML="$DETECTED_PLUGIN_XML"
 
           echo "🔍 Debug: Detected files:"
           echo "   COMPOSER_JSON: $COMPOSER_JSON"
@@ -455,14 +473,14 @@ jobs:
           fi
 
           # Priority 5: Use input plugin-name if provided
-          if [ -n "${{ inputs.plugin-name }}" ]; then
-            PLUGIN_NAME="${{ inputs.plugin-name }}"
+          if [ -n "$INPUT_PLUGIN_NAME" ]; then
+            PLUGIN_NAME="$INPUT_PLUGIN_NAME"
             echo "Using plugin name from input: $PLUGIN_NAME"
           fi
 
           # Fallback: Use repository name (only if no BAUERGROUP dir was found and no input provided)
           if [ -z "$PLUGIN_NAME" ]; then
-            PLUGIN_NAME="${{ github.event.repository.name }}"
+            PLUGIN_NAME="$REPOSITORY_NAME"
             echo "⚠️ No BAUERGROUP* directory found, using repository name as fallback: $PLUGIN_NAME"
           fi
 
@@ -472,7 +490,8 @@ jobs:
             echo "⚠️ No version found, using fallback: $PLUGIN_VERSION"
           fi
 
-          echo "name=$PLUGIN_NAME" >> "$GITHUB_OUTPUT"
+          DELIMITER="EOF_$RANDOM$RANDOM"
+          printf 'name<<%s\n%s\n%s\n' "$DELIMITER" "$PLUGIN_NAME" "$DELIMITER" >> "$GITHUB_OUTPUT"
           echo "version=$PLUGIN_VERSION" >> "$GITHUB_OUTPUT"
 
           echo ""
@@ -484,12 +503,19 @@ jobs:
       - name: ✅ Validate Plugin Structure
         if: inputs.validate-plugin
         continue-on-error: true
+        env:
+          DETECTED_PLUGIN_ROOT: ${{ steps.detect-system.outputs.plugin-root }}
+          DETECTED_PLUGIN_SYSTEM: ${{ steps.detect-system.outputs.plugin-system }}
+          DETECTED_COMPOSER_JSON: ${{ steps.detect-system.outputs.composer-json }}
+          DETECTED_PLUGIN_XML: ${{ steps.detect-system.outputs.plugin-xml }}
+          DETECTED_BOOTSTRAP_PHP: ${{ steps.detect-system.outputs.bootstrap-php }}
+          RESOLVED_PLUGIN_NAME: ${{ steps.version.outputs.name }}
         run: |
           echo "🔍 Validating plugin structure..."
 
-          PLUGIN_ROOT="${{ steps.detect-system.outputs.plugin-root }}"
-          PLUGIN_SYSTEM="${{ steps.detect-system.outputs.plugin-system }}"
-          PLUGIN_NAME="${{ steps.version.outputs.name }}"
+          PLUGIN_ROOT="$DETECTED_PLUGIN_ROOT"
+          PLUGIN_SYSTEM="$DETECTED_PLUGIN_SYSTEM"
+          PLUGIN_NAME="$RESOLVED_PLUGIN_NAME"
 
           cd "$PLUGIN_ROOT"
 
@@ -497,8 +523,8 @@ jobs:
             echo "Checking legacy plugin structure..."
 
             # Check for required legacy files
-            PLUGIN_XML="${{ steps.detect-system.outputs.plugin-xml }}"
-            BOOTSTRAP_PHP="${{ steps.detect-system.outputs.bootstrap-php }}"
+            PLUGIN_XML="$DETECTED_PLUGIN_XML"
+            BOOTSTRAP_PHP="$DETECTED_BOOTSTRAP_PHP"
 
             if [ -n "$PLUGIN_XML" ] && [ -f "$PLUGIN_XML" ]; then
               echo "✅ plugin.xml found: $PLUGIN_XML"
@@ -520,7 +546,7 @@ jobs:
             echo "Checking modern plugin structure..."
 
             # Check for required modern files
-            COMPOSER_JSON="${{ steps.detect-system.outputs.composer-json }}"
+            COMPOSER_JSON="$DETECTED_COMPOSER_JSON"
 
             if [ -n "$COMPOSER_JSON" ] && [ -f "$COMPOSER_JSON" ]; then
               echo "✅ composer.json found: $COMPOSER_JSON"
@@ -548,8 +574,12 @@ jobs:
       - name: 🧪 Run PHPUnit Tests
         if: inputs.run-tests
         continue-on-error: true
+        env:
+          # allow-in-run: $INPUT_TEST_COMMAND - the input is the command to run
+          INPUT_TEST_COMMAND: ${{ inputs.test-command }}
+          DETECTED_PLUGIN_ROOT: ${{ steps.detect-system.outputs.plugin-root }}
         run: |
-          PLUGIN_ROOT="${{ steps.detect-system.outputs.plugin-root }}"
+          PLUGIN_ROOT="$DETECTED_PLUGIN_ROOT"
           cd "$PLUGIN_ROOT"
 
           # Check if phpunit config exists
@@ -558,9 +588,9 @@ jobs:
             exit 0
           fi
 
-          if [ -n "${{ inputs.test-command }}" ]; then
-            echo "🧪 Running custom test command: ${{ inputs.test-command }}"
-            ${{ inputs.test-command }}
+          if [ -n "$INPUT_TEST_COMMAND" ]; then
+            echo "🧪 Running custom test command: $INPUT_TEST_COMMAND"
+            eval "$INPUT_TEST_COMMAND"
           elif [ -f "vendor/bin/phpunit" ]; then
             echo "🧪 Running PHPUnit tests"
             vendor/bin/phpunit --colors=always
@@ -571,19 +601,22 @@ jobs:
       - name: 🔍 PHP CodeSniffer
         if: inputs.run-phpcs
         continue-on-error: true
+        env:
+          INPUT_PHPCS_STANDARD: ${{ inputs.phpcs-standard }}
+          DETECTED_PLUGIN_ROOT: ${{ steps.detect-system.outputs.plugin-root }}
         run: |
-          PLUGIN_ROOT="${{ steps.detect-system.outputs.plugin-root }}"
+          PLUGIN_ROOT="$DETECTED_PLUGIN_ROOT"
           cd "$PLUGIN_ROOT"
 
           if [ -f "vendor/bin/phpcs" ]; then
-            echo "🔍 Running PHP CodeSniffer (Standard: ${{ inputs.phpcs-standard }})"
+            echo "🔍 Running PHP CodeSniffer (Standard: $INPUT_PHPCS_STANDARD)"
 
             # Find source directories
             if [ -d "src" ]; then
-              vendor/bin/phpcs --standard=${{ inputs.phpcs-standard }} --report=summary src/ || true
+              vendor/bin/phpcs --standard="$INPUT_PHPCS_STANDARD" --report=summary src/ || true
             elif [ -d "." ]; then
               # Scan current directory but exclude vendor
-              vendor/bin/phpcs --standard=${{ inputs.phpcs-standard }} --report=summary --ignore=vendor . || true
+              vendor/bin/phpcs --standard="$INPUT_PHPCS_STANDARD" --report=summary --ignore=vendor . || true
             fi
           else
             echo "ℹ️ PHP CodeSniffer not installed, skipping..."
@@ -592,19 +625,22 @@ jobs:
       - name: 🔬 PHPStan Analysis
         if: inputs.run-phpstan
         continue-on-error: true
+        env:
+          INPUT_PHPSTAN_LEVEL: ${{ inputs.phpstan-level }}
+          DETECTED_PLUGIN_ROOT: ${{ steps.detect-system.outputs.plugin-root }}
         run: |
-          PLUGIN_ROOT="${{ steps.detect-system.outputs.plugin-root }}"
+          PLUGIN_ROOT="$DETECTED_PLUGIN_ROOT"
           cd "$PLUGIN_ROOT"
 
           if [ -f "vendor/bin/phpstan" ]; then
-            echo "🔬 Running PHPStan (Level: ${{ inputs.phpstan-level }})"
+            echo "🔬 Running PHPStan (Level: $INPUT_PHPSTAN_LEVEL)"
 
             # Find source directories
             if [ -d "src" ]; then
-              vendor/bin/phpstan analyse --level=${{ inputs.phpstan-level }} --no-progress src/ || true
+              vendor/bin/phpstan analyse --level="$INPUT_PHPSTAN_LEVEL" --no-progress src/ || true
             elif [ -f "phpstan.neon" ] || [ -f "phpstan.neon.dist" ]; then
               # Use config file if available
-              vendor/bin/phpstan analyse --level=${{ inputs.phpstan-level }} --no-progress || true
+              vendor/bin/phpstan analyse --level="$INPUT_PHPSTAN_LEVEL" --no-progress || true
             else
               echo "ℹ️ No src/ directory or phpstan config found"
             fi
@@ -615,8 +651,10 @@ jobs:
       - name: 🔒 Security Check
         if: inputs.run-security-check
         continue-on-error: true
+        env:
+          DETECTED_PLUGIN_ROOT: ${{ steps.detect-system.outputs.plugin-root }}
         run: |
-          PLUGIN_ROOT="${{ steps.detect-system.outputs.plugin-root }}"
+          PLUGIN_ROOT="$DETECTED_PLUGIN_ROOT"
           COMPOSER_LOCK="$PLUGIN_ROOT/composer.lock"
 
           if [ ! -f "$COMPOSER_LOCK" ]; then
@@ -635,11 +673,16 @@ jobs:
         id: zip
         env:
           NODE_OPTIONS: --openssl-legacy-provider
+          DETECTED_PLUGIN_ROOT: ${{ steps.detect-system.outputs.plugin-root }}
+          DETECTED_PLUGIN_SYSTEM: ${{ steps.detect-system.outputs.plugin-system }}
+          RESOLVED_PLUGIN_NAME: ${{ steps.version.outputs.name }}
+          RESOLVED_PLUGIN_VERSION: ${{ steps.version.outputs.version }}
+          REPOSITORY_NAME: ${{ github.event.repository.name }}
         run: |
-          PLUGIN_NAME="${{ steps.version.outputs.name }}"
-          PLUGIN_VERSION="${{ steps.version.outputs.version }}"
-          PLUGIN_ROOT="${{ steps.detect-system.outputs.plugin-root }}"
-          PLUGIN_SYSTEM="${{ steps.detect-system.outputs.plugin-system }}"
+          PLUGIN_NAME="$RESOLVED_PLUGIN_NAME"
+          PLUGIN_VERSION="$RESOLVED_PLUGIN_VERSION"
+          PLUGIN_ROOT="$DETECTED_PLUGIN_ROOT"
+          PLUGIN_SYSTEM="$DETECTED_PLUGIN_SYSTEM"
           WORK_DIR=$(pwd)
 
           echo "📦 Building plugin: $PLUGIN_NAME v$PLUGIN_VERSION"
@@ -647,7 +690,7 @@ jobs:
           echo "   Root: $PLUGIN_ROOT"
 
           # Create ZIP filename with version using repository name
-          REPO_NAME="${{ github.event.repository.name }}"
+          REPO_NAME="$REPOSITORY_NAME"
           ZIP_FILENAME="${REPO_NAME}_${PLUGIN_VERSION}.zip"
 
           echo "   ZIP filename: $ZIP_FILENAME"
@@ -790,14 +833,18 @@ jobs:
 
       - name: ✅ Validate Plugin Zip
         if: inputs.validate-plugin
+        env:
+          PLUGIN_ZIP_FILENAME: ${{ steps.zip.outputs.filename }}
         run: |
-          shopware-cli extension validate "$(pwd)/${{ steps.zip.outputs.filename }}"
+          shopware-cli extension validate "$(pwd)/$PLUGIN_ZIP_FILENAME"
 
       - name: 📝 Extract Changelog
         id: changelog
         if: inputs.generate-changelog
+        env:
+          PLUGIN_ZIP_FILENAME: ${{ steps.zip.outputs.filename }}
         run: |
-          shopware-cli extension get-changelog "$(pwd)/${{ steps.zip.outputs.filename }}" > /tmp/changelog.txt
+          shopware-cli extension get-changelog "$(pwd)/$PLUGIN_ZIP_FILENAME" > /tmp/changelog.txt
 
           # Display changelog
           echo "📝 Generated Changelog:"
@@ -826,9 +873,11 @@ jobs:
         id: store-upload
         if: inputs.upload-to-store && steps.check-tag.outputs.exists != 'true'
         continue-on-error: true
+        env:
+          PLUGIN_ZIP_FILENAME: ${{ steps.zip.outputs.filename }}
         run: |
           if [ -n "$SHOPWARE_CLI_ACCOUNT_EMAIL" ] && [ -n "$SHOPWARE_CLI_ACCOUNT_PASSWORD" ]; then
-            shopware-cli account producer extension upload "$(pwd)/${{ steps.zip.outputs.filename }}"
+            shopware-cli account producer extension upload "$(pwd)/$PLUGIN_ZIP_FILENAME"
             echo "uploaded=true" >> "$GITHUB_OUTPUT"
             echo "✅ Plugin uploaded to Shopware Store"
           else
@@ -838,21 +887,24 @@ jobs:
 
       - name: 📦 Prepare Release Assets
         if: inputs.create-github-release && steps.check-tag.outputs.exists != 'true'
+        env:
+          PLUGIN_ZIP_FILENAME: ${{ steps.zip.outputs.filename }}
+          RESOLVED_PLUGIN_NAME: ${{ steps.version.outputs.name }}
         run: |
           # Copy zip to temp location for release
-          cp "${{ steps.zip.outputs.filename }}" /tmp/
+          cp "$PLUGIN_ZIP_FILENAME" /tmp/
 
           # Unzip for repository update
-          unzip -o -q "${{ steps.zip.outputs.filename }}" -d ./toDeploy
+          unzip -o -q "$PLUGIN_ZIP_FILENAME" -d ./toDeploy
 
           # Move files
-          PLUGIN_NAME="${{ steps.version.outputs.name }}"
+          PLUGIN_NAME="$RESOLVED_PLUGIN_NAME"
           if [ -d "./toDeploy/${PLUGIN_NAME}" ]; then
             # Clean current directory but keep git
             find ./ -maxdepth 1 ! -name "toDeploy" ! -name ".git" ! -name "." ! -name ".." -exec rm -rf {} \;
 
             # Move plugin files to root
-            mv ./toDeploy/${PLUGIN_NAME}/* ./
+            mv "./toDeploy/${PLUGIN_NAME}"/* ./
             rm -rf ./toDeploy
             rm -rf ./vendor
           fi
@@ -860,8 +912,10 @@ jobs:
       - name: 🏷️ Create Git Tag and Commit
         id: git-tag
         if: inputs.auto-tag-version && inputs.create-github-release && steps.check-tag.outputs.exists != 'true'
+        env:
+          RESOLVED_PLUGIN_VERSION: ${{ steps.version.outputs.version }}
         run: |
-          VERSION="${{ steps.version.outputs.version }}"
+          VERSION="$RESOLVED_PLUGIN_VERSION"
 
           git config user.name "GitHub Actions Bot"
           git config user.email "<>"
@@ -888,27 +942,38 @@ jobs:
 
       - name: 🚀 Deploy to Shop
         if: inputs.deploy-to-shop && inputs.shop-url != ''
+        env:
+          INPUT_SHOP_URL: ${{ inputs.shop-url }}
         run: |
-          echo "🚀 Deploying plugin to shop: ${{ inputs.shop-url }}"
+          echo "🚀 Deploying plugin to shop: $INPUT_SHOP_URL"
           # Add deployment logic here
           echo "⚠️ Deployment logic not implemented yet"
 
       - name: 📊 Build Summary
         if: always()
+        env:
+          STORE_UPLOAD_TEXT: ${{ steps.store-upload.outputs.uploaded == 'true' && '✅ Uploaded' || '⏭️ Skipped' }}
+          RELEASE_TEXT: ${{ steps.release.outputs.id != '' && '✅ Created' || '⏭️ Skipped' }}
+          VERSION_TAG_EXISTS: ${{ steps.check-tag.outputs.exists }}
+          INPUT_PHP_VERSION: ${{ inputs.php-version }}
+          RESOLVED_PLUGIN_NAME: ${{ steps.version.outputs.name }}
+          RESOLVED_PLUGIN_VERSION: ${{ steps.version.outputs.version }}
+          DETECTED_PLUGIN_SYSTEM: ${{ steps.detect-system.outputs.plugin-system }}
+          PLUGIN_ZIP_FILENAME: ${{ steps.zip.outputs.filename }}
         run: |
           echo "### 🛒 Shopware 5 Plugin Build Summary" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "| Component | Value |" >> "$GITHUB_STEP_SUMMARY"
           echo "|-----------|-------|" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Plugin Name** | ${{ steps.version.outputs.name }} |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Version** | ${{ steps.version.outputs.version }} |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Plugin System** | ${{ steps.detect-system.outputs.plugin-system }} |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **PHP Version** | ${{ inputs.php-version }} |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Zip File** | ${{ steps.zip.outputs.filename }} |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Store Upload** | ${{ steps.store-upload.outputs.uploaded == 'true' && '✅ Uploaded' || '⏭️ Skipped' }} |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **GitHub Release** | ${{ steps.release.outputs.id != '' && '✅ Created' || '⏭️ Skipped' }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Plugin Name** | $RESOLVED_PLUGIN_NAME |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Version** | $RESOLVED_PLUGIN_VERSION |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Plugin System** | $DETECTED_PLUGIN_SYSTEM |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **PHP Version** | $INPUT_PHP_VERSION |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Zip File** | $PLUGIN_ZIP_FILENAME |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Store Upload** | $STORE_UPLOAD_TEXT |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **GitHub Release** | $RELEASE_TEXT |" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
 
-          if [ "${{ steps.check-tag.outputs.exists }}" = "true" ]; then
+          if [ "$VERSION_TAG_EXISTS" = "true" ]; then
             echo "ℹ️ **Note:** Version tag already exists, skipped release creation" >> "$GITHUB_STEP_SUMMARY"
           fi
