@@ -15,11 +15,14 @@
 #   - without a .trx the validation step prints the first MSBuild errors from
 #     that log, and names the Microsoft.Testing.Platform v2 case;
 #   - with a .trx it counts per-test results only (the run-level ResultSummary
-#     used to add one failure per file) and survives a file without failures.
+#     used to add one failure per file) and survives a file without failures;
+#   - the inputs reach dotnet as the arguments the caller wrote: a quoted part of
+#     test-args stays one argument, and no part of a value runs as shell code.
 #
-# Both step bodies are extracted from the workflow at runtime, their ${{ }}
-# expressions replaced by test values, and run the way a `shell: bash` step runs
-# (bash -eo pipefail) against a stubbed `dotnet`.
+# Both step bodies are extracted from the workflow at runtime and run the way a
+# `shell: bash` step runs (bash -eo pipefail) against a stubbed `dotnet`. The
+# inputs come from the environment, as in the workflow; the ${{ }} expressions
+# left in the scripts are replaced by test values.
 #
 # Usage: bash .github/workflows/tests/dotnet-build-test-diagnostics.test.sh
 
@@ -51,13 +54,8 @@ extract_run() {
 }
 
 # shellcheck disable=SC2016 # literal workflow expressions
-extract_run '^        id: test$' | sed \
-  -e 's/\${{ inputs\.project-path }}/App.slnx/g' \
-  -e 's/\${{ inputs\.configuration }}/Release/g' \
-  -e 's/\${{ inputs\.verbosity }}/normal/g' \
-  -e 's/\${{ inputs\.test-logger }}/trx/g' \
-  -e 's/\${{ inputs\.working-directory }}/./g' \
-  -e 's/${{[^$]*}}//g' > "$WORK/run-tests.sh"
+extract_run '^        id: test$' \
+  | sed -e 's/\${{ inputs\.collect-coverage }}/$COLLECT_COVERAGE/g' > "$WORK/run-tests.sh"
 # shellcheck disable=SC2016
 extract_run '^      - name: ✅ Validate Test Results$' \
   | sed -e 's/\${{ steps\.test\.outcome }}/failure/g' > "$WORK/validate.sh"
@@ -67,6 +65,11 @@ for f in run-tests.sh validate.sh; do
     exit 1
   fi
 done
+
+# The step's env, with the values of an ordinary caller
+export INPUT_PROJECT_PATH=App.slnx INPUT_CONFIGURATION=Release INPUT_VERBOSITY=normal \
+  INPUT_TEST_LOGGER=trx INPUT_WORKING_DIRECTORY=. INPUT_TEST_FILTER='' INPUT_TEST_ARGS='' \
+  INPUT_COVERAGE_TYPE=cobertura INPUT_COVERAGE_EXCLUDE='' COLLECT_COVERAGE=false
 
 mkdir -p "$WORK/bin"
 cat > "$WORK/bin/dotnet" <<'EOF'
@@ -80,6 +83,7 @@ trx() { # trx <file> <failed> <passed>
     echo '</TestRun>'
   } > "TestResults/$1"
 }
+printf '%s\n' "$@" > args
 case "$MODE" in
   restore-error)
     echo "  Determining projects to restore..."
@@ -102,6 +106,7 @@ chmod +x "$WORK/bin/dotnet"
 # run_case <mode>: runs both steps in a fresh working directory
 run_case() {
   CASE="$WORK/case.$1"
+  rm -rf "$CASE"
   mkdir -p "$CASE"
   export GITHUB_OUTPUT="$CASE/output" MODE="$1" RUNNER_TEMP="$CASE/runner-temp"
   mkdir -p "$RUNNER_TEMP"
@@ -146,6 +151,36 @@ run_case pass
 check "test step succeeds" "$RUN_RC" 0
 check "results path is set" "$OUT_RESULTS" TestResults
 check "tests-found stays true" "$OUT_TESTS_FOUND" true
+
+# args_are <description> <expected argument>...: what the stub was called with
+args_are() {
+  local what="$1"; shift
+  check "$what" "$(cat "$CASE/args" 2>/dev/null)" "$(printf '%s\n' "$@")"
+}
+BASE=(--configuration Release --no-build --verbosity normal --logger trx --results-directory TestResults)
+
+echo "- arguments"
+args_are "ordinary caller: no empty argument for the unset inputs" test App.slnx "${BASE[@]}"
+INPUT_PROJECT_PATH='' run_case pass
+args_are "no project path: dotnet searches the directory itself" test "${BASE[@]}"
+INPUT_PROJECT_PATH='My App/Größe.slnx' INPUT_TEST_FILTER="Category!=Slow&Name~It's" run_case pass
+args_are "path with a space and a filter with quote and ampersand" \
+  test 'My App/Größe.slnx' "${BASE[@]}" --filter "Category!=Slow&Name~It's"
+INPUT_TEST_ARGS='--blame -p:Title="My App" '"'-p:B=a;b'" run_case pass
+args_are "test-args: quoted parts stay one argument" \
+  test App.slnx "${BASE[@]}" --blame '-p:Title=My App' '-p:B=a;b'
+COLLECT_COVERAGE=true run_case pass
+args_are "coverage collector is one argument" test App.slnx "${BASE[@]}" '--collect:XPlat Code Coverage' \
+  -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=cobertura
+# shellcheck disable=SC2016 # must reach dotnet as written
+INPUT_TEST_FILTER='$(touch ran)`touch ran`' INPUT_TEST_ARGS='--a $(touch${IFS}ran);touch ran' run_case pass
+# shellcheck disable=SC2016
+args_are "shell syntax in a value stays text" test App.slnx "${BASE[@]}" \
+  --filter '$(touch ran)`touch ran`' --a '$(touch${IFS}ran);touch' ran
+check "and is not run" "$(find "$CASE" -name ran | wc -l | tr -d ' ')" 0
+INPUT_TEST_ARGS='--a "open' run_case unclosed
+check "test-args with an unclosed quote fail the step" "$([ "$RUN_RC" -ne 0 ] && echo failed)" failed
+check "before dotnet runs" "$([ -e "$CASE/args" ] || echo no)" no
 
 echo "- static"
 # shellcheck disable=SC2016

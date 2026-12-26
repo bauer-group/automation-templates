@@ -519,9 +519,11 @@ jobs:
         id: version
         shell: bash
         working-directory: ${{ inputs.working-directory }}
+        env:
+          INPUT_PACKAGE_VERSION: ${{ inputs.package-version }}
         run: |
-          if [ -n "${{ inputs.package-version }}" ]; then
-            VERSION="${{ inputs.package-version }}"
+          if [ -n "$INPUT_PACKAGE_VERSION" ]; then
+            VERSION="$INPUT_PACKAGE_VERSION"
           elif [ -n "$GITHUB_REF_NAME" ] && [[ "$GITHUB_REF_NAME" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+ ]]; then
             VERSION="${GITHUB_REF_NAME#v}"
           else
@@ -537,8 +539,9 @@ jobs:
         working-directory: ${{ inputs.working-directory }}
         env:
           DOTNET_SIGNKEY_BASE64: ${{ secrets.DOTNET_SIGNKEY_BASE64 }}
+          INPUT_SNK_FILE_PATH: ${{ inputs.snk-file-path }}
         run: |
-          SNK_PATH="${{ inputs.snk-file-path }}"
+          SNK_PATH="$INPUT_SNK_FILE_PATH"
 
           if [ -n "$DOTNET_SIGNKEY_BASE64" ]; then
             SNK_DIR=$(dirname "$SNK_PATH")
@@ -578,6 +581,11 @@ jobs:
 
       - name: 📚 Restore Dependencies
         working-directory: ${{ inputs.working-directory }}
+        env:
+          INPUT_RESTORE_ARGS: ${{ inputs.restore-args }}
+          INPUT_PROJECT_PATH: ${{ inputs.project-path }}
+          INPUT_VERBOSITY: ${{ inputs.verbosity }}
+          INPUT_RUNTIME: ${{ inputs.runtime }}
         run: |
           # Enable Windows targeting on non-Windows platforms to allow building Windows TFMs
           WINDOWS_TARGETING=""
@@ -585,14 +593,30 @@ jobs:
             WINDOWS_TARGETING="-p:EnableWindowsTargeting=true"
           fi
 
-          dotnet restore ${{ inputs.project-path }} \
-            --verbosity ${{ inputs.verbosity }} \
+          # Grouped like the shell groups words - "quoted text" stays one argument - but
+          # nothing in the value is run or expanded. The first line fails the step when a
+          # quote is not closed; the process substitution below it could not.
+          printf '%s' "$INPUT_RESTORE_ARGS" | xargs -r true
+          RESTORE_ARGS=()
+          while IFS= read -r -d '' ARG; do RESTORE_ARGS+=("$ARG"); done \
+            < <(printf '%s' "$INPUT_RESTORE_ARGS" | xargs -r printf '%s\0')
+
+          dotnet restore ${INPUT_PROJECT_PATH:+"$INPUT_PROJECT_PATH"} \
+            --verbosity "$INPUT_VERBOSITY" \
             $WINDOWS_TARGETING \
-            ${{ inputs.runtime && format('--runtime {0}', inputs.runtime) || '' }} \
-            ${{ inputs.restore-args }}
+            ${INPUT_RUNTIME:+--runtime "$INPUT_RUNTIME"} \
+            "${RESTORE_ARGS[@]}"
       
       - name: 🏗️ Build Project
         working-directory: ${{ inputs.working-directory }}
+        env:
+          OUT_SNK_SETUP_SIGNING_AVAILABLE: ${{ steps.snk-setup.outputs.signing-available }}
+          INPUT_BUILD_ARGS: ${{ inputs.build-args }}
+          INPUT_PROJECT_PATH: ${{ inputs.project-path }}
+          INPUT_CONFIGURATION: ${{ inputs.configuration }}
+          INPUT_VERBOSITY: ${{ inputs.verbosity }}
+          INPUT_RUNTIME: ${{ inputs.runtime }}
+          OUT_VERSION: ${{ steps.version.outputs.version }}
         run: |
           # Enable Windows targeting on non-Windows platforms to allow building Windows TFMs
           WINDOWS_TARGETING=""
@@ -602,33 +626,63 @@ jobs:
 
           # Override signing if SNK was requested but secret unavailable
           SIGNING_OVERRIDE=""
-          if [ "${{ steps.snk-setup.outputs.signing-available }}" = "false" ]; then
+          if [ "$OUT_SNK_SETUP_SIGNING_AVAILABLE" = "false" ]; then
             SIGNING_OVERRIDE="-p:SignAssembly=false -p:DelaySign=false"
             echo "Assembly signing disabled (no signing key available)"
           fi
 
-          dotnet build ${{ inputs.project-path }} \
-            --configuration ${{ inputs.configuration }} \
+          # Words grouped as in 📚 Restore Dependencies, nothing in them is run
+          printf '%s' "$INPUT_BUILD_ARGS" | xargs -r true
+          BUILD_ARGS=()
+          while IFS= read -r -d '' ARG; do BUILD_ARGS+=("$ARG"); done \
+            < <(printf '%s' "$INPUT_BUILD_ARGS" | xargs -r printf '%s\0')
+
+          dotnet build ${INPUT_PROJECT_PATH:+"$INPUT_PROJECT_PATH"} \
+            --configuration "$INPUT_CONFIGURATION" \
             --no-restore \
-            --verbosity ${{ inputs.verbosity }} \
+            --verbosity "$INPUT_VERBOSITY" \
             $WINDOWS_TARGETING \
             ${{ inputs.treat-warnings-as-errors && '--warnaserror' || '' }} \
-            ${{ inputs.runtime && format('--runtime {0}', inputs.runtime) || '' }} \
+            ${INPUT_RUNTIME:+--runtime "$INPUT_RUNTIME"} \
             ${{ inputs.self-contained && '--self-contained' || '' }} \
-            -p:Version=${{ steps.version.outputs.version }} \
+            -p:Version="$OUT_VERSION" \
             $SIGNING_OVERRIDE \
-            ${{ inputs.build-args }}
+            "${BUILD_ARGS[@]}"
       
       - name: 🧪 Run Tests
         id: test
         if: inputs.run-tests
         working-directory: ${{ inputs.working-directory }}
         continue-on-error: true
+        env:
+          INPUT_COVERAGE_TYPE: ${{ inputs.coverage-type }}
+          INPUT_COVERAGE_EXCLUDE: ${{ inputs.coverage-exclude }}
+          INPUT_TEST_ARGS: ${{ inputs.test-args }}
+          INPUT_PROJECT_PATH: ${{ inputs.project-path }}
+          INPUT_CONFIGURATION: ${{ inputs.configuration }}
+          INPUT_VERBOSITY: ${{ inputs.verbosity }}
+          INPUT_TEST_LOGGER: ${{ inputs.test-logger }}
+          INPUT_TEST_FILTER: ${{ inputs.test-filter }}
+          INPUT_WORKING_DIRECTORY: ${{ inputs.working-directory }}
         run: |
           # Use TestResults in working directory
           mkdir -p TestResults
 
           echo "tests-found=true" >> "$GITHUB_OUTPUT"
+
+          COVERAGE_ARGS=()
+          if [ "${{ inputs.collect-coverage }}" = "true" ]; then
+            COVERAGE_ARGS+=("--collect:XPlat Code Coverage" -- "DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=$INPUT_COVERAGE_TYPE")
+          fi
+          if [ -n "$INPUT_COVERAGE_EXCLUDE" ]; then
+            COVERAGE_ARGS+=(-- "DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.ExcludeByFile=$INPUT_COVERAGE_EXCLUDE")
+          fi
+
+          # Words grouped as in 📚 Restore Dependencies, nothing in them is run
+          printf '%s' "$INPUT_TEST_ARGS" | xargs -r true
+          TEST_ARGS=()
+          while IFS= read -r -d '' ARG; do TEST_ARGS+=("$ARG"); done \
+            < <(printf '%s' "$INPUT_TEST_ARGS" | xargs -r printf '%s\0')
 
           # Run tests - dotnet test will gracefully handle if no test projects exist.
           # The exit code is captured instead of letting `bash -e` abort the step:
@@ -641,16 +695,15 @@ jobs:
           # secret masking applies to the job log only, not to files - a test
           # or MSBuild line echoing a credential would land unmasked in it.
           set +e
-          dotnet test ${{ inputs.project-path }} \
-            --configuration ${{ inputs.configuration }} \
+          dotnet test ${INPUT_PROJECT_PATH:+"$INPUT_PROJECT_PATH"} \
+            --configuration "$INPUT_CONFIGURATION" \
             --no-build \
-            --verbosity ${{ inputs.verbosity }} \
-            --logger "${{ inputs.test-logger }}" \
+            --verbosity "$INPUT_VERBOSITY" \
+            --logger "$INPUT_TEST_LOGGER" \
             --results-directory TestResults \
-            ${{ inputs.test-filter && format('--filter "{0}"', inputs.test-filter) || '' }} \
-            ${{ inputs.collect-coverage && format('--collect:"XPlat Code Coverage" -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format={0}', inputs.coverage-type) || '' }} \
-            ${{ inputs.coverage-exclude && format('-- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.ExcludeByFile={0}', inputs.coverage-exclude) || '' }} \
-            ${{ inputs.test-args }} 2>&1 | tee "$RUNNER_TEMP/dotnet-test.log"
+            ${INPUT_TEST_FILTER:+--filter "$INPUT_TEST_FILTER"} \
+            "${COVERAGE_ARGS[@]}" \
+            "${TEST_ARGS[@]}" 2>&1 | tee "$RUNNER_TEMP/dotnet-test.log"
           TEST_EXIT_CODE=${PIPESTATUS[0]}
           set -e
 
@@ -663,7 +716,7 @@ jobs:
           if [ "$TRX_COUNT" -gt 0 ]; then
             echo "✅ Found $TRX_COUNT test result file(s)"
             # Use workspace-relative path for cross-platform compatibility
-            WORKING_DIR="${{ inputs.working-directory }}"
+            WORKING_DIR="$INPUT_WORKING_DIRECTORY"
             if [ "$WORKING_DIR" = "." ]; then
               echo "results-path=TestResults" >> "$GITHUB_OUTPUT"
             else
@@ -886,6 +939,10 @@ jobs:
       - name: 🔍 Code Analysis
         if: inputs.run-code-analysis
         working-directory: ${{ inputs.working-directory }}
+        env:
+          INPUT_PROJECT_PATH: ${{ inputs.project-path }}
+          INPUT_CONFIGURATION: ${{ inputs.configuration }}
+          INPUT_ANALYSIS_LEVEL: ${{ inputs.analysis-level }}
         run: |
           # Enable Windows targeting on non-Windows platforms
           WINDOWS_TARGETING=""
@@ -893,17 +950,24 @@ jobs:
             WINDOWS_TARGETING="-p:EnableWindowsTargeting=true"
           fi
 
-          dotnet build ${{ inputs.project-path }} \
-            --configuration ${{ inputs.configuration }} \
+          dotnet build ${INPUT_PROJECT_PATH:+"$INPUT_PROJECT_PATH"} \
+            --configuration "$INPUT_CONFIGURATION" \
             --no-restore \
             $WINDOWS_TARGETING \
-            -p:AnalysisLevel=${{ inputs.analysis-level }} \
+            -p:AnalysisLevel="$INPUT_ANALYSIS_LEVEL" \
             -p:EnableNETAnalyzers=true \
             -p:EnforceCodeStyleInBuild=true
       
       - name: 📦 Publish Application
         if: inputs.publish
         working-directory: ${{ inputs.working-directory }}
+        env:
+          INPUT_PUBLISH_ARGS: ${{ inputs.publish-args }}
+          INPUT_PROJECT_PATH: ${{ inputs.project-path }}
+          INPUT_CONFIGURATION: ${{ inputs.configuration }}
+          INPUT_OUTPUT_DIRECTORY: ${{ inputs.output-directory }}
+          INPUT_RUNTIME: ${{ inputs.runtime }}
+          OUT_VERSION: ${{ steps.version.outputs.version }}
         run: |
           # Enable Windows targeting on non-Windows platforms
           WINDOWS_TARGETING=""
@@ -911,20 +975,30 @@ jobs:
             WINDOWS_TARGETING="-p:EnableWindowsTargeting=true"
           fi
 
-          dotnet publish ${{ inputs.project-path }} \
-            --configuration ${{ inputs.configuration }} \
-            --output ${{ inputs.output-directory }} \
+          # Words grouped as in 📚 Restore Dependencies, nothing in them is run
+          printf '%s' "$INPUT_PUBLISH_ARGS" | xargs -r true
+          PUBLISH_ARGS=()
+          while IFS= read -r -d '' ARG; do PUBLISH_ARGS+=("$ARG"); done \
+            < <(printf '%s' "$INPUT_PUBLISH_ARGS" | xargs -r printf '%s\0')
+
+          dotnet publish ${INPUT_PROJECT_PATH:+"$INPUT_PROJECT_PATH"} \
+            --configuration "$INPUT_CONFIGURATION" \
+            --output "$INPUT_OUTPUT_DIRECTORY" \
             --no-build \
             $WINDOWS_TARGETING \
-            ${{ inputs.runtime && format('--runtime {0}', inputs.runtime) || '' }} \
+            ${INPUT_RUNTIME:+--runtime "$INPUT_RUNTIME"} \
             ${{ inputs.self-contained && '--self-contained' || '--no-self-contained' }} \
-            -p:Version=${{ steps.version.outputs.version }} \
-            ${{ inputs.publish-args }}
+            -p:Version="$OUT_VERSION" \
+            "${PUBLISH_ARGS[@]}"
       
       - name: 📦 Create NuGet Package
         id: package
         if: inputs.create-package
         working-directory: ${{ inputs.working-directory }}
+        env:
+          INPUT_PROJECT_PATH: ${{ inputs.project-path }}
+          INPUT_CONFIGURATION: ${{ inputs.configuration }}
+          OUT_VERSION: ${{ steps.version.outputs.version }}
         run: |
           PACKAGE_OUTPUT_DIR="${{ runner.temp }}/packages"
           mkdir -p "$PACKAGE_OUTPUT_DIR"
@@ -935,12 +1009,12 @@ jobs:
             WINDOWS_TARGETING="-p:EnableWindowsTargeting=true"
           fi
 
-          dotnet pack ${{ inputs.project-path }} \
-            --configuration ${{ inputs.configuration }} \
+          dotnet pack ${INPUT_PROJECT_PATH:+"$INPUT_PROJECT_PATH"} \
+            --configuration "$INPUT_CONFIGURATION" \
             --output "$PACKAGE_OUTPUT_DIR" \
             --no-build \
             $WINDOWS_TARGETING \
-            -p:PackageVersion=${{ steps.version.outputs.version }} \
+            -p:PackageVersion="$OUT_VERSION" \
             ${{ inputs.include-symbols && '-p:IncludeSymbols=true -p:SymbolPackageFormat=snupkg' || '' }} \
             ${{ inputs.include-source && '-p:IncludeSource=true' || '' }}
           
@@ -950,10 +1024,14 @@ jobs:
       
       - name: 📤 Push to NuGet
         if: inputs.push-to-nuget && steps.package.outputs.package-path != ''
+        env:
+          OUT_PACKAGE_PACKAGE_PATH: ${{ steps.package.outputs.package-path }}
+          SECRET_DOTNET_NUGET_PUBLISH_API_KEY: ${{ secrets.DOTNET_NUGET_PUBLISH_API_KEY }}
+          INPUT_NUGET_SOURCE: ${{ inputs.nuget-source }}
         run: |
-          dotnet nuget push "${{ steps.package.outputs.package-path }}" \
-            --api-key ${{ secrets.DOTNET_NUGET_PUBLISH_API_KEY }} \
-            --source ${{ inputs.nuget-source }} \
+          dotnet nuget push "$OUT_PACKAGE_PACKAGE_PATH" \
+            --api-key "$SECRET_DOTNET_NUGET_PUBLISH_API_KEY" \
+            --source "$INPUT_NUGET_SOURCE" \
             --skip-duplicate
       
       # Two distinct needs, two logins - both BEFORE the build, because `docker build`
@@ -986,18 +1064,24 @@ jobs:
       - name: 🐳 Build Docker Image
         id: docker
         if: inputs.build-docker
+        env:
+          INPUT_DOCKER_IMAGE_NAME: ${{ inputs.docker-image-name }}
+          OUT_VERSION: ${{ steps.version.outputs.version }}
+          INPUT_DOCKERFILE_PATH: ${{ inputs.dockerfile-path }}
+          INPUT_CONFIGURATION: ${{ inputs.configuration }}
+          INPUT_WORKING_DIRECTORY: ${{ inputs.working-directory }}
         run: |
-          IMAGE_NAME="${{ inputs.docker-image-name }}"
+          IMAGE_NAME="$INPUT_DOCKER_IMAGE_NAME"
           if [ -z "$IMAGE_NAME" ]; then
-            IMAGE_NAME="${{ github.repository }}:${{ steps.version.outputs.version }}"
+            IMAGE_NAME="${{ github.repository }}:$OUT_VERSION"
           fi
           
           docker build \
-            -f ${{ inputs.dockerfile-path }} \
+            -f "$INPUT_DOCKERFILE_PATH" \
             -t "$IMAGE_NAME" \
-            --build-arg VERSION=${{ steps.version.outputs.version }} \
-            --build-arg CONFIGURATION=${{ inputs.configuration }} \
-            ${{ inputs.working-directory }}
+            --build-arg VERSION="$OUT_VERSION" \
+            --build-arg CONFIGURATION="$INPUT_CONFIGURATION" \
+            "$INPUT_WORKING_DIRECTORY"
           
           echo "image-tag=$IMAGE_NAME" >> "$GITHUB_OUTPUT"
           echo "Docker image built: $IMAGE_NAME"
@@ -1008,17 +1092,22 @@ jobs:
           # A git ref is attacker-chosen: branch names may contain $ ` ; | & ( ).
           # It therefore travels through the environment, never the script body.
           GIT_REF: ${{ github.ref }}
+          SECRET_DOCKER_REGISTRY_PASSWORD: ${{ secrets.DOCKER_REGISTRY_PASSWORD }}
+          INPUT_DOCKER_REGISTRY: ${{ inputs.docker-registry }}
+          SECRET_DOCKER_REGISTRY_USERNAME: ${{ secrets.DOCKER_REGISTRY_USERNAME }}
+          OUT_DOCKER_IMAGE_TAG: ${{ steps.docker.outputs.image-tag }}
+          INPUT_DOCKER_IMAGE_NAME: ${{ inputs.docker-image-name }}
         run: |
-          echo "${{ secrets.DOCKER_REGISTRY_PASSWORD }}" | docker login ${{ inputs.docker-registry }} -u "${{ secrets.DOCKER_REGISTRY_USERNAME }}" --password-stdin
+          echo "$SECRET_DOCKER_REGISTRY_PASSWORD" | docker login "$INPUT_DOCKER_REGISTRY" -u "$SECRET_DOCKER_REGISTRY_USERNAME" --password-stdin
           
-          FULL_IMAGE_NAME="${{ inputs.docker-registry }}/${{ steps.docker.outputs.image-tag }}"
-          docker tag "${{ steps.docker.outputs.image-tag }}" "$FULL_IMAGE_NAME"
+          FULL_IMAGE_NAME="$INPUT_DOCKER_REGISTRY/$OUT_DOCKER_IMAGE_TAG"
+          docker tag "$OUT_DOCKER_IMAGE_TAG" "$FULL_IMAGE_NAME"
           docker push "$FULL_IMAGE_NAME"
           
           # Also push latest tag for main branch
           if [ "$GIT_REF" = "refs/heads/main" ] || [ "$GIT_REF" = "refs/heads/master" ]; then
-            LATEST_TAG="${{ inputs.docker-registry }}/${{ inputs.docker-image-name }}:latest"
-            docker tag "${{ steps.docker.outputs.image-tag }}" "$LATEST_TAG"
+            LATEST_TAG="$INPUT_DOCKER_REGISTRY/$INPUT_DOCKER_IMAGE_NAME:latest"
+            docker tag "$OUT_DOCKER_IMAGE_TAG" "$LATEST_TAG"
             docker push "$LATEST_TAG"
           fi
       
