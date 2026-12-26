@@ -1329,7 +1329,8 @@ def junit_cases(path: Path) -> Iterator[TestCase]:
     for suite in root.iter("testsuite"):
         failed = 0
         for case in suite.findall("testcase"):
-            name = ".".join(part for part in (case.get("classname"), case.get("name")) if part)
+            # ctest writes the name of the test into both
+            name = ".".join(dict.fromkeys(part for part in (case.get("classname"), case.get("name")) if part))
             problem = next((child for child in case if child.tag in ("failure", "error")), None)
             if problem is not None:
                 failed += 1

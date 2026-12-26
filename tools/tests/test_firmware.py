@@ -1045,8 +1045,9 @@ def junit(place):
     assert "Host tests: 2 passed, 0 failed, 1 skipped" in got.out, got.out
     assert "| 2 | 0 | 1 |" in got.summary
     got = place.run("junit", "--title", "Host tests", FIXTURES / "arm/ctest-failed.xml", code=1,
-                    match="1 test(s) failed: refuses.refuses")
+                    match="1 test(s) failed: refuses.")
     assert "expected <1>, got 0" in got.err and "&lt;1&gt;" in got.summary, got.summary
+    assert "refuses.refuses" not in got.err, "ctest writes the name twice"
     got = place.run("junit", "--title", "Host tests", FIXTURES / "platformio/native-failed.xml", code=1, match="2 test(s) failed")
     assert "Expected 1 Was 2" in got.err and "SIGHUP" in got.err
 
