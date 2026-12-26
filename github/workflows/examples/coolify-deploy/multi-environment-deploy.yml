@@ -243,6 +243,11 @@ jobs:
 
     steps:
       - name: Generate Summary
+        env:
+          STAGING_RESULT: ${{ needs.deploy-staging.outputs.deployment-status == 'success' && '✅ Success' || '❌ Failed' }}
+          PRODUCTION_RESULT: ${{ needs.deploy-production.outputs.deployment-status == 'success' && '✅ Success' || '❌ Failed' }}
+          NEEDS_DEPLOY_STAGING_DEPLOYMENT_URL: ${{ needs.deploy-staging.outputs.deployment-url }}
+          NEEDS_DEPLOY_PRODUCTION_DEPLOYMENT_URL: ${{ needs.deploy-production.outputs.deployment-url }}
         run: |
           echo "## Deployment Pipeline Summary" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
@@ -262,7 +267,7 @@ jobs:
             echo "| Deployment | ⏭️ Skipped |" >> "$GITHUB_STEP_SUMMARY"
             echo "| Smoke Tests | ⏭️ Skipped |" >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "| Deployment | ${{ needs.deploy-staging.outputs.deployment-status == 'success' && '✅ Success' || '❌ Failed' }} |" >> "$GITHUB_STEP_SUMMARY"
+            echo "| Deployment | $STAGING_RESULT |" >> "$GITHUB_STEP_SUMMARY"
             echo "| Smoke Tests | ${{ needs.smoke-tests.result == 'success' && '✅ Passed' || '❌ Failed' }} |" >> "$GITHUB_STEP_SUMMARY"
           fi
           echo "" >> "$GITHUB_STEP_SUMMARY"
@@ -275,16 +280,16 @@ jobs:
             echo "| Deployment | ⏭️ Skipped |" >> "$GITHUB_STEP_SUMMARY"
             echo "| Verification | ⏭️ Skipped |" >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "| Deployment | ${{ needs.deploy-production.outputs.deployment-status == 'success' && '✅ Success' || '❌ Failed' }} |" >> "$GITHUB_STEP_SUMMARY"
+            echo "| Deployment | $PRODUCTION_RESULT |" >> "$GITHUB_STEP_SUMMARY"
             echo "| Verification | ${{ needs.verify-production.result == 'success' && '✅ Passed' || '❌ Failed' }} |" >> "$GITHUB_STEP_SUMMARY"
           fi
           echo "" >> "$GITHUB_STEP_SUMMARY"
 
           # Links
           echo "### Links" >> "$GITHUB_STEP_SUMMARY"
-          if [[ -n "${{ needs.deploy-staging.outputs.deployment-url }}" ]]; then
-            echo "- [Staging Deployment](${{ needs.deploy-staging.outputs.deployment-url }})" >> "$GITHUB_STEP_SUMMARY"
+          if [[ -n "$NEEDS_DEPLOY_STAGING_DEPLOYMENT_URL" ]]; then
+            echo "- [Staging Deployment]($NEEDS_DEPLOY_STAGING_DEPLOYMENT_URL)" >> "$GITHUB_STEP_SUMMARY"
           fi
-          if [[ -n "${{ needs.deploy-production.outputs.deployment-url }}" ]]; then
-            echo "- [Production Deployment](${{ needs.deploy-production.outputs.deployment-url }})" >> "$GITHUB_STEP_SUMMARY"
+          if [[ -n "$NEEDS_DEPLOY_PRODUCTION_DEPLOYMENT_URL" ]]; then
+            echo "- [Production Deployment]($NEEDS_DEPLOY_PRODUCTION_DEPLOYMENT_URL)" >> "$GITHUB_STEP_SUMMARY"
           fi

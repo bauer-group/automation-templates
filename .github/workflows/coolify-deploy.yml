@@ -126,24 +126,28 @@ jobs:
       - name: 🔍 Validate Inputs
         id: validate
         shell: bash
+        env:
+          INPUT_COOLIFY_URL: ${{ inputs.coolify-url }}
+          INPUT_APP_UUID: ${{ inputs.app-uuid }}
+          INPUT_TAG: ${{ inputs.tag || '(latest)' }}
         run: |
           echo "🔍 Validating inputs..."
 
           ERRORS=0
 
           # Check required inputs
-          if [[ -z "${{ inputs.coolify-url }}" ]]; then
+          if [[ -z "$INPUT_COOLIFY_URL" ]]; then
             echo "::error::coolify-url is required"
             ERRORS=$((ERRORS + 1))
           fi
 
-          if [[ -z "${{ inputs.app-uuid }}" ]]; then
+          if [[ -z "$INPUT_APP_UUID" ]]; then
             echo "::error::app-uuid is required"
             ERRORS=$((ERRORS + 1))
           fi
 
           # Validate URL format
-          COOLIFY_URL="${{ inputs.coolify-url }}"
+          COOLIFY_URL="$INPUT_COOLIFY_URL"
           if [[ ! "$COOLIFY_URL" =~ ^https?:// ]]; then
             echo "::error::coolify-url must start with http:// or https://"
             ERRORS=$((ERRORS + 1))
@@ -154,7 +158,7 @@ jobs:
           echo "coolify-url=$COOLIFY_URL" >> "$GITHUB_OUTPUT"
 
           # Validate UUID format (basic check)
-          APP_UUID="${{ inputs.app-uuid }}"
+          APP_UUID="$INPUT_APP_UUID"
           if [[ ! "$APP_UUID" =~ ^[a-zA-Z0-9_-]+$ ]]; then
             echo "::error::app-uuid contains invalid characters"
             ERRORS=$((ERRORS + 1))
@@ -179,9 +183,9 @@ jobs:
           echo ""
           echo "📋 Configuration:"
           echo "   URL: $COOLIFY_URL"
-          echo "   App UUID: ${{ inputs.app-uuid }}"
+          echo "   App UUID: $INPUT_APP_UUID"
           echo "   Force: ${{ inputs.force }}"
-          echo "   Tag: ${{ inputs.tag || '(latest)' }}"
+          echo "   Tag: $INPUT_TAG"
           echo "   Wait: ${{ inputs.wait-for-completion }}"
           echo "   Timeout: ${{ inputs.wait-timeout }}s"
 
@@ -209,13 +213,16 @@ jobs:
         shell: bash
         env:
           COOLIFY_API_TOKEN: ${{ secrets.COOLIFY_API_TOKEN }}
+          STEP_VALIDATE_COOLIFY_URL: ${{ steps.validate.outputs.coolify-url }}
+          INPUT_APP_UUID: ${{ inputs.app-uuid }}
+          INPUT_TAG: ${{ inputs.tag }}
         run: |
           echo "🚀 Triggering deployment..."
 
-          COOLIFY_URL="${{ steps.validate.outputs.coolify-url }}"
-          APP_UUID="${{ inputs.app-uuid }}"
+          COOLIFY_URL="$STEP_VALIDATE_COOLIFY_URL"
+          APP_UUID="$INPUT_APP_UUID"
           FORCE="${{ inputs.force }}"
-          TAG="${{ inputs.tag }}"
+          TAG="$INPUT_TAG"
 
           # Build query parameters
           QUERY="uuid=${APP_UUID}&force=${FORCE}"
@@ -312,12 +319,14 @@ jobs:
         shell: bash
         env:
           COOLIFY_API_TOKEN: ${{ secrets.COOLIFY_API_TOKEN }}
+          STEP_VALIDATE_COOLIFY_URL: ${{ steps.validate.outputs.coolify-url }}
+          STEP_TRIGGER_DEPLOYMENT_ID: ${{ steps.trigger.outputs.deployment-id }}
         run: |
           echo "⏳ Waiting for deployment to complete..."
           echo ""
 
-          COOLIFY_URL="${{ steps.validate.outputs.coolify-url }}"
-          DEPLOYMENT_ID="${{ steps.trigger.outputs.deployment-id }}"
+          COOLIFY_URL="$STEP_VALIDATE_COOLIFY_URL"
+          DEPLOYMENT_ID="$STEP_TRIGGER_DEPLOYMENT_ID"
           TIMEOUT=${{ inputs.wait-timeout }}
           ELAPSED=0
           INTERVAL=10
@@ -434,10 +443,12 @@ jobs:
         id: status
         if: always()
         shell: bash
+        env:
+          STEP_WAIT_STATUS: ${{ steps.wait.outputs.status }}
         run: |
           # Determine final status
-          if [[ -n "${{ steps.wait.outputs.status }}" ]]; then
-            FINAL_STATUS="${{ steps.wait.outputs.status }}"
+          if [[ -n "$STEP_WAIT_STATUS" ]]; then
+            FINAL_STATUS="$STEP_WAIT_STATUS"
           elif [[ "${{ steps.trigger.outcome }}" == "success" ]]; then
             FINAL_STATUS="started"
           else
@@ -451,12 +462,19 @@ jobs:
       - name: 📋 Generate Summary
         if: always()
         shell: bash
+        env:
+          STEP_STATUS_STATUS: ${{ steps.status.outputs.status }}
+          STEP_VALIDATE_COOLIFY_URL: ${{ steps.validate.outputs.coolify-url }}
+          INPUT_APP_UUID: ${{ inputs.app-uuid }}
+          INPUT_TAG: ${{ inputs.tag || 'latest' }}
+          STEP_TRIGGER_DEPLOYMENT_ID: ${{ steps.trigger.outputs.deployment-id }}
+          STEP_TRIGGER_DEPLOYMENT_URL: ${{ steps.trigger.outputs.deployment-url }}
         run: |
           echo "## 🚀 Coolify Deployment Summary" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
 
           # Status badge
-          STATUS="${{ steps.status.outputs.status }}"
+          STATUS="$STEP_STATUS_STATUS"
           case "$STATUS" in
             "success")
               echo "> ✅ **Deployment completed successfully**" >> "$GITHUB_STEP_SUMMARY"
@@ -481,10 +499,10 @@ jobs:
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "| Property | Value |" >> "$GITHUB_STEP_SUMMARY"
           echo "|----------|-------|" >> "$GITHUB_STEP_SUMMARY"
-          echo "| Coolify URL | \`${{ steps.validate.outputs.coolify-url }}\` |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| App UUID | \`${{ inputs.app-uuid }}\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Coolify URL | \`$STEP_VALIDATE_COOLIFY_URL\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| App UUID | \`$INPUT_APP_UUID\` |" >> "$GITHUB_STEP_SUMMARY"
           echo "| Force Rebuild | \`${{ inputs.force }}\` |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| Tag | \`${{ inputs.tag || 'latest' }}\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Tag | \`$INPUT_TAG\` |" >> "$GITHUB_STEP_SUMMARY"
           echo "| Wait for Completion | \`${{ inputs.wait-for-completion }}\` |" >> "$GITHUB_STEP_SUMMARY"
           if [[ "${{ inputs.wait-for-completion }}" == "true" ]]; then
             echo "| Wait Timeout | \`${{ inputs.wait-timeout }}s\` |" >> "$GITHUB_STEP_SUMMARY"
@@ -497,7 +515,7 @@ jobs:
           echo "| Property | Value |" >> "$GITHUB_STEP_SUMMARY"
           echo "|----------|-------|" >> "$GITHUB_STEP_SUMMARY"
 
-          DEPLOYMENT_ID="${{ steps.trigger.outputs.deployment-id }}"
+          DEPLOYMENT_ID="$STEP_TRIGGER_DEPLOYMENT_ID"
           if [[ -n "$DEPLOYMENT_ID" ]]; then
             echo "| Deployment ID | \`$DEPLOYMENT_ID\` |" >> "$GITHUB_STEP_SUMMARY"
           else
@@ -509,7 +527,7 @@ jobs:
           echo "" >> "$GITHUB_STEP_SUMMARY"
 
           # Link to Coolify
-          DEPLOYMENT_URL="${{ steps.trigger.outputs.deployment-url }}"
+          DEPLOYMENT_URL="$STEP_TRIGGER_DEPLOYMENT_URL"
           if [[ -n "$DEPLOYMENT_URL" ]]; then
             echo "### 🔗 Links" >> "$GITHUB_STEP_SUMMARY"
             echo "" >> "$GITHUB_STEP_SUMMARY"
@@ -520,4 +538,4 @@ jobs:
           # Workflow info
           echo "---" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "*Triggered by: ${{ github.actor }} • Workflow: ${{ github.workflow }} • Run: [#${{ github.run_number }}](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})*" >> "$GITHUB_STEP_SUMMARY"
+          echo "*Triggered by: $GITHUB_ACTOR • Workflow: $GITHUB_WORKFLOW • Run: [#${{ github.run_number }}](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})*" >> "$GITHUB_STEP_SUMMARY"

@@ -63,38 +63,51 @@ jobs:
     steps:
       - name: Deployment Succeeded
         if: needs.deploy.outputs.deployment-status == 'success'
+        env:
+          NEEDS_DEPLOY_DEPLOYMENT_ID: ${{ needs.deploy.outputs.deployment-id }}
+          NEEDS_DEPLOY_DEPLOYMENT_URL: ${{ needs.deploy.outputs.deployment-url }}
         run: |
           echo "::notice title=Deployment Successful::Application deployed successfully!"
           echo ""
-          echo "Deployment ID: ${{ needs.deploy.outputs.deployment-id }}"
-          echo "View in Coolify: ${{ needs.deploy.outputs.deployment-url }}"
+          echo "Deployment ID: $NEEDS_DEPLOY_DEPLOYMENT_ID"
+          echo "View in Coolify: $NEEDS_DEPLOY_DEPLOYMENT_URL"
 
       - name: Deployment Failed
         if: needs.deploy.outputs.deployment-status == 'failed'
+        env:
+          NEEDS_DEPLOY_DEPLOYMENT_ID: ${{ needs.deploy.outputs.deployment-id }}
+          NEEDS_DEPLOY_DEPLOYMENT_URL: ${{ needs.deploy.outputs.deployment-url }}
         run: |
           echo "::error title=Deployment Failed::The deployment failed. Check Coolify logs for details."
           echo ""
-          echo "Deployment ID: ${{ needs.deploy.outputs.deployment-id }}"
-          echo "View in Coolify: ${{ needs.deploy.outputs.deployment-url }}"
+          echo "Deployment ID: $NEEDS_DEPLOY_DEPLOYMENT_ID"
+          echo "View in Coolify: $NEEDS_DEPLOY_DEPLOYMENT_URL"
 
       - name: Deployment Timed Out
         if: needs.deploy.outputs.deployment-status == 'timeout'
+        env:
+          NEEDS_DEPLOY_DEPLOYMENT_ID: ${{ needs.deploy.outputs.deployment-id }}
+          NEEDS_DEPLOY_DEPLOYMENT_URL: ${{ needs.deploy.outputs.deployment-url }}
         run: |
           echo "::warning title=Deployment Timeout::The deployment timed out. It may still complete."
           echo ""
-          echo "Deployment ID: ${{ needs.deploy.outputs.deployment-id }}"
-          echo "View in Coolify: ${{ needs.deploy.outputs.deployment-url }}"
+          echo "Deployment ID: $NEEDS_DEPLOY_DEPLOYMENT_ID"
+          echo "View in Coolify: $NEEDS_DEPLOY_DEPLOYMENT_URL"
 
       - name: Generate Summary
         if: always()
+        env:
+          NEEDS_DEPLOY_DEPLOYMENT_STATUS: ${{ needs.deploy.outputs.deployment-status }}
+          NEEDS_DEPLOY_DEPLOYMENT_ID: ${{ needs.deploy.outputs.deployment-id }}
+          NEEDS_DEPLOY_DEPLOYMENT_URL: ${{ needs.deploy.outputs.deployment-url }}
         run: |
           echo "## Deployment Result" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "| Property | Value |" >> "$GITHUB_STEP_SUMMARY"
           echo "|----------|-------|" >> "$GITHUB_STEP_SUMMARY"
-          echo "| Status | \`${{ needs.deploy.outputs.deployment-status }}\` |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| Deployment ID | \`${{ needs.deploy.outputs.deployment-id }}\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Status | \`$NEEDS_DEPLOY_DEPLOYMENT_STATUS\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Deployment ID | \`$NEEDS_DEPLOY_DEPLOYMENT_ID\` |" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
-          if [[ -n "${{ needs.deploy.outputs.deployment-url }}" ]]; then
-            echo "[View in Coolify](${{ needs.deploy.outputs.deployment-url }})" >> "$GITHUB_STEP_SUMMARY"
+          if [[ -n "$NEEDS_DEPLOY_DEPLOYMENT_URL" ]]; then
+            echo "[View in Coolify]($NEEDS_DEPLOY_DEPLOYMENT_URL)" >> "$GITHUB_STEP_SUMMARY"
           fi

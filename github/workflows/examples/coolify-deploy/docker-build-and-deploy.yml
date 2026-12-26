@@ -124,6 +124,11 @@ jobs:
           # A git ref is attacker-chosen: branch names may contain $ ` ; | & ( ).
           # It therefore travels through the environment, never the script body.
           GIT_REF_NAME: ${{ github.ref_name }}
+          NEEDS_BUILD_IMAGE_URL: ${{ needs.build.outputs.image-url }}
+          SECURITY_SCAN_RESULT: ${{ needs.build.outputs.security-scan-passed == 'true' && 'Passed' || 'Failed' }}
+          NEEDS_DEPLOY_DEPLOYMENT_STATUS: ${{ needs.deploy.outputs.deployment-status }}
+          NEEDS_DEPLOY_DEPLOYMENT_ID: ${{ needs.deploy.outputs.deployment-id }}
+          NEEDS_DEPLOY_RELEASE_DEPLOYMENT_STATUS: ${{ needs.deploy-release.outputs.deployment-status }}
         run: |
           echo "## Pipeline Summary" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
@@ -132,16 +137,16 @@ jobs:
           echo "| Property | Value |" >> "$GITHUB_STEP_SUMMARY"
           echo "|----------|-------|" >> "$GITHUB_STEP_SUMMARY"
           echo "| Status | \`${{ needs.build.result }}\` |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| Image | \`${{ needs.build.outputs.image-url }}\` |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| Security | \`${{ needs.build.outputs.security-scan-passed == 'true' && 'Passed' || 'Failed' }}\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Image | \`$NEEDS_BUILD_IMAGE_URL\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Security | \`$SECURITY_SCAN_RESULT\` |" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
 
           if [[ "${{ needs.deploy.result }}" != "skipped" ]]; then
             echo "### Deployment (main)" >> "$GITHUB_STEP_SUMMARY"
             echo "| Property | Value |" >> "$GITHUB_STEP_SUMMARY"
             echo "|----------|-------|" >> "$GITHUB_STEP_SUMMARY"
-            echo "| Status | \`${{ needs.deploy.outputs.deployment-status }}\` |" >> "$GITHUB_STEP_SUMMARY"
-            echo "| Deployment ID | \`${{ needs.deploy.outputs.deployment-id }}\` |" >> "$GITHUB_STEP_SUMMARY"
+            echo "| Status | \`$NEEDS_DEPLOY_DEPLOYMENT_STATUS\` |" >> "$GITHUB_STEP_SUMMARY"
+            echo "| Deployment ID | \`$NEEDS_DEPLOY_DEPLOYMENT_ID\` |" >> "$GITHUB_STEP_SUMMARY"
             echo "" >> "$GITHUB_STEP_SUMMARY"
           fi
 
@@ -150,6 +155,6 @@ jobs:
             echo "| Property | Value |" >> "$GITHUB_STEP_SUMMARY"
             echo "|----------|-------|" >> "$GITHUB_STEP_SUMMARY"
             echo "| Version | \`${GIT_REF_NAME}\` |" >> "$GITHUB_STEP_SUMMARY"
-            echo "| Status | \`${{ needs.deploy-release.outputs.deployment-status }}\` |" >> "$GITHUB_STEP_SUMMARY"
+            echo "| Status | \`$NEEDS_DEPLOY_RELEASE_DEPLOYMENT_STATUS\` |" >> "$GITHUB_STEP_SUMMARY"
             echo "" >> "$GITHUB_STEP_SUMMARY"
           fi
