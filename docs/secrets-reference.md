@@ -36,6 +36,20 @@ Für die meisten Projekte werden folgende **Organization Secrets** benötigt:
 
 > **Tipp:** Verwende den **Global Upload Token** auf Organization-Ebene, damit der gleiche Token für alle Repositories funktioniert.
 
+### Firmware-Signierung
+
+| Secret | Workflows | Beschreibung | Einrichtung |
+|--------|-----------|--------------|-------------|
+| `FIRMWARE_SIGNING_KEY_PEM` | esp32-build, zephyr-build | Privater Schlüssel im PEM-Format, mit dem Release-Builds signiert werden. Nur nötig, wenn der Input `signing-public-key` gesetzt ist. ESP32: RSA-3072, ECDSA P-256 oder P-384, passend zur `sdkconfig`. Zephyr: ECDSA P-256 | `openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out key.pem` (RSA: `-algorithm RSA -pkeyopt rsa_keygen_bits:3072`). Den öffentlichen Teil einchecken: `openssl pkey -in key.pem -pubout -out key.pub.pem` |
+
+> **Ein verlorener Schlüssel lässt sich nicht ersetzen:** Geräte im Feld nehmen danach keine Updates mehr an. Den Schlüssel offline sichern, bevor das erste Gerät ausgeliefert wird, und je Produktlinie einen eigenen verwenden.
+>
+> **Schutz über ein Environment:** Mit dem Input `signing-environment` läuft nur der Signier-Job in diesem GitHub-Environment; dort gelten Freigaben und eigene Secrets. Das Environment **vor** dem ersten Lauf anlegen und schützen, denn GitHub legt ein fehlendes ohne jeden Schutz an. Der aufrufende Job muss das Secret trotzdem unter `secrets:` übergeben, sonst ist es im Template leer ([GitHub-Dokumentation](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows#using-inputs-and-secrets-in-a-reusable-workflow)). Das Template meldet dann: `The secret FIRMWARE_SIGNING_KEY_PEM is empty. The calling job must pass it under secrets:, even if it is stored in the environment. If it does, check the name of the secret and signing-environment.` Diesen Weg hat noch kein Lauf von uns gezeigt, siehe [What Is Not Proven](workflows/embedded-overview.md#what-is-not-proven). Der Schlüssel ist nur in dem einen Schritt sichtbar, der signiert, und nie in Pull Requests.
+>
+> **Mehrere Schlüssel in einem Repository:** zuordnen mit `FIRMWARE_SIGNING_KEY_PEM: ${{ secrets.GATEWAY_SIGNING_KEY_PEM }}`. Das geht mit Secrets des Repositorys oder der Organisation. In einem Environment muss das Secret `FIRMWARE_SIGNING_KEY_PEM` heißen; mehrere Schlüssel brauchen dort je ein eigenes Environment.
+>
+> **Schritt für Schritt:** [ESP32](workflows/esp32-build.md#signing), [Zephyr](workflows/zephyr-build.md#signing).
+
 ### Code Quality (SonarQube)
 
 | Secret | Workflows | Beschreibung | Einrichtung |

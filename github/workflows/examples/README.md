@@ -62,6 +62,22 @@ github/workflows/examples/
 │   ├── simple-docker-build.yml
 │   ├── dockerhub-with-readme-sync.yml
 │   └── ...
+├── esp32-build/             # Firmware for ESP32 (ESP-IDF)
+│   ├── basic.yml
+│   └── full.yml
+├── stm32-build/             # Firmware for STM32 (CMake presets)
+│   ├── basic.yml
+│   └── full.yml
+├── platformio-build/        # Firmware with PlatformIO
+│   ├── basic.yml
+│   └── monorepo.yml
+├── zephyr-build/            # Firmware with Zephyr (west)
+│   ├── basic.yml
+│   └── mcuboot-signed.yml
+├── firmware-release/        # Attach firmware to a release, test it on a real board
+│   ├── semantic-release.yml
+│   ├── tag-release.yml
+│   └── hardware-test.yml
 ├── fork-docker-build/       # Image build for forked repositories
 │   ├── README.md
 │   └── fork-docker-build.yml
@@ -197,6 +213,26 @@ Base image digests and dependency updates (npm, pip, .NET, Go) in one scheduled 
 - `auto-maintenance/maintenance-config.json` - Three floating base images and a release dispatch, as the container stacks run it
 - `auto-maintenance/maintenance-config-npm.json` - npm dependency updates, committed after the repository's build and tests passed
 - `auto-maintenance/README.md` - Setup, what gets committed per ecosystem, and when to use the base image monitor or Dependabot instead
+
+### Embedded Firmware (`esp32-build.yml`, `stm32-build.yml`, `platformio-build.yml`, `zephyr-build.yml`)
+Build, test, simulate, sign and release firmware. Every directory has a README with a table of its files. Which template
+fits, and what they have in common: [Which Firmware Template Do I Choose?](../../../docs/workflows/embedded-overview.md)
+
+**Examples:**
+- `esp32-build/basic.yml` - One ESP32 chip, one configuration
+- `esp32-build/full.yml` - Two chips, host tests, simulator, size limit and signed releases
+- `stm32-build/basic.yml` - One CubeMX preset, one input
+- `stm32-build/full.yml` - Unit tests with coverage, boot test in the simulator, size budget, project in a subdirectory
+- `platformio-build/basic.yml` - All boards of one project, tests on the PC, size budget
+- `platformio-build/monorepo.yml` - Several projects in one repository, one required check
+- `zephyr-build/basic.yml` - One board, one configuration
+- `zephyr-build/mcuboot-signed.yml` - Bootloader MCUboot, unit tests, simulator, size limit and signed releases
+- `firmware-release/semantic-release.yml` - The commit messages choose the version
+- `firmware-release/tag-release.yml` - A tag builds the firmware and makes the release
+- `firmware-release/hardware-test.yml` - Test on a real board at your own runner (not covered by our CI)
+
+The projects in [`demos/`](../../../demos/README.md) run with the same templates on each change, so the workflows
+`demo-*.yml` in `.github/workflows/` show each input in use.
 
 ### CI/CD Pipelines
 Complete CI/CD pipeline configurations

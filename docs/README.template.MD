@@ -138,6 +138,7 @@ jobs:
 │   │   ├── shopware5-build/      # Shopware 5 plugin configurations
 │   │   ├── teams-notification/   # Teams notification configurations
 │   │   └── commitlint.config.mjs  # Commit linting rules
+│   ├── firmware/              # 📟 Shared tool of the firmware templates
 │   └── workflows/             # 🚀 Reusable Workflows
 │       ├── automatic-release.yml      # Automated release management
 │       ├── claude-code.yml            # Claude Code AI assistant
@@ -149,6 +150,8 @@ jobs:
 │       ├── dotnet-desktop-build.yml   # .NET desktop builds
 │       ├── dotnet-package-msi.yml    # .NET MSI packaging (WiX)
 │       ├── dotnet-publish-library.yml # .NET library NuGet publishing
+│       ├── esp32-build.yml            # ESP32 firmware (ESP-IDF)
+│       ├── firmware-release.yml       # Attach firmware to a GitHub release
 │       ├── fork-docker-build.yml      # Multi-image build for forks
 │       ├── issue-automation.yml       # Automated issue management
 │       ├── makefile-build.yml         # Makefile-based builds
@@ -157,12 +160,15 @@ jobs:
 │       ├── nodejs-build.yml           # Node.js build & test
 │       ├── php-build.yml              # PHP build & test
 │       ├── pr-labeler.yml             # Pull request labeling
+│       ├── platformio-build.yml       # PlatformIO firmware
 │       ├── python-build.yml           # Python builds & testing
 │       ├── python-semantic-release.yml # Python semantic releases
 │       ├── repository-cleanup.yml     # Repository maintenance
 │       ├── security-management.yml    # Security policy management
 │       ├── shopware5-build.yml        # Shopware 5 plugin builds
+│       ├── stm32-build.yml            # STM32 firmware (CMake presets)
 │       ├── teams-notifications.yml    # Microsoft Teams notifications
+│       ├── zephyr-build.yml           # Zephyr firmware (west)
 │       ├── modules-validate-dockerfile.yml # Dockerfile validation (Hadolint)
 │       ├── modules-validate-compose.yml    # Docker Compose validation
 │       ├── modules-validate-shellscript.yml # Shell script validation (ShellCheck)
@@ -192,11 +198,14 @@ jobs:
 │           ├── dotnet-desktop-build/ # .NET desktop examples
 │           ├── dotnet-nuget/         # .NET NuGet publishing examples
 │           ├── dotnet-package-msi/  # .NET MSI packaging examples
+│           ├── esp32-build/          # ESP32 firmware examples
+│           ├── firmware-release/     # Firmware release examples
 │           ├── fork-docker-build/    # Fork image build caller
 │           ├── makefile-build/       # Makefile project examples
 │           ├── meta-repository/      # Meta repository examples
 │           ├── nodejs-build/         # Node.js project examples
 │           ├── php-build/            # PHP project examples
+│           ├── platformio-build/     # PlatformIO firmware examples
 │           ├── project-templates/    # Project template examples
 │           ├── python-build/         # Python project examples
 │           ├── python-release/       # Python release examples
@@ -204,7 +213,10 @@ jobs:
 │           ├── repository-cleanup/   # Repository cleanup examples
 │           ├── security/             # Security workflow examples
 │           ├── shopware5-build/      # Shopware 5 plugin examples
-│           └── teams-notification/   # Teams notification examples
+│           ├── stm32-build/          # STM32 firmware examples
+│           ├── teams-notification/   # Teams notification examples
+│           └── zephyr-build/         # Zephyr firmware examples
+├── demos/                     # 📟 Firmware projects that test the firmware templates
 ├── docs/                      # 📚 Comprehensive Documentation
 │   ├── workflows/                # Workflow documentation
 │   │   ├── claude-code.md            # Claude Code AI assistant
@@ -436,6 +448,46 @@ jobs:
   ]
 }
 ```
+
+### 📟 Embedded Firmware
+
+Four templates build firmware, and one attaches it to a GitHub release. All builds check the version in the finished
+image, compare the size with a budget and describe the files in `firmware.json` with checksums. They need no more than
+`contents: read`.
+
+| Your project has | Template |
+|------------------|----------|
+| `sdkconfig` and `idf_component_register` | [`esp32-build.yml`](docs/workflows/esp32-build.md) |
+| A `.ioc` file, or CMake with `arm-none-eabi-gcc` for STM32 | [`stm32-build.yml`](docs/workflows/stm32-build.md) |
+| `platformio.ini` | [`platformio-build.yml`](docs/workflows/platformio-build.md), also for ESP32 and STM32 |
+| `prj.conf` and `west.yml` | [`zephyr-build.yml`](docs/workflows/zephyr-build.md) |
+| Its own build container, the Pico SDK, or driver plus firmware | [`containerized-embedded-build.yml`](github/workflows/examples/containerized-embedded-build/) |
+| Only a `Makefile` for a PC program | [`makefile-build.yml`](docs/workflows/makefile-build.md) |
+
+**Quick start for an ESP32:**
+
+```yaml
+name: 📟 Firmware
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  firmware:
+    permissions:
+      contents: read
+    uses: {{REPO_FULL_NAME}}/.github/workflows/esp32-build.yml@main
+    with:
+      idf-version: v6.1.1
+      targets: '["esp32c3"]'
+```
+
+What the templates have in common - inputs, file names, size budget, release builds, required check - is in
+[Which Firmware Template Do I Choose?](docs/workflows/embedded-overview.md).
+[`firmware-release.yml`](docs/workflows/firmware-release.md) attaches the files to a release. [`demos/`](demos/README.md)
+contains one project per template. They run on each change of a template, so their workflows are examples that work.
 
 ### 🏗️ Additional Build Systems
 
@@ -936,6 +988,12 @@ gh auth status --show-token
 - [🐘 **PHP Build System**](docs/workflows/php-build.md) - PHP and Composer automation
 - [🛒 **Shopware 5 Plugin Build System**](docs/workflows/shopware5-build.md) - Shopware 5 plugin automation with store integration
 - [🔧 **Makefile Build System**](docs/workflows/makefile-build.md) - Makefile-based build automation
+- [📟 **Which Firmware Template Do I Choose?**](docs/workflows/embedded-overview.md) - ESP32, STM32, PlatformIO, Zephyr: inputs, files, size budget and release builds they have in common
+- [📟 **ESP32 Build**](docs/workflows/esp32-build.md) - ESP-IDF projects: build matrix, host tests, simulator, size limits, signed releases
+- [🔌 **STM32 Build**](docs/workflows/stm32-build.md) - CMake presets as CubeMX writes them, unit tests, boot test in Renode
+- [🧩 **PlatformIO Build**](docs/workflows/platformio-build.md) - One job per environment, tests on the PC, factory image for ESP32
+- [⚡ **Zephyr Build**](docs/workflows/zephyr-build.md) - Zephyr applications: build matrix, Twister, simulator, MCUboot, signed releases
+- [🚀 **Firmware Release**](docs/workflows/firmware-release.md) - Attaches checked firmware to a GitHub release, with proof of origin
 - [🧠 **AI Issue Summary**](docs/workflows/ai-issue-summary.md) - Copilot-powered issue and PR summaries (**paused**, being reworked in [#105](https://github.com/bauer-group/automation-templates/issues/105))
 - [🤖 **Claude Code AI Assistant**](docs/workflows/claude-code.md) - AI-powered code assistant
 - [🚀 **Coolify Deploy**](docs/workflows/coolify-deploy.md) - Coolify deployment automation
@@ -1022,6 +1080,11 @@ gh auth status --show-token
 - [🐘 **PHP Examples**](github/workflows/examples/php-build/) - PHP project examples
 - [🛒 **Shopware 5 Examples**](github/workflows/examples/shopware5-build/) - Shopware 5 plugin workflow examples
 - [🔧 **Makefile Examples**](github/workflows/examples/makefile-build/) - Makefile project examples
+- [📟 **ESP32 Examples**](github/workflows/examples/esp32-build/) - One chip, and a complete setup with tests and signed releases
+- [🔌 **STM32 Examples**](github/workflows/examples/stm32-build/) - One preset, or every check of the template
+- [🧩 **PlatformIO Examples**](github/workflows/examples/platformio-build/) - One project, or several in one repository
+- [⚡ **Zephyr Examples**](github/workflows/examples/zephyr-build/) - One board, and MCUboot with tests and signed releases
+- [🚀 **Firmware Release Examples**](github/workflows/examples/firmware-release/) - Release by tag or by commit messages, test on a real board
 - [🤖 **Claude Code Examples**](github/workflows/examples/claude-code/) - Claude Code AI assistant examples
 - [🚀 **Coolify Deploy Examples**](github/workflows/examples/coolify-deploy/) - Coolify deployment examples
 - [🔄 **Meta Repository Examples**](github/workflows/examples/meta-repository/) - Meta repository sync examples

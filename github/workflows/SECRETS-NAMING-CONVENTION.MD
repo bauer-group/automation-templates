@@ -43,6 +43,12 @@ This document defines the naming convention for GitHub Secrets used in our workf
 | `DOCKER_REGISTRY_USERNAME` | Username for Docker registry authentication | Global | All build workflows |
 | `DOCKER_REGISTRY_PASSWORD` | Password for Docker registry authentication | Global | All build workflows |
 
+### 📟 Firmware
+
+| Secret Name | Description | Scope | Used In |
+|------------|-------------|-------|---------|
+| `FIRMWARE_SIGNING_KEY_PEM` | Private key (PEM) that signs release builds. Needed only with the input `signing-public-key`. One key per product line, best in a protected environment (`signing-environment`) | Project | esp32-build.yml, zephyr-build.yml |
+
 ### 🔧 Maintenance & Base Images
 
 | Secret Name | Description | Scope | Used In |

@@ -34,7 +34,7 @@
       "topic": "embedded",
       "folder": "Embedded",
       "name": "Embedded Systems",
-      "description": "Embedded systems and IoT projects (Zephyr, Arduino, etc.)",
+      "description": "Firmware projects (ESP-IDF, STM32, PlatformIO, Zephyr)",
       "remove_prefix": ""
     },
     {
