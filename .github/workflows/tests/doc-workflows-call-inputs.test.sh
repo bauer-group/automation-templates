@@ -45,7 +45,7 @@ import yaml
 
 sys.stdout.reconfigure(encoding="utf-8")
 WORKFLOWS_DIR, BASH, WORK = sys.argv[1:4]
-WORKFLOWS = ["security-management.yml"]
+WORKFLOWS = ["security-management.yml", "documentation.yml"]
 EXPR = re.compile(r"\$\{\{\s*(.*?)\s*\}\}", re.S)
 TOKEN = re.compile(r"\s*(?:(&&|\|\||==|!=|[(),])|('(?:[^']|'')*')|([A-Za-z_][A-Za-z0-9_.-]*))")
 failed = 0

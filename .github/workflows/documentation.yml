@@ -29,7 +29,7 @@ on:
   workflow_call:
     inputs:
       tag-name:
-        description: 'Tag name that triggered the documentation update'
+        description: 'Tag name that triggered the documentation update; its version is used if the tag exists and custom-version is empty'
         type: string
         required: false
         default: ''
@@ -154,14 +154,6 @@ jobs:
             exit 0
           fi
           
-          # Always run for workflow_call (called by other workflows)
-          if [[ "${{ github.event_name }}" == "workflow_call" ]]; then
-            echo "✅ Running for workflow call"
-            echo "should_run=true" >> "$GITHUB_OUTPUT"
-            echo "skip_reason=" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          
           # Always run for workflow_dispatch (manual trigger)
           if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
             echo "✅ Running for manual trigger"
@@ -220,6 +212,22 @@ jobs:
           echo "ℹ️ README generation skipped: this repository has no \`$TEMPLATE_FILE\`." >> "$GITHUB_STEP_SUMMARY"
           echo "template_found=false" >> "$GITHUB_OUTPUT"
 
+      # Callers pass `inputs.tag-name || github.ref_name`, and outside a tag push
+      # that is a branch (main) or a pull request ref (12/merge), not a version.
+      # Only a tag that exists is used; otherwise the action takes the latest one.
+      - name: 🏷️ Resolve Tag Name
+        id: tag
+        if: steps.should-run.outputs.should_run == 'true' && steps.prerequisites.outputs.template_found == 'true'
+        env:
+          TAG_NAME: ${{ inputs.tag-name }}
+        run: |
+          if [ -n "$TAG_NAME" ] && git show-ref --verify --quiet "refs/tags/$TAG_NAME"; then
+            echo "🏷️ Using tag: $TAG_NAME"
+            echo "name=$TAG_NAME" >> "$GITHUB_OUTPUT"
+          elif [ -n "$TAG_NAME" ]; then
+            echo "ℹ️ tag-name '$TAG_NAME' is not a tag of this repository, so it is not used as version"
+          fi
+
       # The README values need no check: readme-generate reads them from its
       # environment and inserts each one as it is, whatever it contains (pinned
       # by .github/actions/readme-generate/tests/literal-values.test.sh).
@@ -236,8 +244,8 @@ jobs:
           contact-email: ${{ env.README_CONTACT_EMAIL }}
           documentation-url: ${{ env.README_DOCUMENTATION_URL }}
           support-url: ${{ env.README_SUPPORT_URL }}
-          force-update: ${{ inputs.force-update || startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_call' }}
-          custom-version: ${{ inputs.custom-version || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || inputs.tag-name || '' }}
+          force-update: ${{ inputs.force-update || startsWith(github.ref, 'refs/tags/') }}
+          custom-version: ${{ inputs.custom-version || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || steps.tag.outputs.name || '' }}
 
       - name: 📄 Commit and Push Changes
         if: steps.should-run.outputs.should_run == 'true' && steps.generate.outputs.changes_detected == 'true' && github.event_name != 'pull_request'
