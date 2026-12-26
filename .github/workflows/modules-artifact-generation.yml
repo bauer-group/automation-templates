@@ -96,16 +96,25 @@ jobs:
       - name: 📊 Artifact Generation Summary
         id: summary
         if: always()
+        env:
+          STEP_ARTIFACTS_SOURCE_ARCHIVE_CREATED: ${{ steps.artifacts.outputs.source-archive-created }}
+          STEP_ARTIFACTS_BINARIES_CREATED: ${{ steps.artifacts.outputs.binaries-created }}
+          STEP_ARTIFACTS_DOCKER_IMAGE_PUSHED: ${{ steps.artifacts.outputs.docker-image-pushed }}
+          INPUT_ARTIFACT_TYPES: ${{ inputs.artifact-types }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_TAG_NAME: ${{ inputs.tag-name }}
+          INPUT_DOCKER_REGISTRY: ${{ inputs.docker-registry }}
+          INPUT_RELEASE_URL: ${{ inputs.release-url }}
         run: |
           # Determine if artifacts were successfully generated
-          SOURCE_OK="${{ steps.artifacts.outputs.source-archive-created }}"
-          BINARIES_OK="${{ steps.artifacts.outputs.binaries-created }}"
-          DOCKER_OK="${{ steps.artifacts.outputs.docker-image-pushed }}"
+          SOURCE_OK="$STEP_ARTIFACTS_SOURCE_ARCHIVE_CREATED"
+          BINARIES_OK="$STEP_ARTIFACTS_BINARIES_CREATED"
+          DOCKER_OK="$STEP_ARTIFACTS_DOCKER_IMAGE_PUSHED"
           
           # Consider successful if at least one artifact type was requested and created
           ARTIFACTS_GENERATED="false"
           
-          case "${{ inputs.artifact-types }}" in
+          case "$INPUT_ARTIFACT_TYPES" in
             "source")
               if [ "$SOURCE_OK" = "true" ]; then
                 ARTIFACTS_GENERATED="true"
@@ -135,17 +144,17 @@ jobs:
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "| Configuration | Value |" >> "$GITHUB_STEP_SUMMARY"
           echo "|---------------|-------|" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Artifact Types** | ${{ inputs.artifact-types }} |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Version** | ${{ inputs.version }} |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Tag** | ${{ inputs.tag-name }} |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Docker Registry** | ${{ inputs.docker-registry }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Artifact Types** | $INPUT_ARTIFACT_TYPES |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Version** | $INPUT_VERSION |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Tag** | $INPUT_TAG_NAME |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Docker Registry** | $INPUT_DOCKER_REGISTRY |" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "#### 📋 Generation Results" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "| Artifact Type | Status |" >> "$GITHUB_STEP_SUMMARY"
           echo "|---------------|--------|" >> "$GITHUB_STEP_SUMMARY"
           # Source Archive Status
-          if [[ '${{ inputs.artifact-types }}' =~ (source|all) ]]; then
+          if [[ "$INPUT_ARTIFACT_TYPES" =~ (source|all) ]]; then
             if [ "$SOURCE_OK" = "true" ]; then
               echo "| **Source Archive** | ✅ Created |" >> "$GITHUB_STEP_SUMMARY"
             else
@@ -156,7 +165,7 @@ jobs:
           fi
           
           # Binaries Status
-          if [[ '${{ inputs.artifact-types }}' =~ (binaries|all) ]]; then
+          if [[ "$INPUT_ARTIFACT_TYPES" =~ (binaries|all) ]]; then
             if [ "$BINARIES_OK" = "true" ]; then
               echo "| **Binaries** | ✅ Created |" >> "$GITHUB_STEP_SUMMARY"
             else
@@ -167,7 +176,7 @@ jobs:
           fi
           
           # Docker Image Status
-          if [[ '${{ inputs.artifact-types }}' =~ (docker|all) ]]; then
+          if [[ "$INPUT_ARTIFACT_TYPES" =~ (docker|all) ]]; then
             if [ "$DOCKER_OK" = "true" ]; then
               echo "| **Docker Image** | ✅ Pushed |" >> "$GITHUB_STEP_SUMMARY"
             else
@@ -181,14 +190,14 @@ jobs:
           if [ "$ARTIFACTS_GENERATED" = "true" ]; then
             echo "✅ **Artifact generation completed successfully!**" >> "$GITHUB_STEP_SUMMARY"
             
-            if [ "${{ inputs.release-url }}" != "" ]; then
+            if [ "$INPUT_RELEASE_URL" != "" ]; then
               echo "" >> "$GITHUB_STEP_SUMMARY"
-              echo "📦 **Artifacts uploaded to release:** [View Release](${{ inputs.release-url }})" >> "$GITHUB_STEP_SUMMARY"
+              echo "📦 **Artifacts uploaded to release:** [View Release]($INPUT_RELEASE_URL)" >> "$GITHUB_STEP_SUMMARY"
             fi
             
-            if [[ "${{ inputs.artifact-types }}" =~ (docker|all) ]] && [ "$DOCKER_OK" = "true" ]; then
+            if [[ "$INPUT_ARTIFACT_TYPES" =~ (docker|all) ]] && [ "$DOCKER_OK" = "true" ]; then
               IMAGE_NAME="${{ github.repository }}"
-              echo "🐳 **Docker Image:** \`${{ inputs.docker-registry }}/${IMAGE_NAME}:${{ inputs.version }}\`" >> "$GITHUB_STEP_SUMMARY"
+              echo "🐳 **Docker Image:** \`$INPUT_DOCKER_REGISTRY/${IMAGE_NAME}:$INPUT_VERSION\`" >> "$GITHUB_STEP_SUMMARY"
             fi
           else
             echo "❌ **Artifact generation failed or no artifacts were created.**" >> "$GITHUB_STEP_SUMMARY"

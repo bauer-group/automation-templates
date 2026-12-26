@@ -84,13 +84,19 @@ runs:
   steps:
     - name: 📦 Setup Artifact Generation
       shell: bash
+      env:
+        INPUT_ARTIFACT_TYPES: ${{ inputs.artifact-types }}
+        INPUT_TAG_NAME: ${{ inputs.tag-name }}
+        INPUT_VERSION: ${{ inputs.version }}
+        INPUT_SOURCE_FORMATS: ${{ inputs.source-formats }}
+        INPUT_EXCLUDE_PATHS: ${{ inputs.exclude-paths }}
       run: |
         echo "📦 Initializing Artifact Generation"
-        echo "Artifact Types: ${{ inputs.artifact-types }}"
-        echo "Tag Name: ${{ inputs.tag-name }}"
-        echo "Version: ${{ inputs.version }}"
-        echo "Source Formats: ${{ inputs.source-formats }}"
-        echo "Exclude Paths: ${{ inputs.exclude-paths }}"
+        echo "Artifact Types: $INPUT_ARTIFACT_TYPES"
+        echo "Tag Name: $INPUT_TAG_NAME"
+        echo "Version: $INPUT_VERSION"
+        echo "Source Formats: $INPUT_SOURCE_FORMATS"
+        echo "Exclude Paths: $INPUT_EXCLUDE_PATHS"
         
         mkdir -p artifacts
         mkdir -p checksums
@@ -99,24 +105,28 @@ runs:
       id: source-archives
       if: contains(inputs.artifact-types, 'source') || contains(inputs.artifact-types, 'all')
       shell: bash
+      env:
+        INPUT_EXCLUDE_PATHS: ${{ inputs.exclude-paths }}
+        INPUT_VERSION: ${{ inputs.version }}
+        INPUT_SOURCE_FORMATS: ${{ inputs.source-formats }}
       run: |
         echo "🗂️ Generating source archives..."
         
         # Prepare exclude patterns for tar and zip
         EXCLUDE_PATTERNS=""
-        IFS=',' read -ra EXCLUDES <<< "${{ inputs.exclude-paths }}"
+        IFS=',' read -ra EXCLUDES <<< "$INPUT_EXCLUDE_PATHS"
         for exclude in "${EXCLUDES[@]}"; do
           EXCLUDE_PATTERNS="$EXCLUDE_PATTERNS --exclude=$exclude"
         done
         
         # Get project name from repository
         PROJECT_NAME=$(basename "$GITHUB_REPOSITORY" 2>/dev/null || echo "project")
-        VERSION="${{ inputs.version }}"
+        VERSION="$INPUT_VERSION"
         
         # Generate different format archives
         GENERATED_ARCHIVES=""
         
-        IFS=',' read -ra FORMATS <<< "${{ inputs.source-formats }}"
+        IFS=',' read -ra FORMATS <<< "$INPUT_SOURCE_FORMATS"
         for format in "${FORMATS[@]}"; do
           case $format in
             "zip")
@@ -124,7 +134,7 @@ runs:
               ARCHIVE_NAME="${PROJECT_NAME}-${VERSION}-source.zip"
               
               # Create zip directly with proper structure
-              zip -r "artifacts/$ARCHIVE_NAME" . -x ".git/*" "artifacts/*" $(echo "${{ inputs.exclude-paths }}" | sed 's/,/ /g' | sed 's/[^ ]*/&\/*/g')
+              zip -r "artifacts/$ARCHIVE_NAME" . -x ".git/*" "artifacts/*" $(echo "$INPUT_EXCLUDE_PATHS" | sed 's/,/ /g' | sed 's/[^ ]*/&\/*/g')
               
               GENERATED_ARCHIVES="$GENERATED_ARCHIVES,$ARCHIVE_NAME"
               echo "✅ Created: $ARCHIVE_NAME"
@@ -133,7 +143,7 @@ runs:
             "tar.gz")
               echo "Creating TAR.GZ archive..."
               ARCHIVE_NAME="${PROJECT_NAME}-${VERSION}-source.tar.gz"
-              tar -czf "artifacts/$ARCHIVE_NAME" --exclude='.git' --exclude='artifacts' $(echo "${{ inputs.exclude-paths }}" | sed 's/,/ --exclude=/g') *
+              tar -czf "artifacts/$ARCHIVE_NAME" --exclude='.git' --exclude='artifacts' $(echo "$INPUT_EXCLUDE_PATHS" | sed 's/,/ --exclude=/g') *
               GENERATED_ARCHIVES="$GENERATED_ARCHIVES,$ARCHIVE_NAME"
               echo "✅ Created: $ARCHIVE_NAME"
               ;;
@@ -150,11 +160,14 @@ runs:
       id: build-binaries
       if: (contains(inputs.artifact-types, 'binaries') || contains(inputs.artifact-types, 'all')) && inputs.build-command != ''
       shell: bash
+      env:
+        INPUT_BUILD_COMMAND: ${{ inputs.build-command }}
       run: |
         echo "🔨 Building binaries..."
         
         # Execute build command
-        BUILD_CMD="${{ inputs.build-command }}"
+        # allow-in-run: $BUILD_CMD - the input is the command to run
+        BUILD_CMD="$INPUT_BUILD_COMMAND"
         echo "Executing: $BUILD_CMD"
         
         if eval "$BUILD_CMD"; then
@@ -170,16 +183,19 @@ runs:
       id: binary-archives
       if: (contains(inputs.artifact-types, 'binaries') || contains(inputs.artifact-types, 'all')) && inputs.binary-paths != ''
       shell: bash
+      env:
+        INPUT_VERSION: ${{ inputs.version }}
+        INPUT_BINARY_PATHS: ${{ inputs.binary-paths }}
       run: |
         echo "📦 Packaging binary archives..."
         
         PROJECT_NAME=$(basename "$GITHUB_REPOSITORY" 2>/dev/null || echo "project")
-        VERSION="${{ inputs.version }}"
+        VERSION="$INPUT_VERSION"
         
         GENERATED_BINARIES=""
         
         # Package binaries for different platforms
-        IFS=',' read -ra BINARY_PATHS <<< "${{ inputs.binary-paths }}"
+        IFS=',' read -ra BINARY_PATHS <<< "$INPUT_BINARY_PATHS"
         for binary_path in "${BINARY_PATHS[@]}"; do
           if [ -f "$binary_path" ] || [ -d "$binary_path" ]; then
             echo "Packaging: $binary_path"
@@ -341,10 +357,12 @@ runs:
     - name: 🔐 Generate Checksums
       id: checksums
       shell: bash
+      env:
+        INPUT_CHECKSUM_ALGORITHM: ${{ inputs.checksum-algorithm }}
       run: |
         echo "🔐 Generating checksums..."
         
-        ALGORITHM="${{ inputs.checksum-algorithm }}"
+        ALGORITHM="$INPUT_CHECKSUM_ALGORITHM"
         CHECKSUMS_FILE="checksums/checksums-$ALGORITHM.txt"
         
         # Generate checksums for all artifacts
@@ -384,10 +402,13 @@ runs:
       id: upload-release
       if: inputs.upload-url != ''
       shell: bash
+      env:
+        INPUT_UPLOAD_URL: ${{ inputs.upload-url }}
+        INPUT_TOKEN: ${{ inputs.token }}
       run: |
         echo "📤 Uploading artifacts to GitHub release..."
         
-        UPLOAD_URL="${{ inputs.upload-url }}"
+        UPLOAD_URL="$INPUT_UPLOAD_URL"
         
         if [ -d "artifacts" ] && [ "$(ls -A artifacts)" ]; then
           for artifact in artifacts/*; do
@@ -398,7 +419,7 @@ runs:
               curl -L \
                 -X POST \
                 -H "Accept: application/vnd.github+json" \
-                -H "Authorization: Bearer ${{ inputs.token }}" \
+                -H "Authorization: Bearer $INPUT_TOKEN" \
                 -H "Content-Type: application/octet-stream" \
                 "${UPLOAD_URL}?name=$(basename "$artifact")" \
                 --data-binary "@$artifact" \
@@ -413,12 +434,20 @@ runs:
     - name: 📊 Generate Artifact Summary
       id: summary
       shell: bash
+      env:
+        STEP_SOURCE_ARCHIVES_SOURCE_ARCHIVES: ${{ steps.source-archives.outputs.source-archives }}
+        STEP_BINARY_ARCHIVES_BINARY_ARCHIVES: ${{ steps.binary-archives.outputs.binary-archives }}
+        STEP_DOCKER_BUILD_DOCKER_IMAGES: ${{ steps.docker-build.outputs.docker-images }}
+        INPUT_TAG_NAME: ${{ inputs.tag-name }}
+        INPUT_VERSION: ${{ inputs.version }}
+        INPUT_CHECKSUM_ALGORITHM: ${{ inputs.checksum-algorithm }}
+        STEP_CHECKSUMS_CHECKSUMS_FILE: ${{ steps.checksums.outputs.checksums-file }}
       run: |
         echo "📊 Generating artifact summary..."
         
-        SOURCE_ARCHIVES="${{ steps.source-archives.outputs.source-archives }}"
-        BINARY_ARCHIVES="${{ steps.binary-archives.outputs.binary-archives }}"
-        DOCKER_IMAGES="${{ steps.docker-build.outputs.docker-images }}"
+        SOURCE_ARCHIVES="$STEP_SOURCE_ARCHIVES_SOURCE_ARCHIVES"
+        BINARY_ARCHIVES="$STEP_BINARY_ARCHIVES_BINARY_ARCHIVES"
+        DOCKER_IMAGES="$STEP_DOCKER_BUILD_DOCKER_IMAGES"
         
         # Combine all artifacts
         ALL_ARTIFACTS=""
@@ -454,7 +483,7 @@ runs:
         cat > artifacts/artifact-summary.md << EOF
         # 📦 Release Artifacts Summary
         
-        **Release:** ${{ inputs.tag-name }} (${{ inputs.version }})
+        **Release:** $INPUT_TAG_NAME ($INPUT_VERSION)
         **Generated:** $(date -u +"%Y-%m-%d %H:%M:%S UTC")
         
         ## 📋 Generated Artifacts
@@ -508,13 +537,13 @@ runs:
         
         ## 🔐 Checksums
         
-        Checksums generated using: **${{ inputs.checksum-algorithm }}**
+        Checksums generated using: **$INPUT_CHECKSUM_ALGORITHM**
         
         \`\`\`
         EOF
         
-        if [ -f "${{ steps.checksums.outputs.checksums-file }}" ]; then
-          cat "${{ steps.checksums.outputs.checksums-file }}" >> artifacts/artifact-summary.md
+        if [ -f "$STEP_CHECKSUMS_CHECKSUMS_FILE" ]; then
+          cat "$STEP_CHECKSUMS_CHECKSUMS_FILE" >> artifacts/artifact-summary.md
         fi
         
         cat >> artifacts/artifact-summary.md << EOF
@@ -526,7 +555,7 @@ runs:
         
         \`\`\`bash
         # Download and extract source
-        wget https://github.com/$GITHUB_REPOSITORY/releases/download/${{ inputs.tag-name }}/[source-archive]
+        wget https://github.com/$GITHUB_REPOSITORY/releases/download/$INPUT_TAG_NAME/[source-archive]
         \`\`\`
         
         ### Docker Usage
@@ -541,7 +570,7 @@ runs:
         
         \`\`\`bash
         # Verify file integrity
-        ${{ inputs.checksum-algorithm }}sum -c checksums-${{ inputs.checksum-algorithm }}.txt
+        ${INPUT_CHECKSUM_ALGORITHM}sum -c checksums-$INPUT_CHECKSUM_ALGORITHM.txt
         \`\`\`
         EOF
         
