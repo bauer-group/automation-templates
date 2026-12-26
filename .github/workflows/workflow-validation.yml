@@ -178,7 +178,8 @@ jobs:
         run: bash .github/workflows/tests/argument-inputs.test.sh
 
       # The merge must cover exactly the commit whose checks and reviews were read,
-      # and an approval that was withdrawn or given to an older commit must not count.
+      # and an approval that was withdrawn, given to an older commit or made without
+      # write access must not count. Also: required labels and the branch cleanup.
       - name: "🧪 auto-merge: only the checked commit is merged"
         shell: bash
         run: bash .github/actions/auto-merge/tests/checked-commit.test.sh

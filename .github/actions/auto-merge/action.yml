@@ -125,6 +125,7 @@ runs:
         PR_HEAD_SHA=$(echo "$PR_DATA" | jq -r '.head.sha')
         PR_HEAD_REF=$(echo "$PR_DATA" | jq -r '.head.ref')
         PR_BASE_REF=$(echo "$PR_DATA" | jq -r '.base.ref')
+        PR_HEAD_REPO=$(echo "$PR_DATA" | jq -r '.head.repo.full_name // empty')
         
         echo "pr-author=$PR_AUTHOR" >> "$GITHUB_OUTPUT"
         echo "pr-state=$PR_STATE" >> "$GITHUB_OUTPUT"
@@ -134,6 +135,7 @@ runs:
         echo "pr-head-sha=$PR_HEAD_SHA" >> "$GITHUB_OUTPUT"
         echo "pr-head-ref=$PR_HEAD_REF" >> "$GITHUB_OUTPUT"
         echo "pr-base-ref=$PR_BASE_REF" >> "$GITHUB_OUTPUT"
+        echo "pr-head-repo=$PR_HEAD_REPO" >> "$GITHUB_OUTPUT"
         
         # Get PR labels
         PR_LABELS=$(echo "$PR_DATA" | jq -r '.labels[].name' | tr '\n' ',' | sed 's/,$//')
@@ -224,7 +226,8 @@ runs:
         if [ -n "$INPUT_REQUIRED_LABELS" ]; then
           IFS=',' read -ra REQUIRED <<< "$INPUT_REQUIRED_LABELS"
           for label in "${REQUIRED[@]}"; do
-            if [[ "$STEP_PR_INFO_PR_LABELS" != *"$label"* ]]; then
+            # The whole name must match: "unsafe" is not the required "safe"
+            if [[ ",$STEP_PR_INFO_PR_LABELS," != *",$label,"* ]]; then
               AUTO_MERGE_ALLOWED=false
               REJECTION_REASONS="$REJECTION_REASONS,Missing required label: $label"
             fi
@@ -349,10 +352,26 @@ runs:
         
         # The last decision of each reviewer counts, and only for the commit that gets
         # merged. A comment is no decision and does not replace an earlier one.
-        APPROVING_REVIEWS=$(echo "$REVIEWS" | jq --arg sha "$STEP_PR_INFO_PR_HEAD_SHA" '
-          map(select(.state == "APPROVED" or .state == "CHANGES_REQUESTED" or .state == "DISMISSED"))
+        APPROVERS=$(echo "$REVIEWS" | jq -r --arg sha "$STEP_PR_INFO_PR_HEAD_SHA" '
+          map(select(.user != null))
+          | map(select(.state == "APPROVED" or .state == "CHANGES_REQUESTED" or .state == "DISMISSED"))
           | group_by(.user.login) | map(last)
-          | map(select(.state == "APPROVED" and .commit_id == $sha)) | length')
+          | .[] | select(.state == "APPROVED" and .commit_id == $sha) | .user.login | @uri')
+
+        # Anyone can approve a pull request in a public repository, so only people with
+        # write access count. No answer means no access.
+        APPROVING_REVIEWS=0
+        for LOGIN in $APPROVERS; do
+          PERMISSION=$(curl -s \
+            -H "Authorization: token $GITHUB_TOKEN" \
+            -H "Accept: application/vnd.github.v3+json" \
+            "https://api.github.com/repos/${{ github.repository }}/collaborators/$LOGIN/permission" \
+            | jq -r '.permission // empty' 2>/dev/null) || PERMISSION=""
+          case "$PERMISSION" in
+            admin|write) APPROVING_REVIEWS=$((APPROVING_REVIEWS + 1)) ;;
+            *) echo "⚠️ An approval without write access does not count" ;;
+          esac
+        done
         
         echo "Required reviews: $REQUIRED_REVIEWS"
         echo "Approving reviews: $APPROVING_REVIEWS"
@@ -425,11 +444,14 @@ runs:
           echo "merge-method-used=" >> "$GITHUB_OUTPUT"
         fi
 
+    # Only a branch of this repository: the branch of a fork can have the same name as
+    # one here, and that one would be deleted instead.
     - name: 🧹 Cleanup Branch
       id: cleanup
       if: |
         steps.merge-pr.outputs.merged == 'true' && 
         inputs.delete-branch-after-merge == 'true' &&
+        steps.pr-info.outputs.pr-head-repo == github.repository &&
         steps.pr-info.outputs.pr-head-ref != steps.pr-info.outputs.pr-base-ref
       shell: bash
       env:
@@ -442,14 +464,7 @@ runs:
         
         echo "Deleting branch: $HEAD_REF"
         
-        # Delete the branch using curl
-        DELETE_RESULT=$(curl -s \
-          -X DELETE \
-          -H "Authorization: token $GITHUB_TOKEN" \
-          -H "Accept: application/vnd.github.v3+json" \
-          "https://api.github.com/repos/${{ github.repository }}/git/refs/heads/$HEAD_REF")
-        
-        # Check if deletion was successful (curl returns empty on success for DELETE)
+        # Delete the branch using curl; GitHub answers 204 on success
         HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
           -X DELETE \
           -H "Authorization: token $GITHUB_TOKEN" \
