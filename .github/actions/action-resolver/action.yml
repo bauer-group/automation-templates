@@ -39,11 +39,16 @@ runs:
     - name: 🔍 Resolve Action Path
       id: resolve
       shell: bash
+      env:
+        INPUT_CURRENT_REPOSITORY: ${{ inputs.current-repository }}
+        INPUT_REPOSITORY: ${{ inputs.repository }}
+        INPUT_ACTION_NAME: ${{ inputs.action-name }}
+        INPUT_REF: ${{ inputs.ref }}
       run: |
-        CURRENT_REPO="${{ inputs.current-repository }}"
-        TARGET_REPO="${{ inputs.repository }}"
-        ACTION_NAME="${{ inputs.action-name }}"
-        REF="${{ inputs.ref }}"
+        CURRENT_REPO="$INPUT_CURRENT_REPOSITORY"
+        TARGET_REPO="$INPUT_REPOSITORY"
+        ACTION_NAME="$INPUT_ACTION_NAME"
+        REF="$INPUT_REF"
         
         echo "🔍 Resolving action path for: $ACTION_NAME"
         echo "📍 Current repository: $CURRENT_REPO"
