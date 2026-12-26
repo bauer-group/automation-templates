@@ -22,7 +22,7 @@ inputs:
     required: false
     default: 'zip,tar.gz'
   exclude-paths:
-    description: 'Paths to exclude from source archives (comma-separated)'
+    description: 'Paths to exclude from source archives (comma-separated, may contain spaces)'
     required: false
     default: '.git,.github/workflows,node_modules,vendor,target,dist,build'
   docker-registry:
@@ -117,8 +117,11 @@ runs:
         # and whatever lies deeper gets into the archive.
         TAR_EXCLUDES=(--exclude=.git --exclude=artifacts)
         ZIP_EXCLUDES=(".git/*" "artifacts/*")
-        IFS=', ' read -ra EXCLUDES <<< "$INPUT_EXCLUDE_PATHS"
+        IFS=',' read -ra EXCLUDES <<< "$INPUT_EXCLUDE_PATHS"
         for exclude in "${EXCLUDES[@]}"; do
+          # Trimmed. Without a leading ./, which the names in the tar.gz do not have
+          read -r exclude <<< "$exclude"
+          exclude="${exclude#./}"
           exclude="${exclude%/}"
           [ -n "$exclude" ] || continue
           TAR_EXCLUDES+=("--exclude=$exclude")

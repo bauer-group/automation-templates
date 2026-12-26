@@ -8,6 +8,8 @@
 #   - for zip the shell replaced dist/* with the entries of dist, and files deeper in
 #     it were archived anyway;
 #   - tar was given *, which leaves out .dockerignore and every other dotfile.
+# Split at spaces too, "my dir" excluded an unrelated "dir" instead, and ./dist was
+# excluded from the zip only.
 # A Windows binary directory was zipped to ../artifacts, which exists only next to a
 # directory at the top level.
 #
@@ -52,10 +54,12 @@ run_step() {
   shift
   rm -rf "$WORK/repo"
   mkdir -p "$WORK/repo"/{artifacts,.git,.github/workflows,.github/config,node_modules/dep/lib,dist/js/deep,src/app,out/bin/windows-amd64}
+  [ -z "${SPACES:-}" ] || mkdir -p "$WORK/repo/my dir" "$WORK/repo/dir"
   (
     cd "$WORK/repo" || exit 99
     touch .git/config .github/workflows/ci.yml .github/config/a.json .dockerignore README.md \
       node_modules/dep/lib/index.js dist/app.js dist/js/deep/chunk.js src/app/main.c out/bin/windows-amd64/app.exe
+    [ -z "${SPACES:-}" ] || touch "my dir/file" dir/file
     env GITHUB_REPOSITORY=acme/tool GITHUB_OUTPUT="$WORK/output" INPUT_VERSION=1.0.0 INPUT_SOURCE_FORMATS=zip,tar.gz "$@" \
       bash --noprofile --norc -eo pipefail "$script"
   ) > "$WORK/log" 2>&1
@@ -80,6 +84,11 @@ the first path does not exist|vendor,dist,node_modules,.github/workflows|$REST
 spaces, a trailing slash and a single file|dist/, node_modules, .github, README.md|.dockerignore out/bin/windows-amd64/app.exe src/app/main.c 
 nothing excluded||.dockerignore .github/config/a.json .github/workflows/ci.yml README.md dist/app.js dist/js/deep/chunk.js node_modules/dep/lib/index.js out/bin/windows-amd64/app.exe src/app/main.c 
 EOF
+
+SPACES=1 run_step "$WORK/source.sh" INPUT_EXCLUDE_PATHS='my dir, ./dist, ./node_modules/ ,.github/workflows'
+check "a path with a space and leading ./: succeeds" "$STATUS" 0
+check "a path with a space and leading ./: zip" "$(in_zip tool-1.0.0-source.zip)" ".dockerignore .github/config/a.json README.md dir/file out/bin/windows-amd64/app.exe src/app/main.c "
+check "a path with a space and leading ./: tar.gz" "$(in_tar)" ".dockerignore .github/config/a.json README.md dir/file out/bin/windows-amd64/app.exe src/app/main.c "
 
 run_step "$WORK/binary.sh" INPUT_BINARY_PATHS=out/bin/windows-amd64
 check "a nested Windows binary directory is zipped" "$STATUS $(in_zip tool-1.0.0-windows-amd64.zip)" "0 app.exe "
