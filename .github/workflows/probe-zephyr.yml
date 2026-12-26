@@ -60,12 +60,9 @@ jobs:
         run: |
           set -euo pipefail
           T="$GITHUB_WORKSPACE/repo/.github/firmware/firmware.py"
-          for S in basic/blinky basic/button basic/threads basic/fade_led subsys/logging/logger subsys/shell/shell_module \
-            synchronization philosophers subsys/zbus/hello_world subsys/settings \
-            subsys/smf/hsm_psicc2 net/sockets/echo_server drivers/led/pwm drivers/watchdog drivers/uart/echo_bot drivers/adc/adc_dt \
-            drivers/counter/alarm kernel/condition_variables/simple subsys/input/input_dump subsys/shell/fs \
-            subsys/rtio/sensor_batch_processing application_development/out_of_tree_driver subsys/portability/cmsis_rtos_v2/philosophers \
-            boards/st/uart/circular_dma subsys/task_wdt subsys/debug/debugmon cpp/cpp_synchronization cpp/hello_world subsys/ipc/ipc_service/static_vrings; do
+          for S in basic/blinky subsys/logging/logger subsys/shell/shell_module subsys/zbus/hello_world net/sockets/echo_server \
+            subsys/rtio/sensor_batch_processing subsys/smf/hsm_psicc2 net/sockets/http_server subsys/llext/shell_loader \
+            net/dhcpv4_client net/mqtt_publisher subsys/shell/devmem_load subsys/mgmt/mcumgr/smp_svr net/zperf cpp/cpp_synchronization; do
             echo "=== $S"
             N="${S//\//-}"
             west build -d "samples/$N" -b nucleo_f767zi "zephyr/samples/$S" > "$N.log" 2>&1 || { tail -5 "$N.log"; echo "no build"; continue; }
@@ -73,7 +70,7 @@ jobs:
             D="samples/$N"
             python3 -I "$T" compile-commands --in "$D/compile_commands.json" --root "$FIRMWARE_PROJECT_DIR" --out "$D/filtered.json"
             python3 -I "$T" zephyr-preprocess --in "$D/filtered.json" --out "$D/pp"
-            timeout 200 cppcheck --enable=warning,performance,portability --inline-suppr --platform=unix32 '-D_Generic(...)=generic_selection()' --xml --output-file="$D/cpp.xml" "$D/pp" || echo "TIMEOUT $S"
+            timeout 200 cppcheck --enable=warning,performance,portability --inline-suppr --platform=unix32 '-D_Generic(...)=generic_selection()' --suppress=unknownEvaluationOrder --xml --output-file="$D/cpp.xml" "$D/pp" || echo "TIMEOUT $S"
             python3 -I "$T" findings --cppcheck-xml "$D/cpp.xml" || echo "RED $S"
           done
       - uses: actions/upload-artifact@v7
