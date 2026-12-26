@@ -10,6 +10,9 @@
 #   - pip comes from `python3 -m ensurepip`; where Python cannot do that (as in
 #     Debian and Ubuntu) a warning names the package to install and the step goes on;
 #   - with pip3 present, pip is not touched;
+#   - Python dependencies whose licenses could not be read, because pip3 or pip-licenses
+#     is missing, make the status "warning" and are named in the summary. "pass" and "All
+#     licenses are compliant" would claim a check that did not take place;
 #   - Syft and FOSSA are installed from the GitHub release and only with a matching
 #     checksum. Without one the check goes on without Syft, while a FOSSA analysis
 #     that was asked for with an API key fails the step instead of being skipped.
@@ -34,7 +37,8 @@ python3 -I - "$ACTION_DIR/action.yml" "$WORK" <<'PYEOF' || exit 1
 import sys, yaml
 with open(sys.argv[1], encoding="utf-8") as fh:
     steps = yaml.safe_load(fh)["runs"]["steps"]
-for key, name in (("tools", "Install License Scanning Tools"), ("fossa", "FOSSA Integration")):
+for key, name in (("tools", "Install License Scanning Tools"), ("fossa", "FOSSA Integration"),
+                  ("dependencies", "📦 Scan Dependencies"), ("verdict", "✅ Compliance Check")):
     found = [s for s in steps if name in s["name"]]
     if len(found) != 1 or "${{" in found[0]["run"]:
         sys.exit(f"FATAL: step '{name}' is missing or interpolates an expression into its script")
@@ -50,8 +54,8 @@ says() { if grep -q -- "$2" "$STATE/out"; then pass "$1"; else fail "$1"; fi; }
 
 # --- PATH: the basic tools and stubs ----------------------------------------------
 mkdir -p "$WORK/bin" "$WORK/fixture"
-for tool in bash sh cat grep sed awk tr cut head tail tee sort mkdir mktemp rm cp mv ln chmod install tar gzip sha256sum; do
-  ln -s "$(command -v "$tool")" "$WORK/bin/$tool"
+for tool in bash sh cat grep sed awk tr cut head tail tee sort xargs echo mkdir mktemp rm cp mv ln chmod install tar gzip sha256sum; do
+  ln -s "$(type -P "$tool")" "$WORK/bin/$tool"
 done
 for tool in syft fossa; do
   printf '#!/bin/sh\necho "%s $*" >> "$STATE/calls"\n' "$tool" > "$WORK/fixture/$tool"
@@ -126,6 +130,29 @@ run_step() {
 }
 calls() { grep -c -- "$1" "$STATE/calls"; }
 
+# run_verdict: the dependency scan and the compliance check that reads its outputs, in the
+# directory of the last run_step. $PIP_LICENSES is what pip-licenses prints.
+run_verdict() {
+  : > "$STATE/outputs"
+  if [ -n "${PIP_LICENSES:-}" ]; then
+    printf '#!/bin/sh\necho "%s"\n' "$PIP_LICENSES" > "$STATE/bin/pip-licenses"
+    chmod +x "$STATE/bin/pip-licenses"
+  fi
+  output() { sed -n "s/^$1=//p" "$STATE/outputs"; }
+  (
+    cd "$STATE" || exit 99
+    [ -z "${MANIFEST:-}" ] || : > "$MANIFEST"
+    export HOME="$STATE/home" GITHUB_OUTPUT="$STATE/outputs" PATH="$STATE/bin:$WORK/bin" \
+      INPUT_FORBIDDEN_LICENSES=GPL-3.0 INPUT_ALLOWED_LICENSES=MIT
+    "$WORK/bin/bash" --noprofile --norc -eo pipefail "$WORK/dependencies.sh" || exit 1
+    SCAN_FORBIDDEN_FOUND=false SCAN_UNKNOWN_FOUND="${UNKNOWN:-false}" SCAN_DEP_FORBIDDEN_FOUND="$(output dep-forbidden-found)" \
+      SCAN_PYTHON_UNCHECKED="$(output python-unchecked)" SCAN_FORBIDDEN_COUNT=0 SCAN_UNKNOWN_COUNT=0 SCAN_SBOM_GENERATED=false \
+      FOSSA_KEY_SET=false "$WORK/bin/bash" --noprofile --norc -eo pipefail "$WORK/verdict.sh"
+  ) > "$STATE/out" 2>&1
+  RC=$?
+  VERDICT="$RC $(output compliance-status) $(output license-summary)"
+}
+
 echo "- pip"
 ENSUREPIP=works run_step tools
 check "without pip3 it comes from ensurepip, and is used" \
@@ -136,6 +163,28 @@ says "and a warning names the package to install" '^::warning::.*python3-pip'
 check "Syft is still installed" "$([ -x "$STATE/home/.local/bin/syft" ] && echo yes)" yes
 PIP3=yes run_step tools
 check "an existing pip3 is used as it is" "$RC $(calls '^python3 ') $(calls '^pip3 install --user')" "0 0 1"
+
+echo "- Python dependency licenses"
+for manifest in requirements.txt pyproject.toml; do
+  ENSUREPIP=missing run_step tools
+  MANIFEST="$manifest" run_verdict
+  check "$manifest without pip3: a warning, not a pass" "$VERDICT" "0 warning ⚠️ Python dependency licenses not checked"
+  says "and an annotation says so" '^::warning title=Python dependency licenses not checked::'
+done
+PIP3=yes run_step tools
+MANIFEST=requirements.txt run_verdict
+check "pip-licenses does not run: a warning, not a pass" "$VERDICT" "0 warning ⚠️ Python dependency licenses not checked"
+MANIFEST=requirements.txt UNKNOWN=true run_verdict
+check "together with an unknown license: both are named" "$VERDICT" \
+  "0 warning ⚠️ Unknown licenses found - review required; Python dependency licenses not checked"
+PIP3=yes run_step tools
+MANIFEST=requirements.txt PIP_LICENSES='| lib | 1.0 | MIT |' run_verdict
+check "allowed licenses in the report: a pass" "$VERDICT" "0 pass ✅ All licenses are compliant"
+MANIFEST=requirements.txt PIP_LICENSES='| lib | 1.0 | GPL-3.0 |' run_verdict
+check "a forbidden license in the report: a fail" "$VERDICT" "0 fail ❌ Forbidden licenses detected"
+ENSUREPIP=missing run_step tools
+MANIFEST='' run_verdict
+check "no Python dependencies, no pip3: a pass" "$VERDICT" "0 pass ✅ All licenses are compliant"
 
 echo "- Syft"
 PIP3=yes run_step tools

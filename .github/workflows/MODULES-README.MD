@@ -182,7 +182,7 @@ secrets:
 ```
 
 **Ausgaben:**
-- `compliance-status`: Compliance-Status (pass/fail)
+- `compliance-status`: Compliance-Status (pass/warning/fail); `warning` auch, wenn die Lizenzen der Python-Abhängigkeiten nicht geprüft werden konnten (pip3 oder pip-licenses fehlt)
 - `forbidden-count`: Anzahl verbotener Lizenzen
 - `unknown-count`: Anzahl unbekannter Lizenzen
 - `sbom-generated`: Ob SBOM erstellt wurde

@@ -341,6 +341,14 @@ runs:
             pip3 install pip-licenses 2>/dev/null || echo "Could not install pip-licenses"
             pip-licenses --format=markdown 2>/dev/null | tee -a license-reports/findings.md > license-reports/python-licenses.txt || echo "Could not scan Python licenses"
           fi
+
+          # Without a report the gate below has no input: not a pass, a check that did
+          # not take place.
+          if [ ! -s license-reports/python-licenses.txt ]; then
+            echo "::warning title=Python dependency licenses not checked::pip3 or pip-licenses is not available on this runner."
+            echo "- ⚠️ Python dependency licenses not checked" >> license-reports/findings.md
+            echo "python-unchecked=true" >> "$GITHUB_OUTPUT"
+          fi
         fi
         
         if [ -f "go.mod" ]; then
@@ -476,6 +484,7 @@ runs:
         SCAN_FORBIDDEN_FOUND: ${{ steps.license-scan.outputs.forbidden-found }}
         SCAN_UNKNOWN_FOUND: ${{ steps.license-scan.outputs.unknown-found }}
         SCAN_DEP_FORBIDDEN_FOUND: ${{ steps.dependency-scan.outputs.dep-forbidden-found }}
+        SCAN_PYTHON_UNCHECKED: ${{ steps.dependency-scan.outputs.python-unchecked || 'false' }}
         SCAN_FORBIDDEN_COUNT: ${{ steps.license-scan.outputs.forbidden-count || '0' }}
         SCAN_UNKNOWN_COUNT: ${{ steps.license-scan.outputs.unknown-count || '0' }}
         SCAN_SBOM_GENERATED: ${{ steps.sbom-generation.outputs.sbom-generated }}
@@ -501,7 +510,7 @@ runs:
         COMPLIANCE_STATUS="pass"
         if [ "$FORBIDDEN_FOUND" == "true" ]; then
           COMPLIANCE_STATUS="fail"
-        elif [ "$UNKNOWN_FOUND" == "true" ]; then
+        elif [ "$UNKNOWN_FOUND" == "true" ] || [ "$SCAN_PYTHON_UNCHECKED" == "true" ]; then
           COMPLIANCE_STATUS="warning"
         fi
         
@@ -518,6 +527,13 @@ runs:
             LICENSE_SUMMARY="❌ Forbidden licenses detected"
             ;;
         esac
+        if [ "$SCAN_PYTHON_UNCHECKED" == "true" ]; then
+          if [ "$COMPLIANCE_STATUS" == "warning" ] && [ "$UNKNOWN_FOUND" != "true" ]; then
+            LICENSE_SUMMARY="⚠️ Python dependency licenses not checked"
+          else
+            LICENSE_SUMMARY="$LICENSE_SUMMARY; Python dependency licenses not checked"
+          fi
+        fi
         
         # Count forbidden and unknown licenses (default to 0)
         FORBIDDEN_COUNT="$SCAN_FORBIDDEN_COUNT"
