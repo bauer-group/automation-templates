@@ -141,7 +141,6 @@ jobs:
 │   │   ├── security-policy/      # Security policy configurations
 │   │   ├── shopware5-build/      # Shopware 5 plugin configurations
 │   │   ├── teams-notification/   # Teams notification configurations
-│   │   ├── zephyr-build/         # Zephyr RTOS configurations
 │   │   ├── esp32-build/          # ESP32 microcontroller configurations
 │   │   ├── stm32-build/          # STM32 microcontroller configurations
 │   │   ├── platformio-build/     # PlatformIO build configurations
@@ -351,7 +350,6 @@ Complete automation for Zephyr Real-Time Operating System projects with multi-pl
 |-----------|---------|-------|
 | **🔧 zephyr-build action** | Multi-board Zephyr builds | Composite action with SDK setup, testing, coverage |
 | **🚀 zephyr-build workflow** | Complete Zephyr CI/CD | `uses: {{REPO_FULL_NAME}}/.github/workflows/zephyr-build.yml@main` |
-| **📋 Configuration files** | Examples only: the template checks that the `config-file` exists and reads none of its settings | `default`, `iot-device`, `embedded-system`, `sample-application` |
 
 **Quick Start - Zephyr:**
 ```yaml
@@ -1186,7 +1184,6 @@ gh auth status --show-token
 
 - [🔍 **Docker Base Image Monitor Configuration**](.github/config/docker-base-image-monitor/README.md) - Config schema, example and setup guide
 - [🐳 **Dependabot Configuration**](.github/config/docker-maintenance-dependabot/dependabot.yml) - `dependabot.yml` template for base image updates
-- [⚡ **Zephyr Configurations**](.github/config/zephyr-build/) - Example files only; zephyr-build reads none of their settings
 - [📟 **ESP32 Configurations**](.github/config/esp32-build/) - ESP32 build configuration templates
 - [🔧 **STM32 Configurations**](.github/config/stm32-build/) - STM32 build configuration templates
 - [⚡ **PlatformIO Configurations**](.github/config/platformio-build/) - PlatformIO build configuration templates
