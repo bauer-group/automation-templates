@@ -559,6 +559,19 @@ jobs:
           # A git ref is attacker-chosen: branch names may contain $ ` ; | & ( ).
           # It therefore travels through the environment, never the script body.
           GIT_REF_NAME: ${{ github.ref_name }}
+          WHEEL_STATUS_TEXT: ${{ needs.release.outputs.wheel-built == 'true' && '✅ PASS' || needs.release.outputs.released != 'true' && '⏭️ SKIP' || '❌ FAIL' }}
+          SECURITY_ENGINE_TEXT: ${{ (inputs.security-engine == 'none' || inputs.security-engine == '') && 'Trivy only - Gitleaks disabled (opt-in)' || inputs.security-engine }}
+          RELEASED_TEXT: ${{ needs.release.outputs.released || 'false' }}
+          INPUT_PYTHON_VERSION: ${{ inputs.python-version }}
+          TEST_COVERAGE_PCT: ${{ needs.test-and-quality.outputs.coverage-percentage }}
+          TEST_SECURITY_ISSUES: ${{ needs.test-and-quality.outputs.security-issues-found }}
+          TEST_LINT_ISSUES: ${{ needs.test-and-quality.outputs.linting-issues-found }}
+          RELEASE_CREATED: ${{ needs.release.outputs.released }}
+          RELEASE_VERSION: ${{ needs.release.outputs.version }}
+          RELEASE_TAG: ${{ needs.release.outputs.tag }}
+          RELEASE_PACKAGE_NAME: ${{ needs.release.outputs.package-name }}
+          RELEASE_WHEEL_TESTED: ${{ needs.release.outputs.wheel-tested }}
+          RELEASE_WHEEL_BUILT: ${{ needs.release.outputs.wheel-built }}
         run: |
           echo "### 🐍 Python Semantic Release Pipeline Summary" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
@@ -566,18 +579,18 @@ jobs:
           echo "**Pipeline:** Modern Python Semantic Release" >> "$GITHUB_STEP_SUMMARY"
           echo "**Event:** ${{ github.event_name }}" >> "$GITHUB_STEP_SUMMARY"
           echo "**Branch:** $GIT_REF_NAME" >> "$GITHUB_STEP_SUMMARY"
-          echo "**Python Version:** ${{ inputs.python-version }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "**Python Version:** $INPUT_PYTHON_VERSION" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           
           echo "| Stage | Status | Details |" >> "$GITHUB_STEP_SUMMARY"
           echo "|-------|--------|---------|" >> "$GITHUB_STEP_SUMMARY"
           # Test & Quality details (with safe fallbacks for skipped jobs)
-          TEST_DETAILS="Python ${{ inputs.python-version }}"
+          TEST_DETAILS="Python $INPUT_PYTHON_VERSION"
           
           if [ "${{ needs.test-and-quality.result }}" != "skipped" ]; then
-            COVERAGE="${{ needs.test-and-quality.outputs.coverage-percentage }}"
-            SECURITY_ISSUES="${{ needs.test-and-quality.outputs.security-issues-found }}"
-            LINT_ISSUES="${{ needs.test-and-quality.outputs.linting-issues-found }}"
+            COVERAGE="$TEST_COVERAGE_PCT"
+            SECURITY_ISSUES="$TEST_SECURITY_ISSUES"
+            LINT_ISSUES="$TEST_LINT_ISSUES"
             
             if [ "$COVERAGE" != "" ] && [ "$COVERAGE" != "N/A" ] && [ "$COVERAGE" != "null" ]; then
               TEST_DETAILS="$TEST_DETAILS, Coverage: ${COVERAGE}%"
@@ -596,10 +609,10 @@ jobs:
           # Build Wheel details (now integrated in semantic-release)
           BUILD_DETAILS="Integrated with release"
           
-          if [ "${{ needs.release.outputs.released }}" == "true" ]; then
-            PACKAGE_NAME="${{ needs.release.outputs.package-name }}"
-            WHEEL_TESTED="${{ needs.release.outputs.wheel-tested }}"
-            WHEEL_BUILT="${{ needs.release.outputs.wheel-built }}"
+          if [ "$RELEASE_CREATED" == "true" ]; then
+            PACKAGE_NAME="$RELEASE_PACKAGE_NAME"
+            WHEEL_TESTED="$RELEASE_WHEEL_TESTED"
+            WHEEL_BUILT="$RELEASE_WHEEL_BUILT"
             
             if [ "$PACKAGE_NAME" != "" ] && [ "$PACKAGE_NAME" != "unknown" ] && [ "$PACKAGE_NAME" != "null" ]; then
               BUILD_DETAILS="Package: $PACKAGE_NAME"
@@ -618,10 +631,10 @@ jobs:
             BUILD_DETAILS="$BUILD_DETAILS (no release created)"
           fi
           
-          echo "| **Build Wheel** | ${{ needs.release.outputs.wheel-built == 'true' && '✅ PASS' || needs.release.outputs.released != 'true' && '⏭️ SKIP' || '❌ FAIL' }} | $BUILD_DETAILS |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Security Scan** | ${{ needs.security-scan.result == 'success' && '✅ PASS' || needs.security-scan.result == 'skipped' && '⏭️ SKIP' || '❌ FAIL' }} | Engine: ${{ (inputs.security-engine == 'none' || inputs.security-engine == '') && 'Trivy only - Gitleaks disabled (opt-in)' || inputs.security-engine }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Build Wheel** | $WHEEL_STATUS_TEXT | $BUILD_DETAILS |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Security Scan** | ${{ needs.security-scan.result == 'success' && '✅ PASS' || needs.security-scan.result == 'skipped' && '⏭️ SKIP' || '❌ FAIL' }} | Engine: $SECURITY_ENGINE_TEXT |" >> "$GITHUB_STEP_SUMMARY"
           echo "| **License Compliance** | ${{ needs.license-compliance.result == 'success' && '✅ PASS' || needs.license-compliance.result == 'skipped' && '⏭️ SKIP' || '❌ FAIL' }} | SBOM generated |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Semantic Release** | ${{ needs.release.result == 'success' && '✅ PASS' || '❌ FAIL' }} | Released: ${{ needs.release.outputs.released || 'false' }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Semantic Release** | ${{ needs.release.result == 'success' && '✅ PASS' || '❌ FAIL' }} | Released: $RELEASED_TEXT |" >> "$GITHUB_STEP_SUMMARY"
           # PyPI Publishing details with proper skip handling
           PYPI_STATUS="❌ FAIL"
           PYPI_DETAILS="Package upload"
@@ -630,10 +643,10 @@ jobs:
           if [ "${{ inputs.skip-pypi }}" == "true" ]; then
             PYPI_STATUS="⏭️ SKIP"
             PYPI_DETAILS="PyPI upload disabled by parameter"
-          elif [ "${{ needs.release.outputs.released }}" != "true" ]; then
+          elif [ "$RELEASE_CREATED" != "true" ]; then
             PYPI_STATUS="⏭️ SKIP"
             PYPI_DETAILS="No release created to publish"
-          elif [ "${{ needs.release.outputs.wheel-built }}" != "true" ]; then
+          elif [ "$RELEASE_WHEEL_BUILT" != "true" ]; then
             PYPI_STATUS="⏭️ SKIP"
             PYPI_DETAILS="No wheel built to publish"
           elif [ "${{ needs.pypi-publish.result }}" == "success" ]; then
@@ -656,23 +669,23 @@ jobs:
           echo "| **Security Policy** | ${{ needs.update-security.result == 'success' && '✅ UPDATED' || needs.update-security.result == 'skipped' && '⏭️ SKIP' || '❌ FAIL' }} | Auto-updated |" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           
-          if [ "${{ needs.release.outputs.released }}" = "true" ]; then
-            echo "🎉 **Python Release ${{ needs.release.outputs.version }} created successfully!**" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$RELEASE_CREATED" = "true" ]; then
+            echo "🎉 **Python Release $RELEASE_VERSION created successfully!**" >> "$GITHUB_STEP_SUMMARY"
             echo "" >> "$GITHUB_STEP_SUMMARY"
             echo "**Installation:**" >> "$GITHUB_STEP_SUMMARY"
             
             if [ "${{ inputs.skip-pypi }}" != "true" ]; then
               echo "\`\`\`bash" >> "$GITHUB_STEP_SUMMARY"
-              echo "pip install <package-name>==${{ needs.release.outputs.version }}" >> "$GITHUB_STEP_SUMMARY"
+              echo "pip install <package-name>==$RELEASE_VERSION" >> "$GITHUB_STEP_SUMMARY"
               echo "\`\`\`" >> "$GITHUB_STEP_SUMMARY"
             else
               echo "\`\`\`bash" >> "$GITHUB_STEP_SUMMARY"
-              echo "pip install git+https://github.com/${{ github.repository }}@${{ needs.release.outputs.tag }}" >> "$GITHUB_STEP_SUMMARY"
+              echo "pip install git+https://github.com/${{ github.repository }}@$RELEASE_TAG" >> "$GITHUB_STEP_SUMMARY"
               echo "\`\`\`" >> "$GITHUB_STEP_SUMMARY"
             fi
             
             echo "" >> "$GITHUB_STEP_SUMMARY"
-            echo "**Release:** [View on GitHub](https://github.com/${{ github.repository }}/releases/tag/${{ needs.release.outputs.tag }})" >> "$GITHUB_STEP_SUMMARY"
+            echo "**Release:** [View on GitHub](https://github.com/${{ github.repository }}/releases/tag/$RELEASE_TAG)" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "ℹ️ **No release created.** Pipeline completed successfully." >> "$GITHUB_STEP_SUMMARY"
           fi
