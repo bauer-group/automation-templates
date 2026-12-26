@@ -404,6 +404,14 @@ jobs:
         shell: bash
         run: python3 -I tools/tests/test_actionlint_update.py
 
+      # teams-notifications.yml is kept functional without a caller, so no real run
+      # shows a defect: retries never happened and custom facts were dropped. Runs
+      # every job and event type with ordinary and awkward values against a stubbed
+      # curl, and pins that the template starts only when called or dispatched.
+      - name: "🧪 teams-notifications: every event sends one valid card"
+        shell: bash
+        run: bash .github/workflows/tests/teams-notifications.test.sh
+
       # zephyr-build's hardware-test job started for esp32 and nrf boards even after
       # a failed build (|| binds looser than &&) and for any matching board unasked,
       # then queued up to 24 hours for a zephyr-hardware runner. Evaluates the job's

@@ -67,13 +67,13 @@ inputs:
     description: 'Issue URL'
     required: false
   theme-color:
-    description: 'Custom theme color (hex without #)'
+    description: 'Accepted, but has no effect on the card'
     required: false
   custom-facts:
-    description: 'Additional facts as JSON array'
+    description: 'Additional facts as JSON array of objects with title and value'
     required: false
   mention-users:
-    description: 'Users to mention (comma-separated)'
+    description: 'Accepted, but not implemented: the card contains no mentions'
     required: false
   config-file:
     description: 'Configuration file name (without extension) from .github/config/teams-notification/'
@@ -147,8 +147,9 @@ runs:
           # strenv() and indexed with [], so it is treated as a key rather than
           # evaluated as part of the expression.
           THEME_COLOR=$(yq eval '.theme.colors[strenv(EVENT_TYPE)] // .theme.colors.default // "0078d4"' "$CONFIG_FILE")
-          ENABLE_MENTIONS=$(yq eval '.features.mentions // true' "$CONFIG_FILE")
-          ENABLE_FACTS=$(yq eval '.features.facts // true' "$CONFIG_FILE")
+          # "!= false", because yq's // replaces an explicit false as well.
+          ENABLE_MENTIONS=$(yq eval '.features.mentions != false' "$CONFIG_FILE")
+          ENABLE_FACTS=$(yq eval '.features.facts != false' "$CONFIG_FILE")
           CARD_STYLE=$(yq eval '.card.style // "default"' "$CONFIG_FILE")
           
           echo "theme-color=$THEME_COLOR" >> "$GITHUB_OUTPUT"
@@ -307,6 +308,7 @@ runs:
         NOTIFY_RUN_URL: ${{ inputs.run-url }}
         NOTIFY_PR_URL: ${{ inputs.pr-url }}
         NOTIFY_ISSUE_URL: ${{ inputs.issue-url }}
+        NOTIFY_CUSTOM_FACTS: ${{ inputs.custom-facts }}
         NOTIFY_ENABLE_FACTS: ${{ steps.config.outputs.enable-facts }}
         NOTIFY_SHORT_SHA: ${{ steps.event-data.outputs.short-sha }}
       run: |
@@ -457,6 +459,20 @@ runs:
               printf '                        "value": %s\n' "$(json_string "#${NOTIFY_ISSUE_NUMBER}")"
               echo '                      }'
             } >> "$CARD_FILE"
+          fi
+
+          # Add custom facts. A mistake in the caller's JSON costs the facts, not
+          # the notification.
+          if [[ -n "$NOTIFY_CUSTOM_FACTS" ]]; then
+            if CUSTOM_FACTS=$(jq -r '
+              def text: if . == null then "" else tostring end;
+              if type == "array" and all(.[]; type == "object")
+              then .[] | "," + ({title: (.title | text), value: (.value | text)} | tojson)
+              else error("not an array of objects") end' <<< "$NOTIFY_CUSTOM_FACTS"); then
+              printf '%s\n' "$CUSTOM_FACTS" >> "$CARD_FILE"
+            else
+              echo "::warning title=Teams Notification::custom-facts is not a JSON array of {title, value} objects - sending the card without them"
+            fi
           fi
           
           cat >> "$CARD_FILE" << 'EOF'
@@ -647,17 +663,24 @@ runs:
             if [[ "$STATUS_CODE" =~ ^2[0-9][0-9]$ ]]; then
               echo "✅ Teams notification sent successfully"
               SUCCESS=true
-              echo "status=success" >> "$GITHUB_OUTPUT"
-              echo "response=$BODY" >> "$GITHUB_OUTPUT"
+              # A response can span several lines, which name=value cannot hold.
+              RESPONSE_DELIMITER="EOF_${RANDOM}${RANDOM}${RANDOM}${RANDOM}"
+              {
+                echo "status=success"
+                echo "response<<$RESPONSE_DELIMITER"
+                echo "$BODY"
+                echo "$RESPONSE_DELIMITER"
+              } >> "$GITHUB_OUTPUT"
             else
               echo "❌ Teams notification failed with status $STATUS_CODE"
               echo "📝 Response: $BODY"
             fi
           fi
           
-          if [[ "$SUCCESS" != "true" ]] && [[ "$ENABLE_RETRY" == "true" ]]; then
-            ((RETRY_COUNT++))
-          else
+          # Not ((RETRY_COUNT++)): it returns 1 when the count was 0, and bash -e
+          # then ended the step at the first failure, before any retry.
+          RETRY_COUNT=$((RETRY_COUNT + 1))
+          if [[ "$SUCCESS" == "true" ]] || [[ "$ENABLE_RETRY" != "true" ]]; then
             break
           fi
         done
