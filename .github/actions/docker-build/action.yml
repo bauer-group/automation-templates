@@ -952,9 +952,12 @@ runs:
             # positional field: a filesystem name containing a space shifts every column of
             # plain `df -P` output, and picking $4 then silently returns Used instead of
             # Available. The -P fallback exists for a runner without GNU coreutils.
+            # A path that does not exist (no /var/lib/docker: rootless or remote Docker)
+            # prints nothing and succeeds, so the callers below move on to /.
             avail_bytes() {
               df -B1 --output=avail "$1" 2>/dev/null | tail -n1 | tr -dc '0-9' \
-                || df -P "$1" 2>/dev/null | awk 'END {print $(NF-2) * 1024}'
+                || df -P "$1" 2>/dev/null | awk 'NR == 2 {printf "%.0f\n", $(NF-2) * 1024}' \
+                || true
             }
             IMAGE_BYTES=$(docker image inspect "$PRIMARY_TAG" --format '{{.Size}}' 2>/dev/null || echo 0)
             AVAIL_BYTES=$(avail_bytes /var/lib/docker)

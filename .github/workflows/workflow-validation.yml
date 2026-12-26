@@ -130,6 +130,12 @@ jobs:
         shell: bash
         run: bash .github/actions/docker-build/tests/install-tool.test.sh
 
+      # The free-space lookup before the Trivy scan ended the step on a runner
+      # without /var/lib/docker instead of looking at /.
+      - name: "🧪 docker-build: free space is known without /var/lib/docker"
+        shell: bash
+        run: bash .github/actions/docker-build/tests/scan-disk-space.test.sh
+
       # get.trivy.dev stopped resolving and every image scan failed at the Trivy
       # install (#136). Pins the install from the GitHub release: checksum
       # verified, a mismatch never installed or retried, a transient failure retried.
