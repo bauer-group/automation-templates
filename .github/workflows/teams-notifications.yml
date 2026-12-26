@@ -1,14 +1,20 @@
 name: 🔔 Teams Notifications
 
+# A reusable workflow: it has no event triggers of its own. A caller declares the
+# events (issues, pull_request, push, release, workflow_run) and calls it. In a called
+# workflow github.event_name and github.event are the caller's, so the conditions below
+# pick the matching job. No repository calls it at the moment; the action and every job
+# are covered by tests/teams-notifications.test.sh instead of real runs.
+
 on:
   # Workflow call (for cross-repo usage)
   workflow_call:
     inputs:
       notification-level:
-        description: 'Notification level (all or errors-only)'
+        description: "'all', or 'errors-only' for failed workflows only. Empty: the TEAMS_NOTIFICATION_LEVEL variable, else 'errors-only'"
         required: false
         type: string
-        default: 'errors-only'
+        default: ''
       runs-on:
         description: 'Runner to use. Use string for GitHub-hosted (e.g., "ubuntu-latest") or JSON array for self-hosted (e.g., ["self-hosted", "linux"])'
         required: false
@@ -18,28 +24,7 @@ on:
       TEAMS_WEBHOOK_URL:
         description: 'Teams webhook URL'
         required: false
-        
-  # Workflow events
-  workflow_run:
-    workflows: ["*"]
-    types: [completed]
-  
-  # Issue events
-  issues:
-    types: [opened, closed, reopened, assigned, labeled]
-  
-  # Pull request events
-  pull_request:
-    types: [opened, closed, synchronize, reopened, ready_for_review, converted_to_draft]
-  
-  # Push events
-  push:
-    branches: [main, develop, master]
-  
-  # Release events
-  release:
-    types: [published, created, edited]
-  
+
   # Manual trigger
   workflow_dispatch:
     inputs:
@@ -85,7 +70,9 @@ jobs:
   # Handle workflow completion notifications
   workflow-notifications:
     if: github.event_name == 'workflow_run'
-    runs-on: ${{ (github.event_name == 'workflow_call' && startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on)) || (github.event_name == 'workflow_call' && inputs.runs-on) || 'ubuntu-latest' }}
+    # inputs.runs-on does not exist on workflow_dispatch, hence the last operand.
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on || 'ubuntu-latest' }}
+    timeout-minutes: 10
     name: 🔄 Workflow Notifications
     steps:
       - name: 📥 Checkout
@@ -183,7 +170,8 @@ jobs:
   # Handle issue notifications
   issue-notifications:
     if: github.event_name == 'issues'
-    runs-on: ${{ (github.event_name == 'workflow_call' && startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on)) || (github.event_name == 'workflow_call' && inputs.runs-on) || 'ubuntu-latest' }}
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on || 'ubuntu-latest' }}
+    timeout-minutes: 10
     name: 🐛 Issue Notifications
     steps:
       - name: 📥 Checkout
@@ -235,7 +223,8 @@ jobs:
   # Handle pull request notifications
   pr-notifications:
     if: github.event_name == 'pull_request'
-    runs-on: ${{ (github.event_name == 'workflow_call' && startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on)) || (github.event_name == 'workflow_call' && inputs.runs-on) || 'ubuntu-latest' }}
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on || 'ubuntu-latest' }}
+    timeout-minutes: 10
     name: 🔀 Pull Request Notifications
     steps:
       - name: 📥 Checkout
@@ -325,7 +314,8 @@ jobs:
   # Handle push notifications
   push-notifications:
     if: github.event_name == 'push'
-    runs-on: ${{ (github.event_name == 'workflow_call' && startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on)) || (github.event_name == 'workflow_call' && inputs.runs-on) || 'ubuntu-latest' }}
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on || 'ubuntu-latest' }}
+    timeout-minutes: 10
     name: 🚀 Push Notifications
     steps:
       - name: 📥 Checkout
@@ -355,7 +345,8 @@ jobs:
   # Handle release notifications
   release-notifications:
     if: github.event_name == 'release'
-    runs-on: ${{ (github.event_name == 'workflow_call' && startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on)) || (github.event_name == 'workflow_call' && inputs.runs-on) || 'ubuntu-latest' }}
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on || 'ubuntu-latest' }}
+    timeout-minutes: 10
     name: 🏷️ Release Notifications
     steps:
       - name: 📥 Checkout
@@ -385,7 +376,8 @@ jobs:
   # Handle manual test notifications
   test-notifications:
     if: github.event_name == 'workflow_dispatch'
-    runs-on: ${{ (github.event_name == 'workflow_call' && startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on)) || (github.event_name == 'workflow_call' && inputs.runs-on) || 'ubuntu-latest' }}
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on || 'ubuntu-latest' }}
+    timeout-minutes: 10
     name: 🧪 Test Notifications
     steps:
       - name: 📥 Checkout
