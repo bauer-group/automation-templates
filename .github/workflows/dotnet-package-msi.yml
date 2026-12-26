@@ -338,6 +338,7 @@ jobs:
           MSI_NAME: ${{ steps.msi.outputs.msi-name }}
           PRODUCT_VERSION: ${{ steps.msi.outputs.product-version }}
           SHA256: ${{ steps.msi.outputs.sha256 }}
+          INPUT_ARCHITECTURE: ${{ inputs.architecture }}
         run: |
           {
             echo "### 🪟 MSI Package"
@@ -346,7 +347,7 @@ jobs:
             echo "| --- | --- |"
             echo "| Installer | \`${MSI_NAME}\` |"
             echo "| ProductVersion | \`${PRODUCT_VERSION}\` |"
-            echo "| Architecture | \`${{ inputs.architecture }}\` |"
+            echo "| Architecture | \`$INPUT_ARCHITECTURE\` |"
             echo "| Signed | ${{ inputs.sign-msi && '✅' || '➖' }} |"
             echo "| SHA-256 | \`${SHA256}\` |"
             echo ""
