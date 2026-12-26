@@ -321,6 +321,7 @@ runs:
       env:
         GITHUB_TOKEN: ${{ inputs.token }}
         STEP_PR_INFO_PR_NUMBER: ${{ steps.pr-info.outputs.pr-number }}
+        STEP_PR_INFO_PR_HEAD_SHA: ${{ steps.pr-info.outputs.pr-head-sha }}
         INPUT_REQUIRED_REVIEWS: ${{ inputs.required-reviews }}
       run: |
         echo "👥 Checking required reviews..."
@@ -328,14 +329,30 @@ runs:
         PR_NUMBER="$STEP_PR_INFO_PR_NUMBER"
         REQUIRED_REVIEWS="$INPUT_REQUIRED_REVIEWS"
         
-        # Get PR reviews using curl
-        REVIEWS=$(curl -s \
-          -H "Authorization: token $GITHUB_TOKEN" \
-          -H "Accept: application/vnd.github.v3+json" \
-          "https://api.github.com/repos/${{ github.repository }}/pulls/$PR_NUMBER/reviews")
+        # Get PR reviews using curl, oldest first, 100 per page
+        REVIEWS='[]'
+        PAGE=1
+        while :; do
+          BATCH=$(curl -s \
+            -H "Authorization: token $GITHUB_TOKEN" \
+            -H "Accept: application/vnd.github.v3+json" \
+            "https://api.github.com/repos/${{ github.repository }}/pulls/$PR_NUMBER/reviews?per_page=100&page=$PAGE")
+          # An error answer is an object, not a list: stop instead of counting it
+          if ! COUNT=$(echo "$BATCH" | jq -e 'if type == "array" then length else error("no list") end' 2>/dev/null); then
+            echo "::error::Could not read the reviews of PR #$PR_NUMBER"
+            exit 1
+          fi
+          REVIEWS=$(printf '%s\n%s\n' "$REVIEWS" "$BATCH" | jq -sc 'add')
+          [ "$COUNT" -eq 100 ] || break
+          PAGE=$((PAGE + 1))
+        done
         
-        # Count approving reviews (latest per reviewer)
-        APPROVING_REVIEWS=$(echo "$REVIEWS" | jq -r '.[] | select(.state == "APPROVED") | .user.login' | sort -u | wc -l)
+        # The last decision of each reviewer counts, and only for the commit that gets
+        # merged. A comment is no decision and does not replace an earlier one.
+        APPROVING_REVIEWS=$(echo "$REVIEWS" | jq --arg sha "$STEP_PR_INFO_PR_HEAD_SHA" '
+          map(select(.state == "APPROVED" or .state == "CHANGES_REQUESTED" or .state == "DISMISSED"))
+          | group_by(.user.login) | map(last)
+          | map(select(.state == "APPROVED" and .commit_id == $sha)) | length')
         
         echo "Required reviews: $REQUIRED_REVIEWS"
         echo "Approving reviews: $APPROVING_REVIEWS"
@@ -360,6 +377,7 @@ runs:
         STEP_PR_INFO_PR_NUMBER: ${{ steps.pr-info.outputs.pr-number }}
         INPUT_MERGE_METHOD: ${{ inputs.merge-method }}
         STEP_PR_INFO_PR_TITLE: ${{ steps.pr-info.outputs.pr-title }}
+        STEP_PR_INFO_PR_HEAD_SHA: ${{ steps.pr-info.outputs.pr-head-sha }}
       run: |
         echo "🔀 Merging pull request..."
         
@@ -372,9 +390,12 @@ runs:
         COMMIT_TITLE="$STEP_PR_INFO_PR_TITLE"
         COMMIT_MESSAGE="Automatically merged by GitHub Actions"
         
-        # jq does the JSON quoting: a pull request title can hold quotes and backslashes
+        # jq does the JSON quoting: a pull request title can hold quotes and backslashes.
+        # sha pins the merge to the commit that was checked: GitHub refuses it when the
+        # branch has moved on since.
         MERGE_REQUEST=$(jq -nc --arg title "$COMMIT_TITLE" --arg message "$COMMIT_MESSAGE" --arg method "$MERGE_METHOD" \
-          '{commit_title: $title, commit_message: $message, merge_method: $method}')
+          --arg sha "$STEP_PR_INFO_PR_HEAD_SHA" \
+          '{commit_title: $title, commit_message: $message, merge_method: $method, sha: $sha}')
 
         # Perform merge using curl
         MERGE_RESULT=$(curl -s \

@@ -177,6 +177,12 @@ jobs:
         shell: bash
         run: bash .github/workflows/tests/argument-inputs.test.sh
 
+      # The merge must cover exactly the commit whose checks and reviews were read,
+      # and an approval that was withdrawn or given to an older commit must not count.
+      - name: "🧪 auto-merge: only the checked commit is merged"
+        shell: bash
+        run: bash .github/actions/auto-merge/tests/checked-commit.test.sh
+
       - name: "🧪 dotnet-nuget-auth: private feed credentials"
         shell: bash
         run: bash .github/actions/dotnet-nuget-auth/tests/configure-credentials.test.sh
