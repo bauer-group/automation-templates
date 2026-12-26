@@ -306,6 +306,10 @@ jobs:
           restore-keys: |
             firmware-ccache/stm32/${{ inputs.toolchain-version }}/${{ needs.prepare.outputs.project }}/${{ matrix.id }}/
 
+      # The restored cache contains the counters of earlier runs, too
+      - name: "🔧 Reset Cache Statistics"
+        run: ccache --zero-stats
+
       - name: "💾 Restore Size Baseline"
         uses: actions/cache/restore@v6
         with:
