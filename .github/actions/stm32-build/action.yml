@@ -104,7 +104,7 @@ runs:
           VERSION="$GIT_REF_NAME"
           VERSION="${VERSION#v}"
           # A git tag may contain $ ` ; | & ( ), and this becomes a step output
-          # that later run: bodies interpolate.
+          # that later steps put into file and artifact names.
           if [[ ! "$VERSION" =~ ^[A-Za-z0-9._+-]+$ ]]; then
             echo "::error title=Invalid tag::Tag '$GIT_REF_NAME' is not a plain version string."
             exit 1
@@ -142,14 +142,18 @@ runs:
         GIT_REF_NAME: ${{ github.ref_name }}
         # The path is used unquoted in mkdir/cat below; keep it out of the script body.
         PROJECT_PATH: ${{ inputs.project-path }}
+        PREPARED_VERSION: ${{ steps.version.outputs.version }}
+        INPUT_TARGET_MCU: ${{ inputs.target-mcu }}
+        INPUT_BUILD_TYPE: ${{ inputs.build-type }}
+        INPUT_TOOLCHAIN_VERSION: ${{ inputs.toolchain-version }}
       run: |
         mkdir -p "$PROJECT_PATH/build_info"
         cat > "$PROJECT_PATH/build_info/version.json" << EOF
         {
-          "version": "${{ steps.version.outputs.version }}",
-          "target_mcu": "${{ inputs.target-mcu }}",
-          "build_type": "${{ inputs.build-type }}",
-          "toolchain": "arm-none-eabi-gcc ${{ inputs.toolchain-version }}",
+          "version": "$PREPARED_VERSION",
+          "target_mcu": "$INPUT_TARGET_MCU",
+          "build_type": "$INPUT_BUILD_TYPE",
+          "toolchain": "arm-none-eabi-gcc $INPUT_TOOLCHAIN_VERSION",
           "build_date": "$(date -u +"%Y-%m-%dT%H:%M:%SZ")",
           "git_commit": "${{ github.sha }}",
           "git_branch": "$GIT_REF_NAME"
@@ -161,8 +165,11 @@ runs:
       if: inputs.build-system == 'makefile'
       shell: bash
       working-directory: ${{ inputs.project-path }}
+      env:
+        INPUT_EXTRA_BUILD_ARGS: ${{ inputs.extra-build-args }}
+        INPUT_BUILD_TYPE: ${{ inputs.build-type }}
       run: |
-        BUILD_TYPE="${{ inputs.build-type }}"
+        BUILD_TYPE="$INPUT_BUILD_TYPE"
 
         if [[ "$BUILD_TYPE" == "Release" ]]; then
           OPT="-O2"
@@ -170,7 +177,17 @@ runs:
           OPT="-Og -g3"
         fi
 
-        make -j$(nproc) BUILD_TYPE="$BUILD_TYPE" OPT="$OPT" ${{ inputs.extra-build-args }}
+        # Extra arguments are split as the shell would (quotes group words), but
+        # nothing in them is run or expanded.
+        EXTRA_ARGS=()
+        mapfile -d '' -t EXTRA_ARGS < <(python3 -I -c '
+        import os, shlex, sys
+        words = shlex.split(sys.argv[1].replace("\\\n", ""))
+        sys.stdout.buffer.write(b"".join(os.fsencode(word) + b"\0" for word in words))
+        ' "$INPUT_EXTRA_BUILD_ARGS")
+        wait "$!"  # unbalanced quotes fail the step
+
+        make -j$(nproc) BUILD_TYPE="$BUILD_TYPE" OPT="$OPT" "${EXTRA_ARGS[@]}"
 
         echo "status=success" >> "$GITHUB_OUTPUT"
 
@@ -178,13 +195,26 @@ runs:
       if: inputs.build-system == 'cmake'
       shell: bash
       working-directory: ${{ inputs.project-path }}
+      env:
+        INPUT_EXTRA_BUILD_ARGS: ${{ inputs.extra-build-args }}
+        INPUT_BUILD_TYPE: ${{ inputs.build-type }}
       run: |
+        # Extra arguments are split as the shell would (quotes group words), but
+        # nothing in them is run or expanded.
+        EXTRA_ARGS=()
+        mapfile -d '' -t EXTRA_ARGS < <(python3 -I -c '
+        import os, shlex, sys
+        words = shlex.split(sys.argv[1].replace("\\\n", ""))
+        sys.stdout.buffer.write(b"".join(os.fsencode(word) + b"\0" for word in words))
+        ' "$INPUT_EXTRA_BUILD_ARGS")
+        wait "$!"  # unbalanced quotes fail the step
+
         mkdir -p build && cd build
 
         cmake .. \
           -G "Unix Makefiles" \
-          -DCMAKE_BUILD_TYPE="${{ inputs.build-type }}" \
-          ${{ inputs.extra-build-args }}
+          -DCMAKE_BUILD_TYPE="$INPUT_BUILD_TYPE" \
+          "${EXTRA_ARGS[@]}"
 
         cmake --build . --parallel $(nproc)
 
@@ -212,6 +242,9 @@ runs:
       if: inputs.generate-artifacts == 'true'
       shell: bash
       working-directory: ${{ inputs.project-path }}
+      env:
+        INPUT_CREATE_HEX: ${{ inputs.create-hex }}
+        INPUT_CREATE_BIN: ${{ inputs.create-bin }}
       run: |
         ELF_FILE=$(find . -name "*.elf" -type f | head -1)
         OUTPUT_DIR="firmware-output"
@@ -222,11 +255,11 @@ runs:
 
           cp "$ELF_FILE" "$OUTPUT_DIR/"
 
-          if [[ "${{ inputs.create-hex }}" == "true" ]]; then
+          if [[ "$INPUT_CREATE_HEX" == "true" ]]; then
             arm-none-eabi-objcopy -O ihex "$ELF_FILE" "$OUTPUT_DIR/${BASE_NAME}.hex"
           fi
 
-          if [[ "${{ inputs.create-bin }}" == "true" ]]; then
+          if [[ "$INPUT_CREATE_BIN" == "true" ]]; then
             arm-none-eabi-objcopy -O binary "$ELF_FILE" "$OUTPUT_DIR/${BASE_NAME}.bin"
           fi
 

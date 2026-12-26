@@ -226,18 +226,22 @@ jobs:
       - name: Determine Build Matrix
         id: matrix
         shell: bash
+        env:
+          INPUT_TARGET_MCUS: ${{ inputs.target-mcus }}
+          INPUT_TARGET_MCU: ${{ inputs.target-mcu }}
+          INPUT_BUILD_TYPES: ${{ inputs.build-types }}
         run: |
           # Use MCUs array if provided, otherwise use single MCU
-          if [[ -n "${{ inputs.target-mcus }}" && "${{ inputs.target-mcus }}" != "" ]]; then
-            MCUS='${{ inputs.target-mcus }}'
-          elif [[ -n "${{ inputs.target-mcu }}" ]]; then
-            MCUS='["${{ inputs.target-mcu }}"]'
+          if [[ -n "$INPUT_TARGET_MCUS" ]]; then
+            MCUS="$INPUT_TARGET_MCUS"
+          elif [[ -n "$INPUT_TARGET_MCU" ]]; then
+            MCUS=$(jq -cn --arg mcu "$INPUT_TARGET_MCU" '[$mcu]')
           else
             # Default - no MCU specified, use placeholder
             MCUS='["default"]'
           fi
 
-          BUILD_TYPES='${{ inputs.build-types }}'
+          BUILD_TYPES="$INPUT_BUILD_TYPES"
 
           # Create matrix JSON
           MATRIX=$(jq -n \
@@ -261,7 +265,7 @@ jobs:
             VERSION="$GIT_REF_NAME"
             VERSION="${VERSION#v}"
             # A git tag may contain $ ` ; | & ( ), and this becomes a job output
-            # that later run: bodies interpolate.
+            # that later steps put into file and artifact names.
             if [[ ! "$VERSION" =~ ^[A-Za-z0-9._+-]+$ ]]; then
               echo "::error title=Invalid tag::Tag '$GIT_REF_NAME' is not a plain version string."
               exit 1
@@ -344,8 +348,10 @@ jobs:
       - name: Install ARM GCC Toolchain
         id: toolchain
         shell: bash
+        env:
+          INPUT_TOOLCHAIN_VERSION: ${{ inputs.toolchain-version }}
         run: |
-          TOOLCHAIN_VERSION="${{ inputs.toolchain-version }}"
+          TOOLCHAIN_VERSION="$INPUT_TOOLCHAIN_VERSION"
 
           echo "Installing ARM GCC Toolchain ${TOOLCHAIN_VERSION}..."
 
@@ -389,15 +395,19 @@ jobs:
           GIT_REF_NAME: ${{ github.ref_name }}
           # The path is used unquoted in mkdir/cat below; keep it out of the script body.
           PROJECT_PATH: ${{ inputs.project-path }}
+          PREPARED_VERSION: ${{ needs.prepare.outputs.version }}
+          MATRIX_MCU: ${{ matrix.mcu }}
+          MATRIX_BUILD_TYPE: ${{ matrix.build_type }}
+          INPUT_TOOLCHAIN_VERSION: ${{ inputs.toolchain-version }}
         run: |
           mkdir -p "$PROJECT_PATH/build_info"
 
           cat > "$PROJECT_PATH/build_info/version.json" << EOF
           {
-            "version": "${{ needs.prepare.outputs.version }}",
-            "target_mcu": "${{ matrix.mcu }}",
-            "build_type": "${{ matrix.build_type }}",
-            "toolchain": "arm-none-eabi-gcc ${{ inputs.toolchain-version }}",
+            "version": "$PREPARED_VERSION",
+            "target_mcu": "$MATRIX_MCU",
+            "build_type": "$MATRIX_BUILD_TYPE",
+            "toolchain": "arm-none-eabi-gcc $INPUT_TOOLCHAIN_VERSION",
             "build_date": "$(date -u +"%Y-%m-%dT%H:%M:%SZ")",
             "git_commit": "${{ github.sha }}",
             "git_branch": "$GIT_REF_NAME"
@@ -408,8 +418,11 @@ jobs:
         if: inputs.build-system == 'makefile'
         shell: bash
         working-directory: ${{ inputs.project-path }}
+        env:
+          INPUT_EXTRA_BUILD_ARGS: ${{ inputs.extra-build-args }}
+          MATRIX_BUILD_TYPE: ${{ matrix.build_type }}
         run: |
-          BUILD_TYPE="${{ matrix.build_type }}"
+          BUILD_TYPE="$MATRIX_BUILD_TYPE"
 
           # Set optimization based on build type
           if [[ "$BUILD_TYPE" == "Release" ]]; then
@@ -420,19 +433,44 @@ jobs:
             OPT="-O2"
           fi
 
+          # Extra arguments are split as the shell would (quotes group words), but
+          # nothing in them is run or expanded.
+          EXTRA_ARGS=()
+          mapfile -d '' -t EXTRA_ARGS < <(python3 -I -c '
+          import os, shlex, sys
+          words = shlex.split(sys.argv[1].replace("\\\n", ""))
+          sys.stdout.buffer.write(b"".join(os.fsencode(word) + b"\0" for word in words))
+          ' "$INPUT_EXTRA_BUILD_ARGS")
+          wait "$!"  # unbalanced quotes fail the step
+
           # Build with make
           make -j"$(nproc)" \
             BUILD_TYPE="$BUILD_TYPE" \
             OPT="$OPT" \
-            ${{ inputs.extra-build-args }}
+            "${EXTRA_ARGS[@]}"
 
       - name: Build with CMake
         if: inputs.build-system == 'cmake'
         shell: bash
         working-directory: ${{ inputs.project-path }}
+        env:
+          INPUT_EXTRA_BUILD_ARGS: ${{ inputs.extra-build-args }}
+          MATRIX_BUILD_TYPE: ${{ matrix.build_type }}
+          MATRIX_MCU: ${{ matrix.mcu }}
+          INPUT_CMAKE_TOOLCHAIN: ${{ inputs.cmake-toolchain }}
         run: |
-          BUILD_TYPE="${{ matrix.build_type }}"
-          MCU="${{ matrix.mcu }}"
+          BUILD_TYPE="$MATRIX_BUILD_TYPE"
+          MCU="$MATRIX_MCU"
+
+          # Extra arguments are split as the shell would (quotes group words), but
+          # nothing in them is run or expanded.
+          EXTRA_ARGS=()
+          mapfile -d '' -t EXTRA_ARGS < <(python3 -I -c '
+          import os, shlex, sys
+          words = shlex.split(sys.argv[1].replace("\\\n", ""))
+          sys.stdout.buffer.write(b"".join(os.fsencode(word) + b"\0" for word in words))
+          ' "$INPUT_EXTRA_BUILD_ARGS")
+          wait "$!"  # unbalanced quotes fail the step
 
           mkdir -p build
           cd build
@@ -441,9 +479,9 @@ jobs:
           cmake .. \
             -G Ninja \
             -DCMAKE_BUILD_TYPE="$BUILD_TYPE" \
-            -DCMAKE_TOOLCHAIN_FILE="../${{ inputs.cmake-toolchain }}" \
+            -DCMAKE_TOOLCHAIN_FILE="../$INPUT_CMAKE_TOOLCHAIN" \
             -DTARGET_MCU="$MCU" \
-            ${{ inputs.extra-build-args }}
+            "${EXTRA_ARGS[@]}"
 
           # Build
           cmake --build . --parallel "$(nproc)"
@@ -451,11 +489,17 @@ jobs:
       - name: Build with STM32CubeIDE
         if: inputs.build-system == 'cubeide'
         shell: bash
+        env:
+          INPUT_CUBEIDE_VERSION: ${{ inputs.cubeide-version }}
+          INPUT_CUBEIDE_PROJECT: ${{ inputs.cubeide-project }}
+          INPUT_CUBEIDE_CONFIG: ${{ inputs.cubeide-config }}
+          INPUT_CUBEIDE_WORKSPACE: ${{ inputs.cubeide-workspace }}
+          INPUT_PROJECT_PATH: ${{ inputs.project-path }}
         run: |
-          CUBEIDE_VERSION="${{ inputs.cubeide-version }}"
-          CUBEIDE_PROJECT="${{ inputs.cubeide-project }}"
-          CUBEIDE_CONFIG="${{ inputs.cubeide-config }}"
-          CUBEIDE_WORKSPACE="${{ inputs.cubeide-workspace }}"
+          CUBEIDE_VERSION="$INPUT_CUBEIDE_VERSION"
+          CUBEIDE_PROJECT="$INPUT_CUBEIDE_PROJECT"
+          CUBEIDE_CONFIG="$INPUT_CUBEIDE_CONFIG"
+          CUBEIDE_WORKSPACE="$INPUT_CUBEIDE_WORKSPACE"
 
           echo "=== STM32CubeIDE Headless Build ==="
           echo "Version: ${CUBEIDE_VERSION}"
@@ -484,7 +528,7 @@ jobs:
           # Run headless build
           docker run --rm \
             -v "${{ github.workspace }}:/workspace" \
-            -w "/workspace/${{ inputs.project-path }}" \
+            -w "/workspace/$INPUT_PROJECT_PATH" \
             "xanderhendriks/stm32cubeide:${DOCKER_TAG}" \
             /opt/st/stm32cubeide/stm32cubeide \
             --launcher.suppressErrors \
@@ -500,6 +544,10 @@ jobs:
         id: outputs
         shell: bash
         working-directory: ${{ inputs.project-path }}
+        env:
+          PREPARED_VERSION: ${{ needs.prepare.outputs.version }}
+          MATRIX_MCU: ${{ matrix.mcu }}
+          MATRIX_BUILD_TYPE: ${{ matrix.build_type }}
         run: |
           # Find the ELF file
           ELF_FILE=$(find . -name "*.elf" -type f | head -1)
@@ -517,9 +565,9 @@ jobs:
 
           # Get base name
           BASE_NAME=$(basename "$ELF_FILE" .elf)
-          VERSION="${{ needs.prepare.outputs.version }}"
-          MCU="${{ matrix.mcu }}"
-          BUILD_TYPE="${{ matrix.build_type }}"
+          VERSION="$PREPARED_VERSION"
+          MCU="$MATRIX_MCU"
+          BUILD_TYPE="$MATRIX_BUILD_TYPE"
 
           if [[ "$MCU" != "default" ]]; then
             ARTIFACT_NAME="${BASE_NAME}-${MCU}-${BUILD_TYPE}-${VERSION}"
@@ -550,11 +598,12 @@ jobs:
 
           # Generate DFU
           if [[ "${{ inputs.create-dfu }}" == "true" ]]; then
-            python3 -c "
+            python3 -c '
+          import sys
           from intelhex import IntelHex
-          ih = IntelHex('$OUTPUT_DIR/${ARTIFACT_NAME}.hex')
-          ih.tobinfile('$OUTPUT_DIR/${ARTIFACT_NAME}.dfu')
-          " 2>/dev/null || echo "DFU generation skipped (intelhex not available)"
+          ih = IntelHex(sys.argv[1] + ".hex")
+          ih.tobinfile(sys.argv[1] + ".dfu")
+          ' "$OUTPUT_DIR/$ARTIFACT_NAME" 2>/dev/null || echo "DFU generation skipped (intelhex not available)"
           fi
 
           echo "output-dir=$OUTPUT_DIR" >> "$GITHUB_OUTPUT"
@@ -566,6 +615,8 @@ jobs:
         id: size
         shell: bash
         working-directory: ${{ inputs.project-path }}
+        env:
+          FIRMWARE_OUTPUT_DIR: ${{ steps.outputs.outputs.output-dir }}
         run: |
           ELF_FILE=$(find . -name "*.elf" -type f | head -1)
 
@@ -594,20 +645,23 @@ jobs:
             echo "RAM usage: $RAM_SIZE bytes"
 
             # Copy to output
-            cp size-report.txt "${{ steps.outputs.outputs.output-dir }}/"
+            cp size-report.txt "$FIRMWARE_OUTPUT_DIR/"
           fi
 
       - name: Run Unit Tests
         if: inputs.run-tests
         shell: bash
         working-directory: ${{ inputs.project-path }}
+        env:
+          INPUT_TEST_PATH: ${{ inputs.test-path }}
+          INPUT_TEST_FRAMEWORK: ${{ inputs.test-framework }}
         run: |
-          TEST_PATH="${{ inputs.test-path }}"
+          TEST_PATH="$INPUT_TEST_PATH"
 
           if [[ -d "$TEST_PATH" ]]; then
             echo "Running tests from $TEST_PATH..."
 
-            case "${{ inputs.test-framework }}" in
+            case "$INPUT_TEST_FRAMEWORK" in
               unity)
                 # Build and run Unity tests (native)
                 if [[ -f "$TEST_PATH/Makefile" ]]; then
@@ -625,7 +679,7 @@ jobs:
                 fi
                 ;;
               *)
-                echo "Test framework ${{ inputs.test-framework }} not configured"
+                echo "Test framework $INPUT_TEST_FRAMEWORK not configured"
                 ;;
             esac
           else
@@ -636,6 +690,8 @@ jobs:
         if: inputs.enable-analysis
         shell: bash
         working-directory: ${{ inputs.project-path }}
+        env:
+          FIRMWARE_OUTPUT_DIR: ${{ steps.outputs.outputs.output-dir }}
         run: |
           # Install cppcheck
           sudo apt-get install -y cppcheck
@@ -649,7 +705,7 @@ jobs:
             --std=c11 \
             --platform=arm32-wchar_t2 \
             --xml --xml-version=2 \
-            --output-file="${{ steps.outputs.outputs.output-dir }}/cppcheck-report.xml" \
+            --output-file="$FIRMWARE_OUTPUT_DIR/cppcheck-report.xml" \
             Core/Src/ Drivers/ 2>&1 || true
 
           echo "Static analysis complete"
@@ -658,6 +714,8 @@ jobs:
         if: inputs.enable-misra
         shell: bash
         working-directory: ${{ inputs.project-path }}
+        env:
+          FIRMWARE_OUTPUT_DIR: ${{ steps.outputs.outputs.output-dir }}
         run: |
           echo "Running MISRA compliance check..."
 
@@ -665,14 +723,16 @@ jobs:
           cppcheck \
             --addon=misra.py \
             --suppress=missingIncludeSystem \
-            Core/Src/ 2>&1 | tee "${{ steps.outputs.outputs.output-dir }}/misra-report.txt" || true
+            Core/Src/ 2>&1 | tee "$FIRMWARE_OUTPUT_DIR/misra-report.txt" || true
 
       - name: Prepare Artifacts
         id: artifacts
         shell: bash
         working-directory: ${{ inputs.project-path }}
+        env:
+          FIRMWARE_OUTPUT_DIR: ${{ steps.outputs.outputs.output-dir }}
         run: |
-          OUTPUT_DIR="${{ steps.outputs.outputs.output-dir }}"
+          OUTPUT_DIR="$FIRMWARE_OUTPUT_DIR"
 
           # Copy build info
           cp build_info/version.json "$OUTPUT_DIR/" 2>/dev/null || true
@@ -781,6 +841,11 @@ jobs:
         env:
           GITLEAKS_DISABLED: ${{ inputs.security-scan-engine == 'none' || inputs.security-scan-engine == '' }}
           SECURITY_RESULT: ${{ needs.security.result }}
+          BUILD_TARGETS: ${{ inputs.target-mcus || inputs.target-mcu || 'default' }}
+          INPUT_BUILD_TYPES: ${{ inputs.build-types }}
+          PREPARED_VERSION: ${{ needs.prepare.outputs.version }}
+          INPUT_BUILD_SYSTEM: ${{ inputs.build-system }}
+          INPUT_TOOLCHAIN_VERSION: ${{ inputs.toolchain-version }}
         run: |
           # Maps a job result to the repo-standard status icon (see
           # docs/workflow-icon-conventions.md).
@@ -811,11 +876,11 @@ jobs:
             echo ""
 
             echo "## Configuration"
-            echo "- **Firmware Version**: ${{ needs.prepare.outputs.version }}"
-            echo "- **Build System**: ${{ inputs.build-system }}"
-            echo "- **Toolchain**: ARM GCC ${{ inputs.toolchain-version }}"
-            echo "- **Target(s)**: ${{ inputs.target-mcus || inputs.target-mcu || 'default' }}"
-            echo "- **Build Types**: ${{ inputs.build-types }}"
+            echo "- **Firmware Version**: $PREPARED_VERSION"
+            echo "- **Build System**: $INPUT_BUILD_SYSTEM"
+            echo "- **Toolchain**: ARM GCC $INPUT_TOOLCHAIN_VERSION"
+            echo "- **Target(s)**: ${BUILD_TARGETS//\"/}"
+            echo "- **Build Types**: ${INPUT_BUILD_TYPES//\"/}"
             echo ""
           } >> "$GITHUB_STEP_SUMMARY"
 
