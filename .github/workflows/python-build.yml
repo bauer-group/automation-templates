@@ -898,6 +898,18 @@ jobs:
           TEST_RESULTS_DIR="${{ runner.temp }}/test-results"
           mkdir -p "$TEST_RESULTS_DIR"
           
+          if [ -z "$CUSTOM_TEST_CMD" ]; then
+            # Extra arguments: xargs reads quotes the way a shell does and prints one
+            # word per line; nothing in the value is expanded or executed.
+            TEST_ARGS=()
+            # A backslash at the end of a line joins it with the next one.
+            ARGS=${INPUT_TEST_ARGS//$'\\\n'/}
+            WORDS=$(printf '%s' "$ARGS" | xargs printf '%s\n')
+            if [ -n "$WORDS" ]; then
+              while IFS= read -r WORD; do TEST_ARGS+=("$WORD"); done <<< "$WORDS"
+            fi
+          fi
+
           if [ -n "$CUSTOM_TEST_CMD" ]; then
             eval "$CUSTOM_TEST_CMD"
           elif [ "$INPUT_TEST_FRAMEWORK" = "pytest" ]; then
@@ -982,16 +994,6 @@ jobs:
             # Install tomli for Python <3.11 compatibility  
             python3 -c "import sys; sys.exit(0 if sys.version_info >= (3,11) else 1)" || pip install tomli
             
-            # Extra arguments: xargs reads quotes the way a shell does and prints one
-            # word per line; nothing in the value is expanded or executed.
-            TEST_ARGS=()
-            # A backslash at the end of a line joins it with the next one.
-            ARGS=${INPUT_TEST_ARGS//$'\\\n'/}
-            WORDS=$(printf '%s' "$ARGS" | xargs printf '%s\n')
-            if [ -n "$WORDS" ]; then
-              while IFS= read -r WORD; do TEST_ARGS+=("$WORD"); done <<< "$WORDS"
-            fi
-
             if [ "${{ inputs.collect-coverage }}" = "true" ]; then
               # Install coverage dependencies
               pip install pytest-cov coverage[toml]
@@ -1105,8 +1107,21 @@ jobs:
               }
             fi
           elif [ "$INPUT_TEST_FRAMEWORK" = "unittest" ]; then
-            pip install xmlrunner
-            python -c "import sys, os, unittest, xmlrunner; sys.path.insert(0, os.environ['INPUT_TEST_PATH']); loader = unittest.TestLoader(); suite = loader.discover(os.environ['INPUT_TEST_PATH'], pattern='test*.py'); output = open('\$TEST_RESULTS_DIR/unittest-report.xml', 'wb'); runner = xmlrunner.XMLTestRunner(output=output); result = runner.run(suite); output.close(); sys.exit(0 if result.wasSuccessful() else 1)"
+            # The module is called xmlrunner, the package unittest-xml-reporting. The
+            # package named xmlrunner is another one and does not install on Python 3.
+            pip install unittest-xml-reporting
+            python -m xmlrunner discover -s "$INPUT_TEST_PATH" -p 'test*.py' \
+              --output-file "$TEST_RESULTS_DIR/unittest-report.xml" \
+              "${TEST_ARGS[@]}"
+          elif [ "$INPUT_TEST_FRAMEWORK" = "nose2" ]; then
+            pip install nose2
+            python -m nose2 -s "$INPUT_TEST_PATH" \
+              --plugin nose2.plugins.junitxml --junit-xml \
+              --junit-xml-path "$TEST_RESULTS_DIR/nose2-report.xml" \
+              "${TEST_ARGS[@]}"
+          else
+            echo "::error::Unknown test-framework '$INPUT_TEST_FRAMEWORK' (supported: pytest, unittest, nose2) - no test was run"
+            exit 1
           fi
           
           echo "results=success" >> "$GITHUB_OUTPUT"

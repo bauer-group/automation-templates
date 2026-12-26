@@ -207,6 +207,13 @@ jobs:
         shell: bash
         run: bash .github/workflows/tests/python-build-pyproject.test.sh
 
+      # unittest wrote its report to a path that does not exist and always failed; nose2,
+      # although documented, and any misspelled framework ran no test and were green.
+      # Pins how each framework is started, and that an unknown one fails.
+      - name: "🧪 python-build: every test framework runs the tests"
+        shell: bash
+        run: bash .github/workflows/tests/python-build-test-frameworks.test.sh
+
       # The merge must cover exactly the commit whose checks and reviews were read,
       # and an approval that was withdrawn, given to an older commit or made without
       # write access must not count. Also: required labels and the branch cleanup.
