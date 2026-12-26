@@ -1,0 +1,19 @@
+# The same project with Zephyr 4.4. The input west-manifest selects this file, for example to
+# test an update of Zephyr beside the version that is shipped.
+manifest:
+  remotes:
+    - name: zephyrproject-rtos
+      url-base: https://github.com/zephyrproject-rtos
+
+  projects:
+    - name: zephyr
+      remote: zephyrproject-rtos
+      revision: v4.4.3
+      import:
+        name-allowlist:
+          - cmsis_6        # core of Arm Cortex-M
+          - hal_stm32      # drivers of the vendor for nucleo_f767zi
+          - mcuboot        # bootloader, only for "mcuboot: true"
+          - mbedtls        # cryptography of the bootloader
+          - tf-psa-crypto
+          - zcbor

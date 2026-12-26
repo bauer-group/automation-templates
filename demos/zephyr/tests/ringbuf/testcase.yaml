@@ -1,0 +1,7 @@
+# native_sim builds the test as a program for the PC, so it needs no board and no simulator.
+tests:
+  demo.ringbuf:
+    platform_allow:
+      - native_sim
+    integration_platforms:
+      - native_sim
