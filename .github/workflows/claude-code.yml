@@ -329,21 +329,24 @@ jobs:
         if: inputs.add-reaction != '' && inputs.dry-run != true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN || github.token }}
+          INPUT_ADD_REACTION: ${{ inputs.add-reaction }}
+          NEEDS_VALIDATE_TRIGGER_TYPE: ${{ needs.validate.outputs.trigger-type }}
+          EVENT_COMMENT_ID: ${{ github.event.comment.id }}
         run: |
-          REACTION="${{ inputs.add-reaction }}"
-          TRIGGER_TYPE="${{ needs.validate.outputs.trigger-type }}"
+          REACTION="$INPUT_ADD_REACTION"
+          TRIGGER_TYPE="$NEEDS_VALIDATE_TRIGGER_TYPE"
 
           if [[ "$TRIGGER_TYPE" == "issue_comment" ]] || [[ "$TRIGGER_TYPE" == "pr_comment" ]]; then
             echo "👀 Adding reaction to comment"
             gh api \
               --method POST \
-              "/repos/${{ github.repository }}/issues/comments/${{ github.event.comment.id }}/reactions" \
+              "/repos/${{ github.repository }}/issues/comments/$EVENT_COMMENT_ID/reactions" \
               -f content="$REACTION" || true
           elif [[ "$TRIGGER_TYPE" == "pr_review_comment" ]]; then
             echo "👀 Adding reaction to review comment"
             gh api \
               --method POST \
-              "/repos/${{ github.repository }}/pulls/comments/${{ github.event.comment.id }}/reactions" \
+              "/repos/${{ github.repository }}/pulls/comments/$EVENT_COMMENT_ID/reactions" \
               -f content="$REACTION" || true
           fi
 
@@ -389,16 +392,21 @@ jobs:
 
       - name: 📊 Output Summary
         if: always()
+        env:
+          NEEDS_VALIDATE_TRIGGER_TYPE: ${{ needs.validate.outputs.trigger-type }}
+          NEEDS_VALIDATE_TRIGGER_USER: ${{ needs.validate.outputs.trigger-user }}
+          STEP_CONFIG_MODEL: ${{ steps.config.outputs.model }}
+          INPUT_CONFIG_FILE: ${{ inputs.config-file }}
         run: |
           {
             echo "## 🤖 Claude Code Assistant"
             echo ""
             echo "| Property | Value |"
             echo "|----------|-------|"
-            echo "| Trigger Type | ${{ needs.validate.outputs.trigger-type }} |"
-            echo "| Trigger User | ${{ needs.validate.outputs.trigger-user }} |"
-            echo "| Model | ${{ steps.config.outputs.model }} |"
-            echo "| Config File | ${{ inputs.config-file }} |"
+            echo "| Trigger Type | $NEEDS_VALIDATE_TRIGGER_TYPE |"
+            echo "| Trigger User | $NEEDS_VALIDATE_TRIGGER_USER |"
+            echo "| Model | $STEP_CONFIG_MODEL |"
+            echo "| Config File | $INPUT_CONFIG_FILE |"
             echo "| Dry Run | ${{ inputs.dry-run }} |"
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -410,8 +418,11 @@ jobs:
     runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
     steps:
       - name: 📊 Log Result
+        env:
+          NEEDS_VALIDATE_TRIGGER_TYPE: ${{ needs.validate.outputs.trigger-type }}
+          NEEDS_VALIDATE_TRIGGER_USER: ${{ needs.validate.outputs.trigger-user }}
         run: |
           echo "🤖 Claude Code completed"
-          echo "Trigger: ${{ needs.validate.outputs.trigger-type }}"
-          echo "User: ${{ needs.validate.outputs.trigger-user }}"
+          echo "Trigger: $NEEDS_VALIDATE_TRIGGER_TYPE"
+          echo "User: $NEEDS_VALIDATE_TRIGGER_USER"
           echo "Status: ${{ needs.claude.result }}"

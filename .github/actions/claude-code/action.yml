@@ -240,8 +240,8 @@ runs:
         fi
 
         # Set final values (prefer config, fall back to inputs)
-        echo "final-model=${{ inputs.model }}" >> "$GITHUB_OUTPUT"
-        echo "final-max-tokens=${{ inputs.max-tokens }}" >> "$GITHUB_OUTPUT"
+        echo "final-model=$INPUT_MODEL" >> "$GITHUB_OUTPUT"
+        echo "final-max-tokens=$INPUT_MAX_TOKENS" >> "$GITHUB_OUTPUT"
 
     - name: 🔍 Detect Trigger Context
       id: trigger
@@ -361,21 +361,24 @@ runs:
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.github-token }}
+        INPUT_ADD_REACTION: ${{ inputs.add-reaction }}
+        STEP_TRIGGER_TRIGGER_TYPE: ${{ steps.trigger.outputs.trigger-type }}
+        EVENT_COMMENT_ID: ${{ github.event.comment.id }}
       run: |
-        REACTION="${{ inputs.add-reaction }}"
+        REACTION="$INPUT_ADD_REACTION"
 
-        if [[ '${{ steps.trigger.outputs.trigger-type }}' == 'issue_comment' ]] || \
-           [[ '${{ steps.trigger.outputs.trigger-type }}' == 'pr_comment' ]]; then
+        if [[ "$STEP_TRIGGER_TRIGGER_TYPE" == 'issue_comment' ]] || \
+           [[ "$STEP_TRIGGER_TRIGGER_TYPE" == 'pr_comment' ]]; then
           echo "👀 Adding reaction '$REACTION' to comment"
           gh api \
             --method POST \
-            "/repos/${{ github.repository }}/issues/comments/${{ github.event.comment.id }}/reactions" \
+            "/repos/${{ github.repository }}/issues/comments/$EVENT_COMMENT_ID/reactions" \
             -f content="$REACTION" || true
-        elif [[ '${{ steps.trigger.outputs.trigger-type }}' == 'pr_review_comment' ]]; then
+        elif [[ "$STEP_TRIGGER_TRIGGER_TYPE" == 'pr_review_comment' ]]; then
           echo "👀 Adding reaction '$REACTION' to review comment"
           gh api \
             --method POST \
-            "/repos/${{ github.repository }}/pulls/comments/${{ github.event.comment.id }}/reactions" \
+            "/repos/${{ github.repository }}/pulls/comments/$EVENT_COMMENT_ID/reactions" \
             -f content="$REACTION" || true
         fi
 
@@ -384,13 +387,20 @@ runs:
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.github-token }}
+        STEP_TRIGGER_PR_NUMBER: ${{ steps.trigger.outputs.pr-number }}
+        INPUT_INCLUDE_ISSUE_BODY: ${{ inputs.include-issue-body }}
+        INPUT_ANALYZE_DIFF: ${{ inputs.analyze-diff }}
+        INPUT_MAX_DIFF_SIZE: ${{ inputs.max-diff-size }}
+        STEP_TRIGGER_ISSUE_NUMBER: ${{ steps.trigger.outputs.issue-number }}
+        INPUT_INCLUDE_COMMENTS: ${{ inputs.include-comments }}
+        INPUT_MAX_COMMENTS: ${{ inputs.max-comments }}
       run: |
         CONTEXT=""
 
         # Get issue/PR details
-        if [[ -n '${{ steps.trigger.outputs.pr-number }}' ]]; then
-          echo "📦 Fetching PR #${{ steps.trigger.outputs.pr-number }} details"
-          PR_DATA=$(gh pr view ${{ steps.trigger.outputs.pr-number }} --json title,body,labels,files,additions,deletions,changedFiles)
+        if [[ -n "$STEP_TRIGGER_PR_NUMBER" ]]; then
+          echo "📦 Fetching PR #$STEP_TRIGGER_PR_NUMBER details"
+          PR_DATA=$(gh pr view "$STEP_TRIGGER_PR_NUMBER" --json title,body,labels,files,additions,deletions,changedFiles)
 
           PR_TITLE=$(echo "$PR_DATA" | jq -r '.title')
           PR_BODY=$(echo "$PR_DATA" | jq -r '.body // ""')
@@ -404,22 +414,22 @@ runs:
           CONTEXT+="**Labels:** $PR_LABELS\n"
           CONTEXT+="**Changed Files:** $PR_FILES (+"$PR_ADDITIONS"/-"$PR_DELETIONS")\n\n"
 
-          if [[ '${{ inputs.include-issue-body }}' == 'true' ]] && [[ -n "$PR_BODY" ]]; then
+          if [[ "$INPUT_INCLUDE_ISSUE_BODY" == 'true' ]] && [[ -n "$PR_BODY" ]]; then
             CONTEXT+="**Description:**\n$PR_BODY\n\n"
           fi
 
           # Get diff if enabled
-          if [[ '${{ inputs.analyze-diff }}' == 'true' ]]; then
+          if [[ "$INPUT_ANALYZE_DIFF" == 'true' ]]; then
             echo "📊 Fetching PR diff"
-            DIFF=$(gh pr diff ${{ steps.trigger.outputs.pr-number }} --patch 2>/dev/null | head -c ${{ inputs.max-diff-size }} || echo "")
+            DIFF=$(gh pr diff "$STEP_TRIGGER_PR_NUMBER" --patch 2>/dev/null | head -c "$INPUT_MAX_DIFF_SIZE" || echo "")
             if [[ -n "$DIFF" ]]; then
               CONTEXT+="## Code Changes (Diff)\n\`\`\`diff\n$DIFF\n\`\`\`\n\n"
             fi
           fi
 
-        elif [[ -n '${{ steps.trigger.outputs.issue-number }}' ]]; then
-          echo "📦 Fetching Issue #${{ steps.trigger.outputs.issue-number }} details"
-          ISSUE_DATA=$(gh issue view ${{ steps.trigger.outputs.issue-number }} --json title,body,labels)
+        elif [[ -n "$STEP_TRIGGER_ISSUE_NUMBER" ]]; then
+          echo "📦 Fetching Issue #$STEP_TRIGGER_ISSUE_NUMBER details"
+          ISSUE_DATA=$(gh issue view "$STEP_TRIGGER_ISSUE_NUMBER" --json title,body,labels)
 
           ISSUE_TITLE=$(echo "$ISSUE_DATA" | jq -r '.title')
           ISSUE_BODY=$(echo "$ISSUE_DATA" | jq -r '.body // ""')
@@ -429,19 +439,20 @@ runs:
           CONTEXT+="**Title:** $ISSUE_TITLE\n"
           CONTEXT+="**Labels:** $ISSUE_LABELS\n\n"
 
-          if [[ '${{ inputs.include-issue-body }}' == 'true' ]] && [[ -n "$ISSUE_BODY" ]]; then
+          if [[ "$INPUT_INCLUDE_ISSUE_BODY" == 'true' ]] && [[ -n "$ISSUE_BODY" ]]; then
             CONTEXT+="**Description:**\n$ISSUE_BODY\n\n"
           fi
         fi
 
         # Get previous comments if enabled
-        if [[ '${{ inputs.include-comments }}' == 'true' ]]; then
+        if [[ "$INPUT_INCLUDE_COMMENTS" == 'true' ]]; then
           echo "💬 Fetching previous comments"
-          NUMBER="${{ steps.trigger.outputs.pr-number }}${{ steps.trigger.outputs.issue-number }}"
+          NUMBER="$STEP_TRIGGER_PR_NUMBER$STEP_TRIGGER_ISSUE_NUMBER"
 
-          if [[ -n "$NUMBER" ]]; then
+          # The count becomes part of the jq program below, so only a number may pass.
+          if [[ -n "$NUMBER" ]] && [[ "$INPUT_MAX_COMMENTS" =~ ^[0-9]+$ ]]; then
             COMMENTS=$(gh api "/repos/${{ github.repository }}/issues/$NUMBER/comments" \
-              --jq '.[-${{ inputs.max-comments }}:] | .[] | "**\(.user.login):** \(.body)"' 2>/dev/null | head -c 50000 || echo "")
+              --jq '.[-'"$INPUT_MAX_COMMENTS"':] | .[] | "**\(.user.login):** \(.body)"' 2>/dev/null | head -c 50000 || echo "")
 
             if [[ -n "$COMMENTS" ]]; then
               CONTEXT+="\n## Previous Comments\n$COMMENTS\n"
@@ -475,27 +486,37 @@ runs:
       id: response
       if: steps.permissions.outputs.allowed == 'true'
       shell: bash
+      env:
+        STEP_TRIGGER_TRIGGER_TYPE: ${{ steps.trigger.outputs.trigger-type }}
       run: |
         echo "✅ Claude response processed"
-        echo "trigger-type=${{ steps.trigger.outputs.trigger-type }}" >> "$GITHUB_OUTPUT"
+        echo "trigger-type=$STEP_TRIGGER_TRIGGER_TYPE" >> "$GITHUB_OUTPUT"
 
     - name: 📊 Output Summary
       if: always()
       shell: bash
+      env:
+        STEP_TRIGGER_TRIGGER_TYPE: ${{ steps.trigger.outputs.trigger-type }}
+        STEP_TRIGGER_TRIGGER_USER: ${{ steps.trigger.outputs.trigger-user }}
+        STEP_CONFIG_MODEL: ${{ steps.config.outputs.model || inputs.model }}
+        STEP_PERMISSIONS_ALLOWED: ${{ steps.permissions.outputs.allowed }}
+        INPUT_DRY_RUN: ${{ inputs.dry-run }}
+        STEP_TRIGGER_PR_NUMBER: ${{ steps.trigger.outputs.pr-number }}
+        STEP_TRIGGER_ISSUE_NUMBER: ${{ steps.trigger.outputs.issue-number }}
       run: |
         echo "## 🤖 Claude Code Assistant Summary" >> "$GITHUB_STEP_SUMMARY"
         echo "" >> "$GITHUB_STEP_SUMMARY"
         echo "| Property | Value |" >> "$GITHUB_STEP_SUMMARY"
         echo "|----------|-------|" >> "$GITHUB_STEP_SUMMARY"
-        echo "| Trigger Type | ${{ steps.trigger.outputs.trigger-type }} |" >> "$GITHUB_STEP_SUMMARY"
-        echo "| Trigger User | ${{ steps.trigger.outputs.trigger-user }} |" >> "$GITHUB_STEP_SUMMARY"
-        echo "| Model | ${{ steps.config.outputs.model || inputs.model }} |" >> "$GITHUB_STEP_SUMMARY"
-        echo "| Permissions | ${{ steps.permissions.outputs.allowed }} |" >> "$GITHUB_STEP_SUMMARY"
-        echo "| Dry Run | ${{ inputs.dry-run }} |" >> "$GITHUB_STEP_SUMMARY"
+        echo "| Trigger Type | $STEP_TRIGGER_TRIGGER_TYPE |" >> "$GITHUB_STEP_SUMMARY"
+        echo "| Trigger User | $STEP_TRIGGER_TRIGGER_USER |" >> "$GITHUB_STEP_SUMMARY"
+        echo "| Model | $STEP_CONFIG_MODEL |" >> "$GITHUB_STEP_SUMMARY"
+        echo "| Permissions | $STEP_PERMISSIONS_ALLOWED |" >> "$GITHUB_STEP_SUMMARY"
+        echo "| Dry Run | $INPUT_DRY_RUN |" >> "$GITHUB_STEP_SUMMARY"
 
-        if [[ -n '${{ steps.trigger.outputs.pr-number }}' ]]; then
-          echo "| PR Number | #${{ steps.trigger.outputs.pr-number }} |" >> "$GITHUB_STEP_SUMMARY"
+        if [[ -n "$STEP_TRIGGER_PR_NUMBER" ]]; then
+          echo "| PR Number | #$STEP_TRIGGER_PR_NUMBER |" >> "$GITHUB_STEP_SUMMARY"
         fi
-        if [[ -n '${{ steps.trigger.outputs.issue-number }}' ]]; then
-          echo "| Issue Number | #${{ steps.trigger.outputs.issue-number }} |" >> "$GITHUB_STEP_SUMMARY"
+        if [[ -n "$STEP_TRIGGER_ISSUE_NUMBER" ]]; then
+          echo "| Issue Number | #$STEP_TRIGGER_ISSUE_NUMBER |" >> "$GITHUB_STEP_SUMMARY"
         fi
