@@ -543,6 +543,12 @@ jobs:
         shell: bash
         run: bash .github/workflows/tests/workflow-call-event.test.sh
 
+      # A rehearsal can only use a draft of its own. What the step does with a public
+      # release, a draft of another commit or an upload that breaks off is pinned here.
+      - name: "🧪 firmware-release: every state of a release ends well or changes nothing"
+        shell: bash
+        run: bash .github/workflows/tests/firmware-release.test.sh
+
   # The integration the unit test cannot reach: a real pull_request event, a token
   # that cannot list the pull request's commits, and the real download, checksum
   # check and commit range. In a private repository that is what

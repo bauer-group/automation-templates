@@ -1,0 +1,32 @@
+# A tag such as v1.4.0 builds the firmware and makes a release with its files.
+#
+#   git tag v1.4.0 && git push origin v1.4.0
+#
+# The build is a PlatformIO project here. For another one, call esp32-build.yml, stm32-build.yml or zephyr-build.yml.
+name: 🚀 Release
+
+on:
+  push:
+    tags: ['v*']
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  firmware:
+    permissions:
+      contents: read
+    uses: bauer-group/automation-templates/.github/workflows/platformio-build.yml@main
+    with:
+      host-tests: '["native"]'
+
+  release:
+    needs: firmware
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    uses: bauer-group/automation-templates/.github/workflows/firmware-release.yml@main
+    with:
+      tag: ${{ github.ref_name }}

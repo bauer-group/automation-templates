@@ -5,7 +5,9 @@
 # that was inconvenient to fix. Each entry states why it is safe to ignore.
 
 self-hosted-runner:
-  labels: []
+  labels:
+    # Example for tests on real boards (github/workflows/examples/firmware-release/)
+    - firmware-lab
 
 paths:
   "**/*.yml":
