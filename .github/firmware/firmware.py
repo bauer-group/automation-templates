@@ -477,6 +477,8 @@ def plan(args: argparse.Namespace) -> None:
     if args.platform == "platformio" and text_input("host-tests"):
         if not json_list(text_input("host-tests"), "host-tests"):
             raise Failure("host-tests is an empty list. Name an environment or leave the input out.", "Input")
+    if text_input("coverage-minimum") not in ("", "0") and not text_input("host-tests"):
+        raise Failure("coverage-minimum is set, but host-tests is empty. The coverage comes from the host tests.", "Input")
 
     version, requested = resolve_version(args.platform)
     commit = resolve_commit()

@@ -310,6 +310,13 @@ def plan_platformio_tests(place):
     refused(place, "host-tests is an empty list", "platformio", INPUT_HOST_TESTS="[]")
 
 
+@case("plan: coverage-minimum without host tests would check nothing")
+def plan_coverage(place):
+    refused(place, "coverage-minimum is set, but host-tests is empty", INPUT_COVERAGE_MINIMUM="80")
+    place.plan(INPUT_COVERAGE_MINIMUM="0")
+    place.plan(INPUT_COVERAGE_MINIMUM="80", INPUT_HOST_TESTS="host-tests")
+
+
 # --- Names that contain each other ----------------------------------------------------------
 
 def names(place, project, target, config):
