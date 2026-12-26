@@ -421,7 +421,8 @@ jobs:
           while IFS= read -r -d '' ARG; do BUILD_ARGS+=("$ARG"); done \
             < <(printf '%s' "$ARGS" | xargs -r printf '%s\0')
 
-          CMAKE_ARGS=(-DCONFIG_BUILD_OUTPUT_META=y)
+          # HEX, because it holds the addresses. Some boards make neither HEX nor BIN by default
+          CMAKE_ARGS=(-DCONFIG_BUILD_OUTPUT_META=y -DCONFIG_BUILD_OUTPUT_HEX=y)
           [ "$MATRIX_CONFIG" = default ] || CMAKE_ARGS+=("-DEXTRA_CONF_FILE=$MATRIX_CONFIG.conf")
           if [ "$INPUT_MCUBOOT" = true ]; then
             CMAKE_ARGS+=(-DSB_CONFIG_BOOTLOADER_MCUBOOT=y -DSB_CONFIG_MERGED_HEX_FILES=y)
@@ -605,8 +606,9 @@ jobs:
           set -euo pipefail
           python3 -I "$FIRMWARE_TOOLS/firmware.py" compile-commands --in "$FIRMWARE_APP_BUILD/compile_commands.json" \
             --root "$FIRMWARE_PROJECT_DIR" --out firmware-build/filtered.json
+          python3 -I "$FIRMWARE_TOOLS/firmware.py" zephyr-macros --in firmware-build/filtered.json --out firmware-build/macros.h
           cppcheck --project=firmware-build/filtered.json --enable=warning,performance,portability \
-            --inline-suppr --xml --output-file=firmware-reports/cppcheck.xml
+            --include=firmware-build/macros.h --inline-suppr --xml --output-file=firmware-reports/cppcheck.xml
           python3 -I "$FIRMWARE_TOOLS/firmware.py" findings --cppcheck-xml firmware-reports/cppcheck.xml
 
       - name: "📤 Upload Reports"

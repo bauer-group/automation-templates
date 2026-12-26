@@ -165,9 +165,9 @@ jobs:
           expect "Version" "$MAIN_VERSION" "0.0.0-dev.g${MAIN_VERSION##*g}"
           for BUILD in $(jq -r '.[]' <<< "$MAIN_BUILDS"); do
             DIR="firmware-demo-zephyr@$BUILD"
-            HEX=(.hex)
-            [ -f "$DIR/demo-zephyr-$MAIN_VERSION-$BUILD.hex" ] || HEX=()       # not every board makes one
-            files "$DIR" "demo-zephyr-$MAIN_VERSION-$BUILD" .bin "${HEX[@]}" .elf .map .config -sbom.spdx.zip
+            BIN=(.bin)
+            [[ "$BUILD" != qemu_* ]] || BIN=()       # Zephyr makes no BIN file for this board
+            files "$DIR" "demo-zephyr-$MAIN_VERSION-$BUILD" "${BIN[@]}" .hex .elf .map .config -sbom.spdx.zip
             expect "Version of $BUILD" "$(value "$DIR" .version)" "$MAIN_VERSION"
             expect "Framework of $BUILD" "$(value "$DIR" .framework.version)" v4.5.1
             expect "Signing of $BUILD" "$(value "$DIR" .signing.state)" none

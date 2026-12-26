@@ -188,7 +188,8 @@ def compiled_key(image: Path) -> bytes:
 
 def development_keys(mcuboot: Path) -> Dict[bytes, str]:
     """Public key -> file, for the key pairs that everybody can read in the repository of MCUboot."""
-    files = sorted(mcuboot.glob("root-*.pem"))
+    # Files with only a public key are there, too, for tests
+    files = [file for file in sorted(mcuboot.glob("root-*.pem")) if "PRIVATE KEY" in firmware.read_text(file)]
     if not files:
         raise Failure(f"{mcuboot} has no root-*.pem, so a development key cannot be recognised.", "Signing")
     keys = {}
@@ -305,6 +306,29 @@ def print_parameters(args: argparse.Namespace) -> None:
         firmware.write_output(name, value)
 
 
+# --- Static analysis ------------------------------------------------------------------------------------
+
+def macros(args: argparse.Namespace) -> None:
+    """All macros that the compiler sees before the first line of a file, as a header for cppcheck.
+
+    cppcheck knows neither the compiler nor -imacros, by which Zephyr passes its configuration. Without
+    them it stops at an #error in the first header of Zephyr, and says nothing about the project.
+    """
+    entry = firmware.read_json(args.input, "Compilation database")[0]
+    words, command = iter(shlex.split(entry["command"])), []
+    for word in words:
+        if word in ("-o", "-c", "-MF", "-MT", "-MQ"):
+            next(words, "")
+        elif not word.startswith(("-D", "-MD")):   # cppcheck reads -D itself, for each file
+            command.append(word)
+    done = subprocess.run([*command, "-dM", "-E", "-x", "c", os.devnull], cwd=entry["directory"], capture_output=True,
+                          text=True, timeout=120)
+    if done.returncode or "#define __GNUC__" not in done.stdout:
+        raise Failure(f"The compiler does not show its macros: {done.stderr.strip() or 'no __GNUC__'}", "Static analysis")
+    args.out.write_text(done.stdout, encoding="utf-8")
+    print(f"{done.stdout.count(chr(10))} macros of the compiler and of the configuration")
+
+
 # --- Messages for a failed build ------------------------------------------------------------------------
 
 def explain(args: argparse.Namespace) -> None:
@@ -336,6 +360,10 @@ def register(commands: Any) -> None:
     command = firmware.add_command(commands, "zephyr-sdk", sdk, "make the cache key of the SDK, or load it")
     command.add_argument("--version", required=True, help="content of SDK_VERSION of Zephyr")
     command.add_argument("--dest", type=Path, metavar="DIR")
+
+    command = firmware.add_command(commands, "zephyr-macros", macros, "write the macros of a build for cppcheck")
+    command.add_argument("--in", dest="input", required=True, type=Path, help="compile_commands.json, its first file counts")
+    command.add_argument("--out", required=True, type=Path)
 
     command = firmware.add_command(commands, "zephyr-explain", explain, "say why west build failed")
     command.add_argument("--log", required=True, type=Path)

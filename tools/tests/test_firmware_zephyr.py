@@ -253,6 +253,7 @@ def sysbuild(place, images=("app",), config="", key="", ninja=NINJA, development
         place.write(f"{build}/mcuboot/zephyr/autogen-pubkey.c", f"const unsigned char ecdsa_pub_key[] = {{\n {lines},\n}};\n"
                     f"const unsigned int ecdsa_pub_key_len = {len(der(key))};\n")
     place.write("bootloader/mcuboot/root-ec-p256.pem", development or new_key())
+    place.write("bootloader/mcuboot/root-ed25519-2-pub.pem", key_text("ed25519"))   # MCUboot has such a file, too
 
 
 def signing(place, mcuboot, key="", code=0, match=""):
@@ -339,6 +340,23 @@ def signing_parameters(place):
                          (NINJA.replace("0x200", "'0x200;id'"), "header-size")):
         sysbuild(place, ("mcuboot", "app"), "CONFIG_BOOTLOADER_MCUBOOT=y\n", key, ninja)
         signing(place, "true", key, code=1, match=match)
+
+
+# --- Static analysis ------------------------------------------------------------------------------------
+
+@case("zephyr-macros: asks the compiler of the build, without what belongs to one file")
+def macros(place):
+    compiler = place.write("cc.py", "import sys\nprint('#define __GNUC__ 14\\n#define ARGS', *sys.argv[1:])\n")
+    python = Path(sys.executable).as_posix()
+    command = (f'"{python}" "{compiler.as_posix()}" -DNAME=\\"a\\" -Iinclude -mcpu=cortex-m7 -imacros autoconf.h -MD -MT x.o '
+               "-MF x.d -o x.o -c x.c")
+    database = place.write("cc.json", json.dumps([{"directory": str(place.workspace), "command": command, "file": "x.c"}]))
+    out = place.workspace / "macros.h"
+    place.run("zephyr-macros", "--in", database, "--out", out)
+    equal(out.read_text().splitlines()[1],
+          f"#define ARGS -Iinclude -mcpu=cortex-m7 -imacros autoconf.h -dM -E -x c {os.devnull}")
+    compiler.write_text("import sys\nsys.exit('no such option')\n")
+    place.run("zephyr-macros", "--in", database, "--out", out, code=1, match="no such option")
 
 
 # --- Messages for a failed build ------------------------------------------------------------------------
