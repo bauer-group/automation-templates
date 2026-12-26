@@ -88,19 +88,7 @@ jobs:
 
 ## Configuration System
 
-Everything the template does is set through its inputs (see [Workflow Inputs](#workflow-inputs)). The `config-file` input configures nothing:
-
-- **What is checked:** whether `.github/config/zephyr-build/<config-file>.yml` (default `default.yml`) exists, relative to the root of the checked-out repository - the repository that calls the template. `application-path` does not change where it looks.
-- **If it exists:** the action logs its path. **If it is missing:** the action logs "Using default Zephyr configuration". Neither case fails the build or changes it.
-- **What is read:** nothing. No step reads the file's content, so SDK versions, CMake arguments, test, coverage, compliance or hardware settings in it have no effect.
-
-### Available Configurations
-
-This repository keeps four files in `.github/config/zephyr-build/`: `default.yml`, `iot-device.yml`, `embedded-system.yml` and `sample-application.yml`. They are not presets. The template reads none of their settings, and a calling repository does not get them: the check above looks in the caller's own checkout, and `tools/deploy_automations.py` does not copy them.
-
-### Custom Configuration
-
-A file of your own in `.github/config/zephyr-build/` changes nothing either. Set the inputs instead:
+Everything the template does is set through its inputs (see [Workflow Inputs](#workflow-inputs)); it reads no configuration file. The `config-file` input is deprecated and ignored: it is still accepted, so a caller that passes it does not break, and can be dropped.
 
 | To set | Input |
 |--------|-------|
@@ -159,7 +147,6 @@ Core composite action for building Zephyr applications:
 
 | Input | Description | Default | Required |
 |-------|-------------|---------|----------|
-| `config-file` | Name of a file in `.github/config/zephyr-build/` that is only checked for existence; none of its settings are read (see [Configuration System](#configuration-system)) | `default` | No |
 | `zephyr-version` | Zephyr SDK version | `latest` | No |
 | `boards` | Target boards JSON array | `["qemu_x86"]` | No |
 | `build-types` | Build types JSON array | `["debug"]` | No |
@@ -168,6 +155,7 @@ Core composite action for building Zephyr applications:
 | `static-analysis` | Enable static analysis | `false` | No |
 | `enable-hardware-test` | Run the `hardware-test` job (see [Hardware Testing](#hardware-testing)) | `false` | No |
 | `upload-artifacts` | Upload build artifacts | `true` | No |
+| `config-file` | Deprecated and ignored (see [Configuration System](#configuration-system)) | - | No |
 | `runs-on` | Runner to use | `ubuntu-latest` | No |
 | `run-compliance` | Run the Security & Compliance job | `true` | No |
 | `security-scan-engine` | Secret scan in that job: `none` (Gitleaks off) or `gitleaks` (opt-in) | `none` | No |
@@ -274,7 +262,7 @@ The coverage step writes these reports, and the template uploads them:
 
 ## Hardware Testing
 
-The template's `hardware-test` job is opt-in: it runs only with `enable-hardware-test: true` (default `false`). The `hardware:` section of the files in `.github/config/zephyr-build/` is not read: neither the template nor the action reads a configuration file beyond checking that it exists.
+The template's `hardware-test` job is opt-in: it runs only with `enable-hardware-test: true` (default `false`).
 
 - **When it starts:** `enable-hardware-test` is `true`, the build succeeded, and the `boards` input contains `nucleo`, `esp32` or `nrf` (a case-insensitive substring match, so `nrf52840dk_nrf52840` counts, `frdm_k64f` or `my_custom_board` never does). All three must hold.
 - **Where it runs:** on a self-hosted runner with the labels `self-hosted` and `zephyr-hardware`, fixed in the template; the `runs-on` input does not change them. Without such a runner the job waits in the queue, and GitHub fails it after 24 hours. Its `timeout-minutes: 30` counts from the start of the job, not the wait.

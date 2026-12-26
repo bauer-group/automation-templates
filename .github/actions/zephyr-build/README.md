@@ -60,11 +60,11 @@ Professional GitHub Action for building, testing, and validating Zephyr Real-Tim
 
 | Input | Description | Default | Required |
 |-------|-------------|---------|----------|
-| `config-file` | Name of a file in `.github/config/zephyr-build/` (without .yml) that is only checked for existence; none of its settings are read | `default` | No |
 | `zephyr-version` | Zephyr SDK version (e.g., 0.17.4, latest) | `latest` | No |
 | `board` | Target board for building | `qemu_x86` | No |
 | `application-path` | Path to Zephyr application directory | `.` | No |
 | `build-type` | Build configuration (debug, release, size_optimized) | `debug` | No |
+| `config-file` | Deprecated and ignored; the action reads no configuration file | - | No |
 
 ### Build Configuration
 
@@ -120,11 +120,9 @@ Professional GitHub Action for building, testing, and validating Zephyr Real-Tim
 - `nrf52840dk_nrf52840` - nRF52840 Development Kit
 - `nrf9160dk_nrf9160` - nRF9160 Cellular IoT
 
-## Configuration Templates
+## Configuration
 
-The action reads no configuration template. It checks whether `.github/config/zephyr-build/<config-file>.yml` exists in the root of the checked-out repository and logs the result ("Using default Zephyr configuration" when it is missing); it never fails on it and reads none of the file's settings. The four files in this repository (`default`, `iot-device`, `embedded-system`, `sample-application`) are not presets, and a file of your own changes nothing either.
-
-Set the inputs instead: `zephyr-version`, `board`, `build-type`, `extra-cmake-args` (Kconfig options and other CMake arguments), `west-config-path`, `run-tests`, `test-pattern`, `enable-coverage`, `run-compliance`, `static-analysis`. See [Configuration System](../../../docs/workflows/zephyr-build.md#configuration-system).
+The action reads no configuration file. Everything is set through the inputs: `zephyr-version`, `board`, `build-type`, `extra-cmake-args` (Kconfig options and other CMake arguments), `west-config-path`, `run-tests`, `test-pattern`, `enable-coverage`, `run-compliance`, `static-analysis`. See [Configuration System](../../../docs/workflows/zephyr-build.md#configuration-system).
 
 ## Advanced Usage
 

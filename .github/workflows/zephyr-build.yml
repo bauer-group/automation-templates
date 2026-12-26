@@ -4,10 +4,10 @@ on:
   workflow_call:
     inputs:
       config-file:
-        description: 'Name of a file in .github/config/zephyr-build/ (without .yml extension) in the calling repository. Only checked for existence and logged; none of its settings are read.'
+        description: 'Deprecated and ignored: the template reads no configuration file. Set the other inputs instead.'
         required: false
         type: string
-        default: 'default'
+        default: ''
       
       zephyr-version:
         description: 'Zephyr SDK version to use (e.g., 0.16.5, latest)'
@@ -229,7 +229,6 @@ jobs:
         id: zephyr-build
         uses: bauer-group/automation-templates/.github/actions/zephyr-build@main
         with:
-          config-file: ${{ inputs.config-file }}
           zephyr-version: ${{ inputs.zephyr-version }}
           board: ${{ matrix.board }}
           application-path: ${{ inputs.application-path }}

@@ -215,7 +215,7 @@ For real hardware-in-the-loop tests, write your own job with `runs-on` and `step
 
 ### 4. Add Custom Configuration
 
-Use inputs. The `config-file` input only makes the template check that `.github/config/zephyr-build/<name>.yml` exists in your repository; it reads none of the file's settings, so a file of your own there changes nothing (see [Configuration System](../../../../docs/workflows/zephyr-build.md#configuration-system)):
+Use inputs; the template reads no configuration file (see [Configuration System](../../../../docs/workflows/zephyr-build.md#configuration-system)):
 
 ```yaml
 jobs:

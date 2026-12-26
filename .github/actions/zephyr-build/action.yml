@@ -8,9 +8,10 @@ branding:
 
 inputs:
   config-file:
-    description: 'Name of a file in .github/config/zephyr-build/ (without .yml extension) in the checked-out repository. Only checked for existence and logged; none of its settings are read.'
+    description: 'Deprecated and ignored: the action reads no configuration file. Set the other inputs instead.'
     required: false
-    default: 'default'
+    default: ''
+    deprecationMessage: 'config-file has no effect: zephyr-build reads no configuration file. Drop it and set the other inputs instead.'
   
   zephyr-version:
     description: 'Zephyr SDK version to use (e.g., 0.16.5, latest)'
@@ -110,23 +111,10 @@ outputs:
 runs:
   using: 'composite'
   steps:
-    - name: 📋 Load Configuration
-      id: config
+    - name: 🖥️ Detect Platform
+      id: platform
       shell: bash
       run: |
-        CONFIG_FILE="${{ inputs.config-file }}"
-        CONFIG_PATH=".github/config/zephyr-build/${CONFIG_FILE}.yml"
-        
-        echo "Loading Zephyr configuration from: $CONFIG_PATH"
-        
-        if [[ -f "$CONFIG_PATH" ]]; then
-          echo "config-exists=true" >> "$GITHUB_OUTPUT"
-          echo "config-path=$CONFIG_PATH" >> "$GITHUB_OUTPUT"
-        else
-          echo "config-exists=false" >> "$GITHUB_OUTPUT"
-          echo "Using default Zephyr configuration"
-        fi
-        
         # Determine OS-specific settings
         case "${{ runner.os }}" in
           Linux)
@@ -158,11 +146,11 @@ runs:
           ~/.west
           build/
           .west/
-        key: zephyr-${{ steps.config.outputs.platform }}-${{ inputs.zephyr-version }}-${{ inputs.board }}-${{ hashFiles('**/west.yml', '**/CMakeLists.txt', '**/prj.conf') }}
+        key: zephyr-${{ steps.platform.outputs.platform }}-${{ inputs.zephyr-version }}-${{ inputs.board }}-${{ hashFiles('**/west.yml', '**/CMakeLists.txt', '**/prj.conf') }}
         restore-keys: |
-          zephyr-${{ steps.config.outputs.platform }}-${{ inputs.zephyr-version }}-${{ inputs.board }}-
-          zephyr-${{ steps.config.outputs.platform }}-${{ inputs.zephyr-version }}-
-          zephyr-${{ steps.config.outputs.platform }}-
+          zephyr-${{ steps.platform.outputs.platform }}-${{ inputs.zephyr-version }}-${{ inputs.board }}-
+          zephyr-${{ steps.platform.outputs.platform }}-${{ inputs.zephyr-version }}-
+          zephyr-${{ steps.platform.outputs.platform }}-
 
     - name: ⏰ Start Timing
       id: start-time
@@ -174,7 +162,7 @@ runs:
       run: |
         echo "🔧 Installing Zephyr system dependencies..."
         
-        case "${{ steps.config.outputs.platform }}" in
+        case "${{ steps.platform.outputs.platform }}" in
           linux)
             sudo apt-get update
             sudo apt-get install -y --no-install-recommends \
@@ -216,7 +204,7 @@ runs:
         
         # Static analysis dependencies
         if [[ "${{ inputs.static-analysis }}" == "true" ]]; then
-          if [[ "${{ steps.config.outputs.platform }}" == "linux" ]]; then
+          if [[ "${{ steps.platform.outputs.platform }}" == "linux" ]]; then
             sudo apt-get install -y sparse
           fi
         fi
@@ -231,7 +219,7 @@ runs:
           SDK_VERSION="0.17.4"  # Use known stable version as default
         fi
         
-        SDK_ARCH="${{ steps.config.outputs.sdk-arch }}"
+        SDK_ARCH="${{ steps.platform.outputs.sdk-arch }}"
         SDK_DIR="$HOME/zephyr-sdk-${SDK_VERSION}"
         
         echo "SDK_VERSION=$SDK_VERSION" >> "$GITHUB_ENV"
@@ -242,7 +230,7 @@ runs:
         if [[ ! -d "$SDK_DIR" ]]; then
           echo "📥 Downloading Zephyr SDK $SDK_VERSION for $SDK_ARCH..."
           
-          case "${{ steps.config.outputs.platform }}" in
+          case "${{ steps.platform.outputs.platform }}" in
             linux)
               wget -q "https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v${SDK_VERSION}/zephyr-sdk-${SDK_VERSION}_${SDK_ARCH}.tar.xz"
               tar -xf "zephyr-sdk-${SDK_VERSION}_${SDK_ARCH}.tar.xz" -C "$HOME"
@@ -407,7 +395,7 @@ runs:
         echo "✅ Coverage report generated in $COVERAGE_DIR"
 
     - name: 🔍 Static Analysis
-      if: inputs.static-analysis == 'true' && steps.config.outputs.platform == 'linux'
+      if: inputs.static-analysis == 'true' && steps.platform.outputs.platform == 'linux'
       shell: bash
       working-directory: ${{ inputs.application-path }}
       run: |
