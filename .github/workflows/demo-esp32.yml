@@ -155,6 +155,17 @@ jobs:
     secrets:
       FIRMWARE_SIGNING_KEY_PEM: ${{ needs.signing-key.outputs.ecdsa-private }}
 
+  root:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/esp32-build.yml
+    with:
+      idf-version: v6.1.1
+      targets: '["esp32c3"]'
+      host-tests: host_test
+      simulation-tests: test_boot.py
+      build-args: '-DDEMO_NOTE="two words" -DDEMO_OTHER=1'
+
   # --- The real steps of the template, run one by one ----------------------------------------------
 
   signing-steps:
@@ -241,6 +252,7 @@ jobs:
           bash .github/firmware/apt-install.sh python3-yaml
           echo "FIRMWARE_TOOLS=$GITHUB_WORKSPACE/.github/firmware" >> "$GITHUB_ENV"
           bash "$RUN_STEP" build container INPUT_PROJECT_PATH=demos/esp32
+          df -h / "$GITHUB_WORKSPACE"
 
       - name: "🏗️ Build Without a Fault"
         run: |

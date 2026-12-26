@@ -1,0 +1,3 @@
+# Components of the registry (https://components.espressif.com). The exact versions are in dependencies.lock.
+dependencies:
+  espressif/cjson: "^1.7.19"
