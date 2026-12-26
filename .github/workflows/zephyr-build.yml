@@ -309,7 +309,9 @@ jobs:
           export PATH="$RUNNER_TEMP/zephyr/bin:$PATH"
           pip install --quiet --require-hashes -r "$FIRMWARE_TOOLS/requirements/west.txt"
           west init -l --mf "$INPUT_PROJECT_PATH/$INPUT_WEST_MANIFEST" repo
-          west update -o=--depth=1 -n
+          # A connection that stands still would otherwise cost the time limit of the job
+          export GIT_HTTP_LOW_SPEED_LIMIT=1000 GIT_HTTP_LOW_SPEED_TIME=60
+          west update -o=--depth=1 -n || { sleep 10; west update -o=--depth=1 -n; }
           [ -f zephyr/SDK_VERSION ] || { echo "::error title=West manifest::$INPUT_WEST_MANIFEST loads no Zephyr into the folder zephyr."; exit 1; }
 
           # Zephyr's own list has no imgtool. The second list adds only what MCUboot needs, without
@@ -705,7 +707,9 @@ jobs:
           export PATH="$RUNNER_TEMP/zephyr/bin:$PATH"
           pip install --quiet --require-hashes -r "$FIRMWARE_TOOLS/requirements/west.txt"
           west init -l --mf "$INPUT_PROJECT_PATH/$INPUT_WEST_MANIFEST" repo
-          west update -o=--depth=1 -n
+          # A connection that stands still would otherwise cost the time limit of the job
+          export GIT_HTTP_LOW_SPEED_LIMIT=1000 GIT_HTTP_LOW_SPEED_TIME=60
+          west update -o=--depth=1 -n || { sleep 10; west update -o=--depth=1 -n; }
           [ -f zephyr/SDK_VERSION ] || { echo "::error title=West manifest::$INPUT_WEST_MANIFEST loads no Zephyr into the folder zephyr."; exit 1; }
 
           # Zephyr's own list has no imgtool. The second list adds only what MCUboot needs, without
