@@ -462,6 +462,7 @@ jobs:
           # Presence only - the secret values themselves are never referenced here.
           HAS_DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME != '' }}
           HAS_DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD != '' }}
+          INPUT_PUBLISH_TO: ${{ inputs.publish-to }}
         run: |
           # Fail early and legibly when Docker Hub is targeted without credentials.
           # Without this the run either skips the login and fails much later at push with
@@ -472,7 +473,7 @@ jobs:
           [ "$HAS_DOCKER_PASSWORD" = "true" ] || MISSING="$MISSING DOCKER_PASSWORD"
 
           if [ -n "$MISSING" ]; then
-            echo "::error::publish-to is '${{ inputs.publish-to }}' but these secrets are not set:$MISSING. Pass them from the caller (secrets: inherit, or an explicit secrets: block), or use publish-to: 'ghcr'."
+            echo "::error::publish-to is '$INPUT_PUBLISH_TO' but these secrets are not set:$MISSING. Pass them from the caller (secrets: inherit, or an explicit secrets: block), or use publish-to: 'ghcr'."
             exit 1
           fi
           echo "✅ Docker Hub credentials present"
@@ -715,10 +716,13 @@ jobs:
         if: inputs.run-tests && steps.docker-build.outputs.image-url
         shell: bash
         working-directory: ${{ inputs.working-directory }}
+        env:
+          OUT_DOCKER_BUILD_IMAGE_URL: ${{ steps.docker-build.outputs.image-url }}
+          INPUT_TEST_COMMAND: ${{ inputs.test-command }}
         run: |
           echo "🧪 Running post-build tests on image..."
           
-          IMAGE_URL="${{ steps.docker-build.outputs.image-url }}"
+          IMAGE_URL="$OUT_DOCKER_BUILD_IMAGE_URL"
           
           # Basic image tests
           echo "Testing image: $IMAGE_URL"
@@ -735,9 +739,11 @@ jobs:
           echo "✅ Image metadata validation passed"
           
           # Custom post-build test command
-          if [ -n "${{ inputs.test-command }}" ]; then
-            TEST_CMD="${{ inputs.test-command }}"
-            TEST_CMD="${TEST_CMD//\$IMAGE_TAG/$IMAGE_URL}"
+          # allow-in-run: $TEST_CMD - test-command is the command to run
+          if [ -n "$INPUT_TEST_COMMAND" ]; then
+            # The image is inserted quoted for the shell: the command runs, the name never
+            printf -v IMAGE_TAG_QUOTED '%q' "$IMAGE_URL"
+            TEST_CMD="${INPUT_TEST_COMMAND//\$IMAGE_TAG/"$IMAGE_TAG_QUOTED"}"
             eval "$TEST_CMD"
           fi
 
@@ -761,10 +767,12 @@ jobs:
       - name: 📄 Determine README File
         id: readme
         shell: bash
+        env:
+          INPUT_README_FILE: ${{ inputs.readme-file }}
         run: |
           # Priority: Custom file -> DOCKER_README.MD -> README.MD
-          if [ -n "${{ inputs.readme-file }}" ] && [ -f "${{ inputs.readme-file }}" ]; then
-            README_FILE="${{ inputs.readme-file }}"
+          if [ -n "$INPUT_README_FILE" ] && [ -f "$INPUT_README_FILE" ]; then
+            README_FILE="$INPUT_README_FILE"
             echo "📄 Using custom README file: $README_FILE"
           elif [ -f "DOCKER_README.MD" ]; then
             README_FILE="DOCKER_README.MD"
@@ -795,23 +803,28 @@ jobs:
       - name: 🐋 Extract Docker Hub Repository Name
         id: docker-repo
         shell: bash
+        env:
+          INPUT_PUBLISH_TO: ${{ inputs.publish-to }}
+          INPUT_DOCKER_IMAGE_NAME: ${{ inputs.docker-image-name }}
+          INPUT_GHCR_IMAGE_NAME: ${{ inputs.ghcr-image-name }}
+          DOCKERHUB_IMAGE_NAME: ${{ inputs.docker-image-name || inputs.ghcr-image-name }}
         run: |
           # Determine Docker Hub image name based on publish-to setting
           # - publish-to: 'dockerhub' -> use image-name (Docker Hub is primary)
           # - publish-to: 'both' -> use secondary-image-name (Docker Hub is secondary)
 
-          PUBLISH_TO="${{ inputs.publish-to }}"
+          PUBLISH_TO="$INPUT_PUBLISH_TO"
 
           if [ "$PUBLISH_TO" = "both" ]; then
             # Docker Hub is secondary registry, use docker-image-name
-            DOCKER_REPO="${{ inputs.docker-image-name }}"
+            DOCKER_REPO="$INPUT_DOCKER_IMAGE_NAME"
             if [ -z "$DOCKER_REPO" ]; then
               # Fallback to ghcr-image-name if docker-image-name not set
-              DOCKER_REPO="${{ inputs.ghcr-image-name }}"
+              DOCKER_REPO="$INPUT_GHCR_IMAGE_NAME"
             fi
           else
             # Docker Hub is primary registry (publish-to: 'dockerhub')
-            DOCKER_REPO="${{ inputs.docker-image-name || inputs.ghcr-image-name }}"
+            DOCKER_REPO="$DOCKERHUB_IMAGE_NAME"
           fi
 
           # Fallback to github repository name if still empty
@@ -840,15 +853,18 @@ jobs:
       
       - name: ✅ README Sync Completed
         shell: bash
+        env:
+          OUT_DOCKER_REPO_REPOSITORY: ${{ steps.docker-repo.outputs.repository }}
+          OUT_README_FILE: ${{ steps.readme.outputs.file }}
         run: |
           echo "✅ Successfully synchronized README to Docker Hub!"
           echo ""
           echo "📋 Sync Details:"
-          echo "  - Repository: ${{ steps.docker-repo.outputs.repository }}"
-          echo "  - README File: ${{ steps.readme.outputs.file }}"
-          echo "  - Docker Hub URL: https://hub.docker.com/r/${{ steps.docker-repo.outputs.repository }}"
+          echo "  - Repository: $OUT_DOCKER_REPO_REPOSITORY"
+          echo "  - README File: $OUT_README_FILE"
+          echo "  - Docker Hub URL: https://hub.docker.com/r/$OUT_DOCKER_REPO_REPOSITORY"
           echo ""
-          echo "🔗 View on Docker Hub: https://hub.docker.com/r/${{ steps.docker-repo.outputs.repository }}"
+          echo "🔗 View on Docker Hub: https://hub.docker.com/r/$OUT_DOCKER_REPO_REPOSITORY"
 
   # Image vulnerability analysis — delegated to the shared modules-vulnerability-scan
   # workflow for unified SARIF categories + scoring (replaces the previous inline Trivy
@@ -903,20 +919,26 @@ jobs:
         if: inputs.deploy-enabled == true
         id: deploy
         shell: bash
+        env:
+          NEEDS_BUILD_IMAGE_URL: ${{ needs.build.outputs.image-url }}
+          INPUT_DEPLOY_COMMAND: ${{ inputs.deploy-command }}
+          INPUT_DEPLOY_ENVIRONMENT: ${{ inputs.deploy-environment }}
         run: |
           echo "🚀 Deploying Docker image..."
 
-          IMAGE_URL="${{ needs.build.outputs.image-url }}"
+          IMAGE_URL="$NEEDS_BUILD_IMAGE_URL"
 
-          if [ -n "${{ inputs.deploy-command }}" ]; then
+          if [ -n "$INPUT_DEPLOY_COMMAND" ]; then
             # Custom deployment command
-            DEPLOY_CMD="${{ inputs.deploy-command }}"
-            DEPLOY_CMD="${DEPLOY_CMD//\$IMAGE_URL/$IMAGE_URL}"
+            # allow-in-run: $DEPLOY_CMD - deploy-command is the command to run
+            # The image is inserted quoted for the shell: the command runs, the name never
+            printf -v IMAGE_URL_QUOTED '%q' "$IMAGE_URL"
+            DEPLOY_CMD="${INPUT_DEPLOY_COMMAND//\$IMAGE_URL/"$IMAGE_URL_QUOTED"}"
             eval "$DEPLOY_CMD"
           else
             # Default deployment examples (customize as needed)
             echo "Deploying image: $IMAGE_URL"
-            echo "Environment: ${{ inputs.deploy-environment }}"
+            echo "Environment: $INPUT_DEPLOY_ENVIRONMENT"
 
             # Example deployment commands (uncomment and customize as needed):
             # kubectl set image deployment/myapp container=$IMAGE_URL
@@ -931,11 +953,11 @@ jobs:
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "| Property | Value |" >> "$GITHUB_STEP_SUMMARY"
           echo "|----------|-------|" >> "$GITHUB_STEP_SUMMARY"
-          echo "| Environment | \`${{ inputs.deploy-environment }}\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Environment | \`$INPUT_DEPLOY_ENVIRONMENT\` |" >> "$GITHUB_STEP_SUMMARY"
           echo "| Image | \`$IMAGE_URL\` |" >> "$GITHUB_STEP_SUMMARY"
 
           # Set deployment URL (customize as needed)
-          case "${{ inputs.deploy-environment }}" in
+          case "$INPUT_DEPLOY_ENVIRONMENT" in
             "staging")
               echo "url=https://staging.example.com" >> "$GITHUB_OUTPUT"
               ;;
@@ -943,7 +965,7 @@ jobs:
               echo "url=https://example.com" >> "$GITHUB_OUTPUT"
               ;;
             *)
-              echo "url=https://${{ inputs.deploy-environment }}.example.com" >> "$GITHUB_OUTPUT"
+              echo "url=https://$INPUT_DEPLOY_ENVIRONMENT.example.com" >> "$GITHUB_OUTPUT"
               ;;
           esac
 
@@ -960,14 +982,34 @@ jobs:
     steps:
       - name: 📊 Generate Build Summary
         shell: bash
+        env:
+          NEEDS_BUILD_PLATFORMS: ${{ needs.build.outputs.platforms }}
+          INPUT_PLATFORMS: ${{ inputs.platforms }}
+          PUSH_STATUS: ${{ needs.build.outputs.image-pushed == 'true' && '✅ Pushed' || inputs.push != true && '⚪ Disabled' || '❌ Blocked' }}
+          SCAN_STATUS: ${{ inputs.security-scan != true && '⚪ Disabled' || needs.build.outputs.security-scan-passed == 'true' && '✅ Passed' || '❌ Failed' }}
+          SIGNING_STATUS: ${{ inputs.sign-image != true && '⚪ Disabled' || needs.build.outputs.image-pushed == 'true' && '✅ Signed' || '⏭️ Skipped' }}
+          NEEDS_BUILD_BUILD_DURATION: ${{ needs.build.outputs.build-duration }}
+          INPUT_SECURITY_SCANNER: ${{ inputs.security-scanner }}
+          INPUT_DEPLOY_ENVIRONMENT: ${{ inputs.deploy-environment }}
+          INPUT_PUBLISH_TO: ${{ inputs.publish-to }}
+          NEEDS_BUILD_IMAGE_URL: ${{ needs.build.outputs.image-url }}
+          NEEDS_BUILD_IMAGE_DIGEST: ${{ needs.build.outputs.image-digest }}
+          NEEDS_BUILD_IMAGE_SIZE_DISPLAY: ${{ needs.build.outputs.image-size-display }}
+          PUSHED_YES_NO: ${{ needs.build.outputs.image-pushed == 'true' && '✅ Yes' || '❌ No' }}
+          NEEDS_BUILD_IMAGE_TAGS: ${{ needs.build.outputs.image-tags }}
+          NEEDS_BUILD_SECURITY_SCAN_PASSED: ${{ needs.build.outputs.security-scan-passed }}
+          INPUT_SECURITY_FAIL_ON: ${{ inputs.security-fail-on }}
+          INPUT_DOCKERFILE_PATH: ${{ inputs.dockerfile-path }}
+          INPUT_DOCKER_CONTEXT: ${{ inputs.docker-context }}
+          INPUT_BUILDER_DRIVER: ${{ inputs.builder-driver }}
         run: |
           echo "## 🐳 Docker Build & Deploy Summary" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
 
           # Platforms actually built, as reported by the build job. Falls back to the
           # requested list if the build did not get far enough to report them.
-          BUILT_PLATFORMS="${{ needs.build.outputs.platforms }}"
-          [ -n "$BUILT_PLATFORMS" ] || BUILT_PLATFORMS="${{ inputs.platforms }}"
+          BUILT_PLATFORMS="$NEEDS_BUILD_PLATFORMS"
+          [ -n "$BUILT_PLATFORMS" ] || BUILT_PLATFORMS="$INPUT_PLATFORMS"
           case "$BUILT_PLATFORMS" in
             *,*) MULTI_ARCH="✅ Yes (manifest list)" ;;
             *)   MULTI_ARCH="⚪ No (single platform)" ;;
@@ -977,11 +1019,11 @@ jobs:
           echo "### ⚙️ Feature Configuration" >> "$GITHUB_STEP_SUMMARY"
           echo "| Feature | Enabled | Status |" >> "$GITHUB_STEP_SUMMARY"
           echo "|---------|---------|--------|" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Push to Registry** | ${{ inputs.push == true && '✅ Yes' || '⚪ No' }} | ${{ needs.build.outputs.image-pushed == 'true' && '✅ Pushed' || inputs.push != true && '⚪ Disabled' || '❌ Blocked' }} |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Security Scan** | ${{ inputs.security-scan == true && '✅ Yes' || '⚪ No' }} | ${{ inputs.security-scan != true && '⚪ Disabled' || needs.build.outputs.security-scan-passed == 'true' && '✅ Passed' || '❌ Failed' }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Push to Registry** | ${{ inputs.push == true && '✅ Yes' || '⚪ No' }} | $PUSH_STATUS |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Security Scan** | ${{ inputs.security-scan == true && '✅ Yes' || '⚪ No' }} | $SCAN_STATUS |" >> "$GITHUB_STEP_SUMMARY"
           echo "| **README Sync** | ${{ inputs.sync-dockerhub-readme == true && '✅ Yes' || '⚪ No' }} | ${{ inputs.sync-dockerhub-readme != true && '⚪ Disabled' || needs.dockerhub-readme.result == 'success' && '✅ Synced' || needs.dockerhub-readme.result == 'skipped' && '⏭️ Skipped' || '❌ Failed' }} |" >> "$GITHUB_STEP_SUMMARY"
           echo "| **Deployment** | ${{ inputs.deploy-enabled == true && '✅ Yes' || '⚪ No' }} | ${{ inputs.deploy-enabled != true && '⚪ Disabled' || needs.deploy.result == 'success' && '✅ Deployed' || '❌ Failed' }} |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Image Signing** | ${{ inputs.sign-image == true && '✅ Yes' || '⚪ No' }} | ${{ inputs.sign-image != true && '⚪ Disabled' || needs.build.outputs.image-pushed == 'true' && '✅ Signed' || '⏭️ Skipped' }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Image Signing** | ${{ inputs.sign-image == true && '✅ Yes' || '⚪ No' }} | $SIGNING_STATUS |" >> "$GITHUB_STEP_SUMMARY"
           echo "| **SBOM Generation** | ${{ inputs.generate-sbom == true && '✅ Yes' || '⚪ No' }} | ${{ inputs.generate-sbom != true && '⚪ Disabled' || '✅ Generated' }} |" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
 
@@ -989,10 +1031,10 @@ jobs:
           echo "### 🏗️ Pipeline Status" >> "$GITHUB_STEP_SUMMARY"
           echo "| Stage | Result | Details |" >> "$GITHUB_STEP_SUMMARY"
           echo "|-------|--------|---------|" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Build** | ${{ needs.build.result == 'success' && '✅ Success' || '❌ Failed' }} | Duration: ${{ needs.build.outputs.build-duration }}s |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Advanced Security** | ${{ needs.security-analysis.result == 'success' && '✅ Completed' || '⚪ Skipped' }} | ${{ inputs.security-scanner }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Build** | ${{ needs.build.result == 'success' && '✅ Success' || '❌ Failed' }} | Duration: ${NEEDS_BUILD_BUILD_DURATION}s |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Advanced Security** | ${{ needs.security-analysis.result == 'success' && '✅ Completed' || '⚪ Skipped' }} | $INPUT_SECURITY_SCANNER |" >> "$GITHUB_STEP_SUMMARY"
           echo "| **README Sync** | ${{ needs.dockerhub-readme.result == 'success' && '✅ Synced' || needs.dockerhub-readme.result == 'skipped' && '⚪ Skipped' || '❌ Failed' }} | Docker Hub |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Deployment** | ${{ needs.deploy.result == 'success' && '✅ Deployed' || needs.deploy.result == 'skipped' && '⚪ Skipped' || '❌ Failed' }} | ${{ inputs.deploy-environment }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Deployment** | ${{ needs.deploy.result == 'success' && '✅ Deployed' || needs.deploy.result == 'skipped' && '⚪ Skipped' || '❌ Failed' }} | $INPUT_DEPLOY_ENVIRONMENT |" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
 
           # Image Information
@@ -1000,24 +1042,24 @@ jobs:
             echo "### 📦 Image Information" >> "$GITHUB_STEP_SUMMARY"
             echo "| Property | Value |" >> "$GITHUB_STEP_SUMMARY"
             echo "|----------|-------|" >> "$GITHUB_STEP_SUMMARY"
-            echo "| **Registry** | \`${{ inputs.publish-to }}\` |" >> "$GITHUB_STEP_SUMMARY"
-            echo "| **Image** | \`${{ needs.build.outputs.image-url }}\` |" >> "$GITHUB_STEP_SUMMARY"
-            echo "| **Digest** | \`${{ needs.build.outputs.image-digest }}\` |" >> "$GITHUB_STEP_SUMMARY"
-            echo "| **Size** | ${{ needs.build.outputs.image-size-display }} |" >> "$GITHUB_STEP_SUMMARY"
+            echo "| **Registry** | \`$INPUT_PUBLISH_TO\` |" >> "$GITHUB_STEP_SUMMARY"
+            echo "| **Image** | \`$NEEDS_BUILD_IMAGE_URL\` |" >> "$GITHUB_STEP_SUMMARY"
+            echo "| **Digest** | \`$NEEDS_BUILD_IMAGE_DIGEST\` |" >> "$GITHUB_STEP_SUMMARY"
+            echo "| **Size** | $NEEDS_BUILD_IMAGE_SIZE_DISPLAY |" >> "$GITHUB_STEP_SUMMARY"
             echo "| **Platforms** | \`$BUILT_PLATFORMS\` |" >> "$GITHUB_STEP_SUMMARY"
-            echo "| **Pushed** | ${{ needs.build.outputs.image-pushed == 'true' && '✅ Yes' || '❌ No' }} |" >> "$GITHUB_STEP_SUMMARY"
+            echo "| **Pushed** | $PUSHED_YES_NO |" >> "$GITHUB_STEP_SUMMARY"
             echo "" >> "$GITHUB_STEP_SUMMARY"
 
             echo "### 🏷️ Tags" >> "$GITHUB_STEP_SUMMARY"
             echo "\`\`\`" >> "$GITHUB_STEP_SUMMARY"
-            echo "${{ needs.build.outputs.image-tags }}" >> "$GITHUB_STEP_SUMMARY"
+            echo "$NEEDS_BUILD_IMAGE_TAGS" >> "$GITHUB_STEP_SUMMARY"
             echo "\`\`\`" >> "$GITHUB_STEP_SUMMARY"
             echo "" >> "$GITHUB_STEP_SUMMARY"
           fi
 
           # Security Alert if scan failed
-          if [ "${{ needs.build.outputs.security-scan-passed }}" = "false" ]; then
-            echo "> ⚠️ **Security scan blocked the push.** The image was built but NOT pushed to the registry due to vulnerabilities above the \`${{ inputs.security-fail-on }}\` threshold. Review the security report in the workflow artifacts." >> "$GITHUB_STEP_SUMMARY"
+          if [ "$NEEDS_BUILD_SECURITY_SCAN_PASSED" = "false" ]; then
+            echo "> ⚠️ **Security scan blocked the push.** The image was built but NOT pushed to the registry due to vulnerabilities above the \`$INPUT_SECURITY_FAIL_ON\` threshold. Review the security report in the workflow artifacts." >> "$GITHUB_STEP_SUMMARY"
             echo "" >> "$GITHUB_STEP_SUMMARY"
           fi
 
@@ -1025,8 +1067,8 @@ jobs:
           echo "### 🔧 Build Configuration" >> "$GITHUB_STEP_SUMMARY"
           echo "| Setting | Value |" >> "$GITHUB_STEP_SUMMARY"
           echo "|---------|-------|" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Dockerfile** | \`${{ inputs.dockerfile-path }}\` |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Context** | \`${{ inputs.docker-context }}\` |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Builder** | ${{ inputs.builder-driver }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Dockerfile** | \`$INPUT_DOCKERFILE_PATH\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Context** | \`$INPUT_DOCKER_CONTEXT\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Builder** | $INPUT_BUILDER_DRIVER |" >> "$GITHUB_STEP_SUMMARY"
           echo "| **Cache** | ${{ inputs.cache-enabled && '✅ Enabled' || '❌ Disabled' }} |" >> "$GITHUB_STEP_SUMMARY"
           echo "| **Multi-Platform** | $MULTI_ARCH |" >> "$GITHUB_STEP_SUMMARY"

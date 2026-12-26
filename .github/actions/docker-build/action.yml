@@ -252,12 +252,14 @@ runs:
     - name: 🔧 Setup Build Environment
       shell: bash
       working-directory: ${{ inputs.working-directory }}
+      env:
+        INPUT_DOCKERFILE_PATH: ${{ inputs.dockerfile-path }}
       run: |
         echo "🔧 Setting up Docker build environment..."
         
         # Validate Dockerfile
-        if [ ! -f "${{ inputs.dockerfile-path }}" ]; then
-          echo "❌ Dockerfile not found: ${{ inputs.dockerfile-path }}"
+        if [ ! -f "$INPUT_DOCKERFILE_PATH" ]; then
+          echo "❌ Dockerfile not found: $INPUT_DOCKERFILE_PATH"
           exit 1
         fi
         
@@ -417,14 +419,17 @@ runs:
       if: inputs.update-dockerfile-version == 'true' && inputs.version-from-dockerfile != 'true' && (inputs.release-version != '' || startsWith(github.ref, 'refs/tags/v'))
       shell: bash
       working-directory: ${{ inputs.working-directory }}
+      env:
+        INPUT_DOCKERFILE_PATH: ${{ inputs.dockerfile-path }}
+        INPUT_RELEASE_VERSION: ${{ inputs.release-version }}
       run: |
         echo "🔄 Updating Dockerfile version..."
 
-        DOCKERFILE="${{ inputs.dockerfile-path }}"
+        DOCKERFILE="$INPUT_DOCKERFILE_PATH"
 
         # Determine version: prefer release-version input, fallback to Git tag
-        if [ -n "${{ inputs.release-version }}" ]; then
-          VERSION="${{ inputs.release-version }}"
+        if [ -n "$INPUT_RELEASE_VERSION" ]; then
+          VERSION="$INPUT_RELEASE_VERSION"
           echo "📌 Using release-version input: $VERSION"
         else
           GIT_TAG="${GITHUB_REF#refs/tags/}"
@@ -453,6 +458,7 @@ runs:
       working-directory: ${{ inputs.working-directory }}
       env:
         DOCKERFILE_PATH: ${{ inputs.dockerfile-path }}
+        INPUT_SEMVER_FROM_DOCKERFILE: ${{ inputs.semver-from-dockerfile }}
       run: |
         echo "🏷️ Extracting version from Dockerfile..."
 
@@ -480,7 +486,7 @@ runs:
           echo "version-tag=type=raw,value=$VERSION" >> "$GITHUB_OUTPUT"
 
           # Generate semver variants if enabled and not a tag push (semver patterns work on tag pushes)
-          if [ "${{ inputs.semver-from-dockerfile }}" = "true" ] && ! [[ "$GITHUB_REF" == refs/tags/* ]]; then
+          if [ "$INPUT_SEMVER_FROM_DOCKERFILE" = "true" ] && ! [[ "$GITHUB_REF" == refs/tags/* ]]; then
             # Parse major.minor.patch from version (handles versions like 0.2.1, 1.0.0-beta, etc.)
             MAJOR=$(echo "$VERSION" | cut -d. -f1)
             MINOR=$(echo "$VERSION" | cut -d. -f2)
@@ -509,8 +515,10 @@ runs:
       id: release-tags
       if: inputs.release-version != ''
       shell: bash
+      env:
+        INPUT_RELEASE_VERSION: ${{ inputs.release-version }}
       run: |
-        VERSION="${{ inputs.release-version }}"
+        VERSION="$INPUT_RELEASE_VERSION"
         echo "📦 Generating tags for release version: $VERSION"
 
         # Parse semver components
@@ -629,10 +637,12 @@ runs:
       shell: bash
       env:
         META_PRIMARY_LABELS: ${{ steps.meta-primary.outputs.labels }}
+        OUT_META_PRIMARY_TAGS: ${{ steps.meta-primary.outputs.tags }}
+        OUT_META_SECONDARY_TAGS: ${{ steps.meta-secondary.outputs.tags }}
       run: |
         # Combine tags from both registries
-        PRIMARY_TAGS="${{ steps.meta-primary.outputs.tags }}"
-        SECONDARY_TAGS="${{ steps.meta-secondary.outputs.tags }}"
+        PRIMARY_TAGS="$OUT_META_PRIMARY_TAGS"
+        SECONDARY_TAGS="$OUT_META_SECONDARY_TAGS"
 
         # Filter out empty lines from secondary tags (may occur on branch pushes)
         SECONDARY_TAGS_FILTERED=$(echo "$SECONDARY_TAGS" | grep -v '^[[:space:]]*$' || true)
@@ -670,10 +680,14 @@ runs:
     - name: 🔧 Determine Cache Settings
       id: cache-settings
       shell: bash
+      env:
+        INPUT_CACHE_ENABLED: ${{ inputs.cache-enabled }}
+        INPUT_CACHE_SCOPE: ${{ inputs.cache-scope }}
+        INPUT_CACHE_MODE: ${{ inputs.cache-mode }}
       run: |
         # Handle cache-enabled input - can be string 'true'/'false' or boolean
-        CACHE_ENABLED="${{ inputs.cache-enabled }}"
-        CACHE_SCOPE="${{ inputs.cache-scope }}"
+        CACHE_ENABLED="$INPUT_CACHE_ENABLED"
+        CACHE_SCOPE="$INPUT_CACHE_SCOPE"
 
         # Optional scope suffix - empty when input is unset, preserves byte-identical
         # output for callers that do not set cache-scope (backward-compatible default).
@@ -686,7 +700,7 @@ runs:
         if [[ "${CACHE_ENABLED,,}" == "true" || "${CACHE_ENABLED}" == "1" ]]; then
           # Local (amd64 scan) build cache - unchanged, byte-identical for existing callers.
           echo "cache-from=type=gha${SCOPE_SUFFIX}" >> "$GITHUB_OUTPUT"
-          echo "cache-to=type=gha${SCOPE_SUFFIX},mode=${{ inputs.cache-mode }}" >> "$GITHUB_OUTPUT"
+          echo "cache-to=type=gha${SCOPE_SUFFIX},mode=$INPUT_CACHE_MODE" >> "$GITHUB_OUTPUT"
           # Push (multi-arch) build cache. Uses a DISTINCT '-push' scope so multi-arch
           # layers - especially arm64, which is built ONLY in the push step - are exported
           # and reused across runs. A shared scope cannot work: GHA cache keys are immutable,
@@ -700,11 +714,11 @@ runs:
             echo "type=gha,scope=${SCOPE_BASE}-push"
             echo "CFPUSH"
           } >> "$GITHUB_OUTPUT"
-          echo "cache-to-push=type=gha,scope=${SCOPE_BASE}-push,mode=${{ inputs.cache-mode }}" >> "$GITHUB_OUTPUT"
+          echo "cache-to-push=type=gha,scope=${SCOPE_BASE}-push,mode=$INPUT_CACHE_MODE" >> "$GITHUB_OUTPUT"
           if [ -n "$CACHE_SCOPE" ]; then
-            echo "📦 Build cache: ENABLED (mode=${{ inputs.cache-mode }}, scope=${CACHE_SCOPE}, push-scope=${SCOPE_BASE}-push)"
+            echo "📦 Build cache: ENABLED (mode=$INPUT_CACHE_MODE, scope=${CACHE_SCOPE}, push-scope=${SCOPE_BASE}-push)"
           else
-            echo "📦 Build cache: ENABLED (mode=${{ inputs.cache-mode }}, push-scope=${SCOPE_BASE}-push)"
+            echo "📦 Build cache: ENABLED (mode=$INPUT_CACHE_MODE, push-scope=${SCOPE_BASE}-push)"
           fi
         else
           echo "cache-from=" >> "$GITHUB_OUTPUT"
@@ -869,6 +883,7 @@ runs:
       env:
         SECURITY_FAIL_ON: ${{ inputs.security-fail-on }}
         SECURITY_SCANNER: ${{ inputs.security-scanner }}
+        IGNORE_UNFIXED_FLAG: ${{ inputs.security-ignore-unfixed == 'true' && '--ignore-unfixed' || '' }}
         META_TAGS: ${{ steps.meta.outputs.tags }}
       run: |
         # Resolve the scanner name ONCE. The dispatch below, the vulnerability counting
@@ -991,7 +1006,7 @@ runs:
               --format json \
               --output "$REPORT_PATH" \
               --severity CRITICAL,HIGH,MEDIUM,LOW \
-              ${{ inputs.security-ignore-unfixed == 'true' && '--ignore-unfixed' || '' }} \
+              ${IGNORE_UNFIXED_FLAG:+"$IGNORE_UNFIXED_FLAG"} \
               "$PRIMARY_TAG"
             TRIVY_EXIT=$?
             set -e
@@ -1303,6 +1318,7 @@ runs:
       shell: bash
       env:
         META_TAGS: ${{ steps.meta.outputs.tags }}
+        PUSHED_CONDITION: ${{ inputs.push == 'true' && (github.event_name != 'pull_request' || inputs.push-on-pr == 'true') && (inputs.security-scan != 'true' || steps.security.outputs.scan-passed == 'true') }}
       run: |
         BUILD_END_TIME=$(date +%s)
         BUILD_DURATION=$((BUILD_END_TIME - BUILD_START_TIME))
@@ -1311,7 +1327,7 @@ runs:
         PRIMARY_TAG="${META_TAGS%%$'\n'*}"
 
         # Check if image was pushed
-        IMAGE_PUSHED="${{ inputs.push == 'true' && (github.event_name != 'pull_request' || inputs.push-on-pr == 'true') && (inputs.security-scan != 'true' || steps.security.outputs.scan-passed == 'true') }}"
+        IMAGE_PUSHED="$PUSHED_CONDITION"
 
         # Try to get image size from local Docker daemon
         # The image is loaded locally via build-local step (load: true), so we can always inspect it
@@ -1347,6 +1363,7 @@ runs:
         COSIGN_PASSWORD: ${{ inputs.cosign-password }}
         # The push digest of whichever attempt succeeded (see 'Check Build Failure (Push)').
         IMAGE_DIGEST: ${{ steps.build.outputs.digest || steps.build-retry.outputs.digest }}
+        OUT_META_TAGS: ${{ steps.meta.outputs.tags }}
       run: |
         echo "🔐 Signing image with Cosign..."
 
@@ -1357,7 +1374,7 @@ runs:
         fi
 
         # Sign all tags using the push digest
-        echo "${{ steps.meta.outputs.tags }}" | while read -r tag; do
+        echo "$OUT_META_TAGS" | while read -r tag; do
           if [ -n "$tag" ]; then
             echo "Signing: $tag@$IMAGE_DIGEST"
             if [ -n "$COSIGN_PRIVATE_KEY" ]; then
@@ -1377,13 +1394,14 @@ runs:
         META_TAGS: ${{ steps.meta.outputs.tags }}
         ATTEST_SBOM: ${{ inputs.attest-sbom }}
         IMAGE_PUSHED: ${{ steps.build-info.outputs.pushed }}
+        INPUT_SBOM_FORMAT: ${{ inputs.sbom-format }}
       run: |
         echo "📋 Generating Software Bill of Materials..."
 
         # First tag, without a pipe: `echo | head -1` under pipefail failed this step
         # with "echo: write error: Broken pipe" right after a successful push.
         PRIMARY_TAG="${META_TAGS%%$'\n'*}"
-        SBOM_PATH="docker-build-reports/sbom.${{ inputs.sbom-format }}.json"
+        SBOM_PATH="docker-build-reports/sbom.$INPUT_SBOM_FORMAT.json"
 
         # The attestation subject is the pushed image: its name without the tag, plus
         # the push digest. Only the last path segment can carry a tag - a ':' before
@@ -1403,7 +1421,7 @@ runs:
         fi
         
         # Generate SBOM
-        syft "$PRIMARY_TAG" -o "${{ inputs.sbom-format }}-json" --file "$SBOM_PATH"
+        syft "$PRIMARY_TAG" -o "$INPUT_SBOM_FORMAT-json" --file "$SBOM_PATH"
         
         echo "path=$SBOM_PATH" >> "$GITHUB_OUTPUT"
         echo "📋 SBOM generated: $SBOM_PATH"
@@ -1460,38 +1478,52 @@ runs:
     - name: 📋 Build Summary
       if: always()
       shell: bash
+      env:
+        OUT_BUILD_INFO_PUSHED: ${{ steps.build-info.outputs.pushed }}
+        OUT_SECURITY_SCAN_PASSED: ${{ steps.security.outputs.scan-passed }}
+        INPUT_DOCKERFILE_PATH: ${{ inputs.dockerfile-path }}
+        INPUT_DOCKER_CONTEXT: ${{ inputs.docker-context }}
+        OUT_RESOLVE_PLATFORMS_LIST: ${{ steps.resolve-platforms.outputs.list }}
+        INPUT_REGISTRY: ${{ inputs.registry }}
+        OUT_BUILD_INFO_DURATION: ${{ steps.build-info.outputs.duration }}
+        OUT_BUILD_INFO_IMAGE_SIZE_DISPLAY: ${{ steps.build-info.outputs.image-size-display }}
+        OUT_META_TAGS: ${{ steps.meta.outputs.tags }}
+        INPUT_SECURITY_SCAN: ${{ inputs.security-scan }}
+        INPUT_SECURITY_SCANNER: ${{ inputs.security-scanner }}
+        INPUT_SECURITY_FAIL_ON: ${{ inputs.security-fail-on }}
+        INPUT_SIGN_IMAGE: ${{ inputs.sign-image }}
       run: |
         echo "## 🐳 Docker Build Summary" >> "$GITHUB_STEP_SUMMARY"
         echo "" >> "$GITHUB_STEP_SUMMARY"
 
         # Determine push status
-        IMAGE_PUSHED="${{ steps.build-info.outputs.pushed }}"
-        SECURITY_PASSED="${{ steps.security.outputs.scan-passed }}"
+        IMAGE_PUSHED="$OUT_BUILD_INFO_PUSHED"
+        SECURITY_PASSED="$OUT_SECURITY_SCAN_PASSED"
 
         echo "### 🏗️ Build Details" >> "$GITHUB_STEP_SUMMARY"
         echo "| Property | Value |" >> "$GITHUB_STEP_SUMMARY"
         echo "|----------|-------|" >> "$GITHUB_STEP_SUMMARY"
-        echo "| **Dockerfile** | \`${{ inputs.dockerfile-path }}\` |" >> "$GITHUB_STEP_SUMMARY"
-        echo "| **Context** | \`${{ inputs.docker-context }}\` |" >> "$GITHUB_STEP_SUMMARY"
-        echo "| **Platforms** | \`${{ steps.resolve-platforms.outputs.list }}\` |" >> "$GITHUB_STEP_SUMMARY"
-        echo "| **Registry** | \`${{ inputs.registry }}\` |" >> "$GITHUB_STEP_SUMMARY"
-        echo "| **Duration** | ${{ steps.build-info.outputs.duration }}s |" >> "$GITHUB_STEP_SUMMARY"
-        echo "| **Image Size** | ${{ steps.build-info.outputs.image-size-display }} |" >> "$GITHUB_STEP_SUMMARY"
+        echo "| **Dockerfile** | \`$INPUT_DOCKERFILE_PATH\` |" >> "$GITHUB_STEP_SUMMARY"
+        echo "| **Context** | \`$INPUT_DOCKER_CONTEXT\` |" >> "$GITHUB_STEP_SUMMARY"
+        echo "| **Platforms** | \`$OUT_RESOLVE_PLATFORMS_LIST\` |" >> "$GITHUB_STEP_SUMMARY"
+        echo "| **Registry** | \`$INPUT_REGISTRY\` |" >> "$GITHUB_STEP_SUMMARY"
+        echo "| **Duration** | ${OUT_BUILD_INFO_DURATION}s |" >> "$GITHUB_STEP_SUMMARY"
+        echo "| **Image Size** | $OUT_BUILD_INFO_IMAGE_SIZE_DISPLAY |" >> "$GITHUB_STEP_SUMMARY"
         echo "| **Pushed to Registry** | $( [ \"$IMAGE_PUSHED\" = \"true\" ] && echo '✅ Yes' || echo '❌ No' ) |" >> "$GITHUB_STEP_SUMMARY"
         echo "" >> "$GITHUB_STEP_SUMMARY"
 
         echo "### 🏷️ Generated Tags" >> "$GITHUB_STEP_SUMMARY"
         echo "\`\`\`" >> "$GITHUB_STEP_SUMMARY"
-        echo "${{ steps.meta.outputs.tags }}" >> "$GITHUB_STEP_SUMMARY"
+        echo "$OUT_META_TAGS" >> "$GITHUB_STEP_SUMMARY"
         echo "\`\`\`" >> "$GITHUB_STEP_SUMMARY"
         echo "" >> "$GITHUB_STEP_SUMMARY"
 
-        if [ "${{ inputs.security-scan }}" = "true" ]; then
+        if [ "$INPUT_SECURITY_SCAN" = "true" ]; then
           echo "### 🛡️ Security Scan" >> "$GITHUB_STEP_SUMMARY"
           echo "| Property | Value |" >> "$GITHUB_STEP_SUMMARY"
           echo "|----------|-------|" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Scanner** | ${{ inputs.security-scanner }} |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Fail Threshold** | ${{ inputs.security-fail-on }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Scanner** | $INPUT_SECURITY_SCANNER |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Fail Threshold** | $INPUT_SECURITY_FAIL_ON |" >> "$GITHUB_STEP_SUMMARY"
           if [ "$SECURITY_PASSED" = "true" ]; then
             echo "| **Result** | ✅ Passed |" >> "$GITHUB_STEP_SUMMARY"
           elif [ "$SECURITY_PASSED" = "false" ]; then
@@ -1503,12 +1535,12 @@ runs:
           echo "" >> "$GITHUB_STEP_SUMMARY"
 
           if [ "$SECURITY_PASSED" = "false" ]; then
-            echo "> ⚠️ **Security scan blocked the push.** The image was built but NOT pushed to the registry due to vulnerabilities above the \`${{ inputs.security-fail-on }}\` threshold." >> "$GITHUB_STEP_SUMMARY"
+            echo "> ⚠️ **Security scan blocked the push.** The image was built but NOT pushed to the registry due to vulnerabilities above the \`$INPUT_SECURITY_FAIL_ON\` threshold." >> "$GITHUB_STEP_SUMMARY"
             echo "" >> "$GITHUB_STEP_SUMMARY"
           fi
         fi
 
-        if [ "${{ inputs.sign-image }}" = "true" ]; then
+        if [ "$INPUT_SIGN_IMAGE" = "true" ]; then
           echo "### 🔐 Image Signing" >> "$GITHUB_STEP_SUMMARY"
           echo "- **Tool:** Cosign" >> "$GITHUB_STEP_SUMMARY"
           echo "- **Status:** ${{ github.event_name != 'pull_request' && 'Signed' || 'Skipped (PR)' }}" >> "$GITHUB_STEP_SUMMARY"
