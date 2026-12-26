@@ -10,6 +10,14 @@
 # a runner's own COMPOSER_AUTH stays in place without the secret, no file is written
 # and the value is not printed.
 #
+# Security Check: it ran a binary of the archived local-php-security-checker,
+# downloaded without a checksum (and in shopware5-build.yml looked for it in the
+# wrong directory, so nothing was checked). It is `composer audit --locked` now.
+# Pinned: findings follow fail-on-security-issues, abandoned packages are only
+# listed, a missing composer.lock counts as "could not check" in php-build.yml and
+# is skipped in shopware5-build.yml, and a Composer older than 2.4, which has no
+# audit, warns instead of failing or passing as clean.
+#
 # The step bodies are extracted from the workflows at runtime and run against a
 # stand-in for composer that records its arguments and COMPOSER_AUTH.
 #
@@ -106,6 +114,45 @@ load_step php-build.yml "📚 Install Dependencies"
 check_auth php-build.yml install
 load_step shopware5-build.yml "📚 Install Composer Dependencies"
 check_auth shopware5-build.yml install
+
+echo "Security Check"
+for workflow in php-build.yml shopware5-build.yml; do
+  check "$workflow: no binary is downloaded" "$(grep -c 'local-php-security-checker' "$WORKFLOWS/$workflow")" 0
+done
+result()   { sed -n 's/^result=//p' "$WORK/output"; }
+warnings() { grep -c '^::warning title=Security check did not run::Composer version 2.2.34' "$WORK/log"; }
+
+# php-build.yml: load_audit <fail-on-security-issues>
+load_audit() {
+  load_step php-build.yml "🔒 Security Check"
+  sed -i "s/\${{ inputs.fail-on-security-issues }}/$1/" "$WORK/step.sh"
+}
+# The step's own env: value, so the setting cannot be dropped from the workflow only.
+abandoned_env() { printf '%s\n' "$STEP" | sed -n 's/^          COMPOSER_AUDIT_ABANDONED: //p'; }
+
+load_audit true
+check_auth php-build.yml audit
+run_step COMPOSER_AUTH_JSON= COMPOSER_AUDIT_ABANDONED="$(abandoned_env)"
+check "php-build: a clean audit passes" "$STATUS|$(result)" "0|✅ No known vulnerabilities"
+check "php-build: the lock file is audited, abandoned packages only reported" "$(calls)" "audit --locked|auth=unset|abandoned=report"
+run_step COMPOSER_AUTH_JSON= AUDIT_RC=1
+check "php-build: findings fail the build" "$STATUS|$(result)" "1|❌ Vulnerabilities found or audit failed"
+run_step COMPOSER_AUTH_JSON= AUDIT_HELP_RC=1 AUDIT_RC=1
+check "php-build: Composer without audit warns and does not fail" "$STATUS|$(warnings)" "0|1"
+check "php-build: ...and is not reported as clean" "$(result)" "⚠️ Not run (Composer older than 2.4)"
+load_audit false
+run_step COMPOSER_AUTH_JSON= AUDIT_RC=1
+check "php-build: findings do not fail with fail-on-security-issues false" "$STATUS|$(result)" "0|❌ Vulnerabilities found or audit failed"
+
+load_step shopware5-build.yml "🔒 Security Check"
+check_auth shopware5-build.yml audit
+run_step COMPOSER_AUTH_JSON= COMPOSER_AUDIT_ABANDONED="$(abandoned_env)" AUDIT_RC=1
+check "shopware5-build: findings are not blocking" "$STATUS|$(grep -c 'non-blocking' "$WORK/log")" "0|1"
+check "shopware5-build: the lock file is audited, abandoned packages only reported" "$(calls)" "audit --locked|auth=unset|abandoned=report"
+NO_LOCK=1 run_step COMPOSER_AUTH_JSON=
+check "shopware5-build: skipped without a composer.lock" "$STATUS|$(calls)" "0|"
+run_step COMPOSER_AUTH_JSON= AUDIT_HELP_RC=1
+check "shopware5-build: Composer without audit warns" "$STATUS|$(warnings)|$(calls)" "0|1|"
 
 echo
 if [ "$FAILED" -gt 0 ]; then echo "$FAILED check(s) failed"; exit 1; fi

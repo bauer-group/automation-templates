@@ -650,6 +650,9 @@ jobs:
         continue-on-error: true
         env:
           DETECTED_PLUGIN_ROOT: ${{ steps.detect-system.outputs.plugin-root }}
+          COMPOSER_AUTH_JSON: ${{ secrets.COMPOSER_AUTH_JSON }}
+          # Listed, but not a vulnerability: Composer 2.7+ fails on them by default.
+          COMPOSER_AUDIT_ABANDONED: report
         run: |
           PLUGIN_ROOT="$DETECTED_PLUGIN_ROOT"
           COMPOSER_LOCK="$PLUGIN_ROOT/composer.lock"
@@ -660,11 +663,20 @@ jobs:
           fi
 
           echo "🔒 Running security vulnerability check"
-          curl -L https://github.com/fabpot/local-php-security-checker/releases/download/v2.0.6/local-php-security-checker_2.0.6_linux_amd64 -o security-checker
-          chmod +x security-checker
+          # Composer has had an audit command since 2.4; PHP below 7.2 gets Composer 2.2.
+          if ! composer audit --help >/dev/null 2>&1; then
+            echo "::warning title=Security check did not run::$(composer --version 2>/dev/null | grep -m1 "^Composer") has no audit command. It needs Composer 2.4 or later, and that PHP 7.2 or later."
+            exit 0
+          fi
+
+          # Composer reads COMPOSER_AUTH itself and merges it over every auth.json. Set
+          # for this step only, so no file with the secret stays behind.
+          if [ -n "$COMPOSER_AUTH_JSON" ]; then
+            export COMPOSER_AUTH="$COMPOSER_AUTH_JSON"
+          fi
 
           cd "$PLUGIN_ROOT"
-          ../security-checker || echo "⚠️ Security vulnerabilities found (non-blocking)"
+          composer audit --locked || echo "⚠️ Security vulnerabilities found or the audit could not run (non-blocking)"
 
       - name: 📦 Build & Create Plugin Zip
         id: zip

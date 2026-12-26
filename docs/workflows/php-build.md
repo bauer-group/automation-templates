@@ -21,7 +21,7 @@ The PHP Build workflow provides a comprehensive, reusable CI/CD pipeline for PHP
 - **Testing**: PHPUnit 9.x/10.x
 - **Static Analysis**: PHPStan, Psalm
 - **Code Style**: PHP CodeSniffer, PHP CS Fixer
-- **Security**: Local PHP Security Checker
+- **Security**: `composer audit` (Composer 2.4 or later)
 - **Coverage**: Xdebug, PCOV
 - **Frameworks**: Laravel, Symfony, Laminas
 
@@ -146,7 +146,7 @@ jobs:
 
 | Parameter | Description | Default | Options |
 |-----------|-------------|---------|---------|
-| `run-security-check` | Run security check | `true` | `true`, `false` |
+| `run-security-check` | Check `composer.lock` with `composer audit`; accepted advisories go into the audit settings of `composer.json` | `true` | `true`, `false` |
 | `fail-on-security-issues` | Fail on vulnerabilities | `true` | `true`, `false` |
 
 #### Framework Specific

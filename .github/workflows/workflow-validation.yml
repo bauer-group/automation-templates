@@ -184,8 +184,10 @@ jobs:
 
       # Every caller with COMPOSER_AUTH_JSON failed on `composer config --merge-auth`,
       # an option Composer does not have. Pins that the steps calling Composer get the
-      # secret in COMPOSER_AUTH, and that it reaches neither the log nor a file.
-      - name: "🧪 php-build, shopware5-build: Composer gets COMPOSER_AUTH_JSON"
+      # secret in COMPOSER_AUTH, and that it reaches neither the log nor a file. Also
+      # the security check: composer audit, its blocking rule, and that a Composer
+      # without audit is neither a failure nor reported as clean.
+      - name: "🧪 php-build, shopware5-build: Composer auth and security check"
         shell: bash
         run: bash .github/workflows/tests/composer-auth-audit.test.sh
 

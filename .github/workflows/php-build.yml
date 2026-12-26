@@ -606,21 +606,39 @@ jobs:
           fi
       
       - name: 🔒 Security Check
+        id: security
         if: inputs.run-security-check
         working-directory: ${{ inputs.working-directory }}
+        env:
+          COMPOSER_AUTH_JSON: ${{ secrets.COMPOSER_AUTH_JSON }}
+          # Listed, but not a vulnerability: Composer 2.7+ fails on them by default.
+          COMPOSER_AUDIT_ABANDONED: report
         run: |
-          # Using local-php-security-checker
-          curl -L https://github.com/fabpot/local-php-security-checker/releases/download/v2.0.6/local-php-security-checker_2.0.6_linux_amd64 -o security-checker
-          chmod +x security-checker
-          
-          if ./security-checker; then
+          # Composer has had an audit command since 2.4. An older one cannot check
+          # anything: say so instead of failing the build or reporting it as clean.
+          if ! composer audit --help >/dev/null 2>&1; then
+            echo "::warning title=Security check did not run::$(composer --version 2>/dev/null | grep -m1 "^Composer") has no audit command. Set composer-version to 2.4 or later."
+            echo "result=⚠️ Not run (Composer older than 2.4)" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # Composer reads COMPOSER_AUTH itself and merges it over every auth.json. Set
+          # for this step only, so no file with the secret stays behind.
+          if [ -n "$COMPOSER_AUTH_JSON" ]; then
+            export COMPOSER_AUTH="$COMPOSER_AUTH_JSON"
+          fi
+
+          # Without a composer.lock nothing can be checked and the audit fails.
+          if composer audit --locked; then
             echo "✅ No security vulnerabilities found"
+            echo "result=✅ No known vulnerabilities" >> "$GITHUB_OUTPUT"
           else
+            echo "result=❌ Vulnerabilities found or audit failed" >> "$GITHUB_OUTPUT"
             if [ "${{ inputs.fail-on-security-issues }}" = "true" ]; then
-              echo "❌ Security vulnerabilities found"
+              echo "❌ Security vulnerabilities found or the audit could not run"
               exit 1
             else
-              echo "⚠️ Security vulnerabilities found (non-blocking)"
+              echo "⚠️ Security vulnerabilities found or the audit could not run (non-blocking)"
             fi
           fi
       
@@ -773,6 +791,7 @@ jobs:
           PHPUNIT_STATUS_TEXT: ${{ steps.phpunit.outputs.status == 'success' && '✅ Passed' || steps.phpunit.outputs.status == 'failure' && '❌ Failed' || '⏭️ Skipped' }}
           COVERAGE_PCT: ${{ steps.coverage.outputs.percentage || 'N/A' }}
           QUALITY_SCORE: ${{ steps.quality.outputs.score || 'N/A' }}
+          SECURITY_RESULT: ${{ steps.security.outputs.result || '⏭️ Skipped' }}
           MATRIX_PHP_VERSION: ${{ matrix.php-version }}
           MATRIX_DEPENDENCY_VERSIONS: ${{ matrix.dependency-versions }}
         run: |
@@ -791,4 +810,4 @@ jobs:
           echo "| **Tests** | $PHPUNIT_STATUS_TEXT |" >> "$GITHUB_STEP_SUMMARY"
           echo "| **Coverage** | $COVERAGE_PCT% |" >> "$GITHUB_STEP_SUMMARY"
           echo "| **Quality Score** | $QUALITY_SCORE/100 |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Security** | ${{ inputs.run-security-check && '✅ Checked' || '⏭️ Skipped' }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Security** | $SECURITY_RESULT |" >> "$GITHUB_STEP_SUMMARY"
