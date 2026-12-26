@@ -4,6 +4,12 @@ All notable changes to this project are documented here. This file is maintained
 automatically by [semantic-release](https://github.com/semantic-release/semantic-release)
 on every release to `main`.
 
+## [11.16.3](https://github.com/bauer-group/automation-templates/compare/v11.16.2...v11.16.3) (2026-12-26)
+
+### 🐛 Bug Fixes
+
+* **auto-merge:** counted approvals only with write access ([071915c](https://github.com/bauer-group/automation-templates/commit/071915cdf6cfda3e694a18ffdd5174747e6106b7))
+
 ## [11.16.2](https://github.com/bauer-group/automation-templates/compare/v11.16.1...v11.16.2) (2026-12-26)
 
 ### 🐛 Bug Fixes
