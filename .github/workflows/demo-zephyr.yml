@@ -392,8 +392,7 @@ jobs:
           step host-tests host-tests --env INPUT_HOST_TESTS=tests --expect-failure 'a full buffer accepted another byte'
           git -C repo checkout -- demos/zephyr/lib/ringbuf.c
 
-      # Green for Zephyr: a bootloader with the development key of MCUboot, whose private key is public
-      - name: "🏗️ Build with a Bootloader that Nobody Asked for"
+      - name: "🏗️ Unknown Board and Missing Toolchain"
         shell: bash
         run: |
           set -euo pipefail
@@ -404,6 +403,21 @@ jobs:
           # shellcheck source=/dev/null
           . "$GITHUB_ENV"
           set +a
+          refuse() {
+            build_step build --env INPUT_MCUBOOT=false --env "MATRIX_TARGET=$1" --env MATRIX_CONFIG=default \
+              --env INPUT_BUILD_ARGS= --expect-failure "$2"
+            rm -rf firmware-build/main
+          }
+          refuse nucleo_f767zy 'does not know the board nucleo_f767zy'
+          refuse qemu_riscv32 'needs the toolchain riscv64-zephyr-elf'
+
+      # Green for Zephyr: a bootloader with the development key of MCUboot, whose private key is public
+      - name: "🏗️ Build with a Bootloader that Nobody Asked for"
+        shell: bash
+        run: |
+          set -euo pipefail
+          # shellcheck source=/dev/null
+          . "$RUNNER_TEMP/step.sh"
           build_step build --env INPUT_MCUBOOT=false --env MATRIX_TARGET=nucleo_f767zi --env MATRIX_CONFIG=default \
             --env 'INPUT_BUILD_ARGS=-DSB_CONFIG_BOOTLOADER_MCUBOOT=y -DSB_CONFIG_MERGED_HEX_FILES=y'
 
