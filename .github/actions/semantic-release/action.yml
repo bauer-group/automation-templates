@@ -210,10 +210,18 @@ runs:
           RELEASE_RULES="$DEFAULT_RULES"
         fi
 
+        # branches is one branch name or a JSON array (names, or objects with name,
+        # channel, prerelease, ...)
+        BRANCHES="[\"$INPUT_BRANCHES\"]"
+        if [[ "$INPUT_BRANCHES" == \[* ]] && ! BRANCHES=$(jq -c . <<< "$INPUT_BRANCHES"); then
+          echo "::error::The branches input starts like a JSON array but is not valid JSON: $INPUT_BRANCHES"
+          exit 1
+        fi
+
         # Build the final config
         cat > .releaserc.json << EOF
         {
-          "branches": ["$INPUT_BRANCHES"],
+          "branches": $BRANCHES,
           "plugins": [
             ["@semantic-release/commit-analyzer", {
               "preset": "conventionalcommits",

@@ -355,6 +355,13 @@ jobs:
         shell: bash
         run: bash .github/actions/semantic-release/tests/merge-exec-hooks.test.sh
 
+      # The branches input is documented as a JSON array or one branch, but an array was
+      # written into .releaserc.json as a string and broke it. Pins both forms, and that
+      # one branch name gives the same file as before.
+      - name: "🧪 semantic-release: branches as a name or a JSON array"
+        shell: bash
+        run: bash .github/actions/semantic-release/tests/branches-input.test.sh
+
       # The release job holds the caller's write token (#109). Pins the notes
       # toolchain install to --ignore-scripts, and fails when a locked package
       # starts needing an install script that the flag would silently skip.

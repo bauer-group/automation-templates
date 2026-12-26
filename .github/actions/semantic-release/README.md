@@ -53,7 +53,7 @@ jobs:
 | Input | Description | Required | Default |
 |-------|-------------|----------|---------|
 | `token` | GitHub token for authentication | Yes | - |
-| `branches` | Branches to release from | No | `main` |
+| `branches` | Branch to release from, or a JSON array such as `["main", {"name": "next", "prerelease": true}]` | No | `main` |
 | `dry-run` | Run without creating release | No | `false` |
 | `force-release` | Force release even without conventional commits | No | `false` |
 | `extra-plugins` | Additional semantic-release plugins to install | No | `''` |
