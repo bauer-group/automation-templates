@@ -460,7 +460,7 @@ image, compare the size with a budget and describe the files in `firmware.json` 
 | `sdkconfig` and `idf_component_register` | `esp32-build.yml` |
 | A `.ioc` file, or CMake with `arm-none-eabi-gcc` for STM32 | `stm32-build.yml` |
 | `platformio.ini` | `platformio-build.yml`, also for ESP32 and STM32 |
-| `prj.conf` and `west.yml` | `zephyr-build.yml` |
+| `prj.conf` and `west.yml` | [`zephyr-build.yml`](docs/workflows/zephyr-build.md) |
 | Its own build container, the Pico SDK, or driver plus firmware | `containerized-embedded-build.yml` |
 | Only a `Makefile` for a PC program | `makefile-build.yml` |
 
@@ -986,6 +986,7 @@ gh auth status --show-token
 - [🐘 **PHP Build System**](docs/workflows/php-build.md) - PHP and Composer automation
 - [🛒 **Shopware 5 Plugin Build System**](docs/workflows/shopware5-build.md) - Shopware 5 plugin automation with store integration
 - [🔧 **Makefile Build System**](docs/workflows/makefile-build.md) - Makefile-based build automation
+- [⚡ **Zephyr Firmware**](docs/workflows/zephyr-build.md) - Zephyr applications: build matrix, Twister, simulator, MCUboot, signed releases
 - [🧠 **AI Issue Summary**](docs/workflows/ai-issue-summary.md) - Copilot-powered issue and PR summaries (**paused**, being reworked in [#105](https://github.com/bauer-group/automation-templates/issues/105))
 - [🤖 **Claude Code AI Assistant**](docs/workflows/claude-code.md) - AI-powered code assistant
 - [🚀 **Coolify Deploy**](docs/workflows/coolify-deploy.md) - Coolify deployment automation
@@ -1072,6 +1073,7 @@ gh auth status --show-token
 - [🐘 **PHP Examples**](github/workflows/examples/php-build/) - PHP project examples
 - [🛒 **Shopware 5 Examples**](github/workflows/examples/shopware5-build/) - Shopware 5 plugin workflow examples
 - [🔧 **Makefile Examples**](github/workflows/examples/makefile-build/) - Makefile project examples
+- [⚡ **Zephyr Examples**](github/workflows/examples/zephyr-build/) - One board, and MCUboot with tests and signed releases
 - [🤖 **Claude Code Examples**](github/workflows/examples/claude-code/) - Claude Code AI assistant examples
 - [🚀 **Coolify Deploy Examples**](github/workflows/examples/coolify-deploy/) - Coolify deployment examples
 - [🔄 **Meta Repository Examples**](github/workflows/examples/meta-repository/) - Meta repository sync examples

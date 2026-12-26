@@ -66,6 +66,8 @@ github/workflows/examples/
 ├── stm32-build/             # Firmware for STM32 (CMake presets)
 ├── platformio-build/        # Firmware with PlatformIO
 ├── zephyr-build/            # Firmware with Zephyr (west)
+│   ├── basic.yml
+│   └── mcuboot-signed.yml
 ├── firmware-release/        # Attach firmware to a release, test it on a real board
 ├── fork-docker-build/       # Image build for forked repositories
 │   ├── README.md
@@ -205,6 +207,10 @@ Base image digests and dependency updates (npm, pip, .NET, Go) in one scheduled 
 
 ### Embedded Firmware (`esp32-build.yml`, `stm32-build.yml`, `platformio-build.yml`, `zephyr-build.yml`)
 Build, test, simulate, sign and release firmware. Every directory has a README with a table of its files.
+
+**Examples:**
+- `zephyr-build/basic.yml` - One board, one configuration
+- `zephyr-build/mcuboot-signed.yml` - Bootloader MCUboot, unit tests, simulator, size limit and signed releases
 
 The projects in `demos/` run with the same templates on each change, so the workflows `demo-*.yml` in
 `.github/workflows/` show each input in use.

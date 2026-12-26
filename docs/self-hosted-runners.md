@@ -163,7 +163,7 @@ All reusable workflows support the `runs-on` parameter:
 | `esp32-build.yml` | `ubuntu-24.04` | Linux x86_64 with Docker: the build runs in the ESP-IDF image |
 | `stm32-build.yml` | `ubuntu-24.04` | Linux x86_64, `sudo` for missing packages |
 | `platformio-build.yml` | `ubuntu-24.04` | Linux x86_64, `sudo` for missing packages |
-| `zephyr-build.yml` | `ubuntu-24.04` | Linux x86_64, `sudo` for missing packages |
+| [`zephyr-build.yml`](workflows/zephyr-build.md) | `ubuntu-24.04` | Linux x86_64, `sudo` for missing packages, about 5 GB of free disk space for each job |
 | `firmware-release.yml` | `ubuntu-24.04` | Linux, GitHub CLI |
 
 ### Module Workflows
