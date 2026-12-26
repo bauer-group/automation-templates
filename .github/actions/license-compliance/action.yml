@@ -57,12 +57,17 @@ runs:
   steps:
     - name: 📋 Setup License Compliance Check
       shell: bash
+      env:
+        INPUT_ALLOWED_LICENSES: ${{ inputs.allowed-licenses }}
+        INPUT_FORBIDDEN_LICENSES: ${{ inputs.forbidden-licenses }}
+        INPUT_SCAN_DEPENDENCIES: ${{ inputs.scan-dependencies }}
+        INPUT_GENERATE_SBOM: ${{ inputs.generate-sbom }}
       run: |
         echo "📋 Initializing License Compliance Check"
-        echo "Allowed Licenses: ${{ inputs.allowed-licenses }}"
-        echo "Forbidden Licenses: ${{ inputs.forbidden-licenses }}"
-        echo "Scan Dependencies: ${{ inputs.scan-dependencies }}"
-        echo "Generate SBOM: ${{ inputs.generate-sbom }}"
+        echo "Allowed Licenses: $INPUT_ALLOWED_LICENSES"
+        echo "Forbidden Licenses: $INPUT_FORBIDDEN_LICENSES"
+        echo "Scan Dependencies: $INPUT_SCAN_DEPENDENCIES"
+        echo "Generate SBOM: $INPUT_GENERATE_SBOM"
         
         mkdir -p license-reports
 
@@ -138,6 +143,9 @@ runs:
     - name: 📄 Scan Project Licenses
       id: license-scan
       shell: bash
+      env:
+        INPUT_FORBIDDEN_LICENSES: ${{ inputs.forbidden-licenses }}
+        INPUT_ALLOWED_LICENSES: ${{ inputs.allowed-licenses }}
       run: |
         echo "📄 Scanning project licenses..."
         
@@ -239,7 +247,7 @@ runs:
               
               # Check against forbidden licenses
               IFS_BACKUP="$IFS"
-              IFS=',' read -ra FORBIDDEN <<< "${{ inputs.forbidden-licenses }}"
+              IFS=',' read -ra FORBIDDEN <<< "$INPUT_FORBIDDEN_LICENSES"
               IFS="$IFS_BACKUP"
               for forbidden in "${FORBIDDEN[@]}"; do
                 forbidden_clean=$(echo "$forbidden" | xargs)  # trim whitespace
@@ -251,7 +259,7 @@ runs:
               
               # Check against allowed licenses
               IFS_BACKUP2="$IFS"
-              IFS=',' read -ra ALLOWED <<< "${{ inputs.allowed-licenses }}"
+              IFS=',' read -ra ALLOWED <<< "$INPUT_ALLOWED_LICENSES"
               IFS="$IFS_BACKUP2"
               LICENSE_ALLOWED=false
               for allowed in "${ALLOWED[@]}"; do
@@ -302,6 +310,8 @@ runs:
       id: dependency-scan
       if: inputs.scan-dependencies == 'true'
       shell: bash
+      env:
+        INPUT_FORBIDDEN_LICENSES: ${{ inputs.forbidden-licenses }}
       run: |
         echo "📦 Scanning dependencies for licenses..."
         
@@ -376,7 +386,7 @@ runs:
           # and case folding has to happen before the match rather than inside it.
           DEP_HAYSTACK=$(cat $DEP_REPORTS 2>/dev/null | tr '[:upper:]' '[:lower:]')
           IFS_BACKUP="$IFS"
-          IFS=',' read -ra FORBIDDEN <<< "${{ inputs.forbidden-licenses }}"
+          IFS=',' read -ra FORBIDDEN <<< "$INPUT_FORBIDDEN_LICENSES"
           IFS="$IFS_BACKUP"
           for forbidden in "${FORBIDDEN[@]}"; do
             forbidden_clean=$(echo "$forbidden" | xargs)
@@ -464,16 +474,26 @@ runs:
     - name: ✅ Compliance Check
       id: compliance-check
       shell: bash
+      env:
+        SCAN_FORBIDDEN_FOUND: ${{ steps.license-scan.outputs.forbidden-found }}
+        SCAN_UNKNOWN_FOUND: ${{ steps.license-scan.outputs.unknown-found }}
+        SCAN_DEP_FORBIDDEN_FOUND: ${{ steps.dependency-scan.outputs.dep-forbidden-found }}
+        SCAN_FORBIDDEN_COUNT: ${{ steps.license-scan.outputs.forbidden-count || '0' }}
+        SCAN_UNKNOWN_COUNT: ${{ steps.license-scan.outputs.unknown-count || '0' }}
+        SCAN_SBOM_GENERATED: ${{ steps.sbom-generation.outputs.sbom-generated }}
+        FOSSA_KEY_SET: ${{ inputs.fossa-api-key != '' && 'true' || 'false' }}
+        INPUT_ALLOWED_LICENSES: ${{ inputs.allowed-licenses }}
+        INPUT_FORBIDDEN_LICENSES: ${{ inputs.forbidden-licenses }}
       run: |
         echo "✅ Performing compliance check..."
         
-        FORBIDDEN_FOUND="${{ steps.license-scan.outputs.forbidden-found }}"
-        UNKNOWN_FOUND="${{ steps.license-scan.outputs.unknown-found }}"
+        FORBIDDEN_FOUND="$SCAN_FORBIDDEN_FOUND"
+        UNKNOWN_FOUND="$SCAN_UNKNOWN_FOUND"
 
         # Combine the SPDX-header verdict with the dependency-license verdict. The
         # dependency scan is skipped when scan-dependencies is false, in which case its
         # output is empty and contributes nothing.
-        DEP_FORBIDDEN_FOUND="${{ steps.dependency-scan.outputs.dep-forbidden-found }}"
+        DEP_FORBIDDEN_FOUND="$SCAN_DEP_FORBIDDEN_FOUND"
         if [ "$DEP_FORBIDDEN_FOUND" == "true" ]; then
           echo "❌ Forbidden license found in dependencies"
           FORBIDDEN_FOUND="true"
@@ -502,8 +522,8 @@ runs:
         esac
         
         # Count forbidden and unknown licenses (default to 0)
-        FORBIDDEN_COUNT="${{ steps.license-scan.outputs.forbidden-count || '0' }}"
-        UNKNOWN_COUNT="${{ steps.license-scan.outputs.unknown-count || '0' }}"
+        FORBIDDEN_COUNT="$SCAN_FORBIDDEN_COUNT"
+        UNKNOWN_COUNT="$SCAN_UNKNOWN_COUNT"
         
         echo "compliance-status=$COMPLIANCE_STATUS" >> "$GITHUB_OUTPUT"
         echo "license-summary=$LICENSE_SUMMARY" >> "$GITHUB_OUTPUT"
@@ -523,19 +543,19 @@ runs:
         |-------|--------|--------|
         | Forbidden Licenses | $FORBIDDEN_FOUND | $( [ "$FORBIDDEN_FOUND" == "true" ] && echo "❌ FAIL" || echo "✅ PASS" ) |
         | Unknown Licenses | $UNKNOWN_FOUND | $( [ "$UNKNOWN_FOUND" == "true" ] && echo "⚠️ WARNING" || echo "✅ PASS" ) |
-        | SBOM Generated | ${{ steps.sbom-generation.outputs.sbom-generated }} | $( [ "${{ steps.sbom-generation.outputs.sbom-generated }}" == "true" ] && echo "✅ SUCCESS" || echo "⏭️ SKIPPED" ) |
-        | FOSSA Analysis | ${{ inputs.fossa-api-key != '' && 'true' || 'false' }} | $( [ "${{ inputs.fossa-api-key }}" != "" ] && echo "✅ COMPLETED" || echo "⏭️ SKIPPED" ) |
+        | SBOM Generated | $SCAN_SBOM_GENERATED | $( [ "$SCAN_SBOM_GENERATED" == "true" ] && echo "✅ SUCCESS" || echo "⏭️ SKIPPED" ) |
+        | FOSSA Analysis | $FOSSA_KEY_SET | $( [ "$FOSSA_KEY_SET" == "true" ] && echo "✅ COMPLETED" || echo "⏭️ SKIPPED" ) |
         
         ## 🔧 Allowed Licenses
         
         \`\`\`
-        ${{ inputs.allowed-licenses }}
+        $INPUT_ALLOWED_LICENSES
         \`\`\`
         
         ## 🚫 Forbidden Licenses
         
         \`\`\`
-        ${{ inputs.forbidden-licenses }}
+        $INPUT_FORBIDDEN_LICENSES
         \`\`\`
         
         ## 📝 Recommendations
