@@ -269,10 +269,8 @@ jobs:
           set -euo pipefail
           mkdir -p .git/info firmware-build firmware-reports
           grep -qxF '/firmware-*/' .git/info/exclude 2> /dev/null || echo '/firmware-*/' >> .git/info/exclude
-          {
-            echo "FIRMWARE_PROJECT_DIR=$(realpath "$INPUT_PROJECT_PATH")"
-            echo "PLATFORMIO_BUILD_FLAGS=-DFIRMWARE_VERSION=\\\"$FIRMWARE_VERSION\\\""
-          } >> "$GITHUB_ENV"
+          echo "FIRMWARE_PROJECT_DIR=$(realpath "$INPUT_PROJECT_PATH")" >> "$GITHUB_ENV"
+          echo "PLATFORMIO_BUILD_FLAGS=-DFIRMWARE_VERSION=\\\"$FIRMWARE_VERSION\\\"" >> "$GITHUB_ENV"
 
       - name: "💾 Restore Size Baseline"
         uses: actions/cache/restore@v6
@@ -516,10 +514,8 @@ jobs:
           set -euo pipefail
           mkdir -p .git/info firmware-build firmware-reports
           grep -qxF '/firmware-*/' .git/info/exclude 2> /dev/null || echo '/firmware-*/' >> .git/info/exclude
-          {
-            echo "FIRMWARE_PROJECT_DIR=$(realpath "$INPUT_PROJECT_PATH")"
-            echo "PLATFORMIO_BUILD_FLAGS=-DFIRMWARE_VERSION=\\\"$FIRMWARE_VERSION\\\""
-          } >> "$GITHUB_ENV"
+          echo "FIRMWARE_PROJECT_DIR=$(realpath "$INPUT_PROJECT_PATH")" >> "$GITHUB_ENV"
+          echo "PLATFORMIO_BUILD_FLAGS=-DFIRMWARE_VERSION=\\\"$FIRMWARE_VERSION\\\"" >> "$GITHUB_ENV"
 
       - name: "🔧 Pre-Build Command"
         id: pre-build
