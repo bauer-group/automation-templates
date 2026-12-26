@@ -68,9 +68,12 @@ jobs:
       - name: 🔍 Check Actor
         id: check-actor
         shell: bash
+        env:
+          ACTOR: ${{ github.actor }}
+          INPUT_ALLOWED_ACTORS: ${{ inputs.allowed-actors }}
         run: |
-          echo "🤖 PR opened by: ${{ github.actor }}"
-          echo "✅ Actor is in allowed list: ${{ inputs.allowed-actors }}"
+          echo "🤖 PR opened by: $ACTOR"
+          echo "✅ Actor is in allowed list: $INPUT_ALLOWED_ACTORS"
 
       - name: ✅ Auto-approve Renovate PR
         if: inputs.auto-approve
@@ -87,14 +90,18 @@ jobs:
 
       - name: 📊 Summary
         shell: bash
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          ACTOR: ${{ github.actor }}
+          INPUT_MERGE_METHOD: ${{ inputs.merge-method }}
         run: |
           echo "## 🤖 Renovate Auto-Merge" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "| Property | Value |" >> "$GITHUB_STEP_SUMMARY"
           echo "|----------|-------|" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **PR** | #${{ github.event.pull_request.number }} |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Actor** | \`${{ github.actor }}\` |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Merge Method** | ${{ inputs.merge-method }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **PR** | #$PR_NUMBER |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Actor** | \`$ACTOR\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Merge Method** | $INPUT_MERGE_METHOD |" >> "$GITHUB_STEP_SUMMARY"
           echo "| **Auto-Approve** | ${{ inputs.auto-approve && '✅ Yes' || '❌ No' }} |" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "✅ Auto-merge enabled. GitHub will merge once all required checks pass." >> "$GITHUB_STEP_SUMMARY"
