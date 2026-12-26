@@ -393,6 +393,14 @@ jobs:
         shell: bash
         run: bash .github/workflows/tests/pull-request-target-trigger.test.sh
 
+      # The validation module piped the actionlint tarball from curl into tar and
+      # /usr/local/bin unchecked. Pins the checksum per known version, the release's
+      # own checksums file for any other, and that a mismatch or a missing checksum
+      # installs nothing.
+      - name: "🧪 validate-workflows: actionlint is installed only with a matching checksum"
+        shell: bash
+        run: bash .github/workflows/tests/validate-workflows-install.test.sh
+
       # zephyr-build's hardware-test job started for esp32 and nrf boards even after
       # a failed build (|| binds looser than &&) and for any matching board unasked,
       # then queued up to 24 hours for a zephyr-hardware runner. Evaluates the job's

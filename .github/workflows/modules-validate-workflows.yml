@@ -27,7 +27,7 @@ on:
           .github/workflows/*.yml
           .github/workflows/*.yaml
       actionlint-version:
-        description: "Pinned actionlint release to use"
+        description: "actionlint release to use, as X.Y.Z"
         required: false
         type: string
         default: "1.7.7"
@@ -91,10 +91,59 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          URL="https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
-          echo "Downloading $URL"
-          curl -sSfL "$URL" | tar xz actionlint
-          sudo mv actionlint /usr/local/bin/
+
+          if ! [[ "$ACTIONLINT_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error title=actionlint::actionlint-version must look like 1.7.12"
+            exit 1
+          fi
+
+          # sha256 of the linux_amd64 tarball per known release.
+          case "$ACTIONLINT_VERSION" in
+            1.7.12) EXPECTED=8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8 ;;
+            1.7.7) EXPECTED=023070a287cd8cccd71515fedc843f1985bf96c436b7effaecce67290e7e0757 ;;
+            *) EXPECTED="" ;;
+          esac
+
+          RELEASE="https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}"
+          TARBALL="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          CHECKSUMS="actionlint_${ACTIONLINT_VERSION}_checksums.txt"
+          WORK="$(mktemp -d)"
+          trap 'rm -rf "$WORK"' EXIT
+
+          # A loop rather than curl --retry, which gives up on a connection reset.
+          fetch() {
+            local attempt
+            for attempt in 1 2 3; do
+              if curl -sSfL --connect-timeout 10 --max-time 120 -o "$WORK/$1" "$RELEASE/$1"; then
+                return 0
+              fi
+              [ "$attempt" -eq 3 ] || sleep $((attempt * 5))
+            done
+            echo "::error title=actionlint::Could not download $RELEASE/$1"
+            return 1
+          }
+
+          echo "Downloading $RELEASE/$TARBALL"
+          fetch "$TARBALL"
+
+          if [ -z "$EXPECTED" ]; then
+            fetch "$CHECKSUMS"
+            EXPECTED="$(awk -v name="$TARBALL" '$2 == name { print $1 }' "$WORK/$CHECKSUMS")"
+            if [ -z "$EXPECTED" ]; then
+              echo "::error title=actionlint::$CHECKSUMS has no checksum for $TARBALL"
+              exit 1
+            fi
+            echo "::notice title=actionlint::No checksum is pinned for actionlint $ACTIONLINT_VERSION. It is verified against the checksums file of the same release, which is weaker than a pin."
+          fi
+
+          ACTUAL="$(sha256sum "$WORK/$TARBALL" | cut -d' ' -f1)"
+          if [ "$ACTUAL" != "$EXPECTED" ]; then
+            echo "::error title=actionlint::Checksum mismatch for $TARBALL (expected $EXPECTED, got $ACTUAL)"
+            exit 1
+          fi
+
+          tar -xzf "$WORK/$TARBALL" -C "$WORK" actionlint
+          sudo mv "$WORK/actionlint" /usr/local/bin/
           actionlint -version
 
       - name: "🔍 actionlint"
