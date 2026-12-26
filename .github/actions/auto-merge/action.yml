@@ -74,27 +74,35 @@ runs:
   steps:
     - name: 🔄 Setup Auto Merge
       shell: bash
+      env:
+        INPUT_AUTO_MERGE_ENABLED: ${{ inputs.auto-merge-enabled }}
+        INPUT_MERGE_METHOD: ${{ inputs.merge-method }}
+        INPUT_REQUIRED_CHECKS: ${{ inputs.required-checks }}
+        INPUT_REQUIRED_REVIEWS: ${{ inputs.required-reviews }}
+        INPUT_WAIT_TIMEOUT: ${{ inputs.wait-timeout }}
       run: |
         echo "🔄 Initializing Auto Merge"
-        echo "Auto Merge Enabled: ${{ inputs.auto-merge-enabled }}"
-        echo "Merge Method: ${{ inputs.merge-method }}"
-        echo "Required Checks: ${{ inputs.required-checks }}"
-        echo "Required Reviews: ${{ inputs.required-reviews }}"
-        echo "Wait Timeout: ${{ inputs.wait-timeout }} minutes"
+        echo "Auto Merge Enabled: $INPUT_AUTO_MERGE_ENABLED"
+        echo "Merge Method: $INPUT_MERGE_METHOD"
+        echo "Required Checks: $INPUT_REQUIRED_CHECKS"
+        echo "Required Reviews: $INPUT_REQUIRED_REVIEWS"
+        echo "Wait Timeout: $INPUT_WAIT_TIMEOUT minutes"
 
     - name: 🔍 Get PR Information
       id: pr-info
       shell: bash
       env:
         GITHUB_TOKEN: ${{ inputs.token }}
+        INPUT_PR_NUMBER: ${{ inputs.pr-number }}
+        EVENT_NUMBER: ${{ github.event.number }}
       run: |
         echo "🔍 Getting PR information..."
         
         # Determine PR number
-        if [ -n "${{ inputs.pr-number }}" ]; then
-          PR_NUMBER="${{ inputs.pr-number }}"
+        if [ -n "$INPUT_PR_NUMBER" ]; then
+          PR_NUMBER="$INPUT_PR_NUMBER"
         elif [ "${{ github.event_name }}" == "pull_request" ]; then
-          PR_NUMBER="${{ github.event.number }}"
+          PR_NUMBER="$EVENT_NUMBER"
         else
           echo "❌ No PR number provided and not in pull_request context"
           exit 1
@@ -144,6 +152,16 @@ runs:
     - name: ✅ Check Auto Merge Conditions
       id: check-conditions
       shell: bash
+      env:
+        INPUT_AUTO_MERGE_ENABLED: ${{ inputs.auto-merge-enabled }}
+        STEP_PR_INFO_PR_STATE: ${{ steps.pr-info.outputs.pr-state }}
+        STEP_PR_INFO_PR_DRAFT: ${{ steps.pr-info.outputs.pr-draft }}
+        STEP_PR_INFO_PR_MERGEABLE: ${{ steps.pr-info.outputs.pr-mergeable }}
+        INPUT_ALLOWED_AUTHORS: ${{ inputs.allowed-authors }}
+        STEP_PR_INFO_PR_AUTHOR: ${{ steps.pr-info.outputs.pr-author }}
+        INPUT_FORBIDDEN_LABELS: ${{ inputs.forbidden-labels }}
+        STEP_PR_INFO_PR_LABELS: ${{ steps.pr-info.outputs.pr-labels }}
+        INPUT_REQUIRED_LABELS: ${{ inputs.required-labels }}
       run: |
         echo "✅ Checking auto merge conditions..."
         
@@ -151,35 +169,35 @@ runs:
         REJECTION_REASONS=""
         
         # Check if auto merge is enabled
-        if [ "${{ inputs.auto-merge-enabled }}" != "true" ]; then
+        if [ "$INPUT_AUTO_MERGE_ENABLED" != "true" ]; then
           AUTO_MERGE_ALLOWED=false
           REJECTION_REASONS="$REJECTION_REASONS,Auto merge disabled"
         fi
         
         # Check PR state
-        if [ "${{ steps.pr-info.outputs.pr-state }}" != "open" ]; then
+        if [ "$STEP_PR_INFO_PR_STATE" != "open" ]; then
           AUTO_MERGE_ALLOWED=false
           REJECTION_REASONS="$REJECTION_REASONS,PR not open"
         fi
         
         # Check if PR is draft
-        if [ "${{ steps.pr-info.outputs.pr-draft }}" == "true" ]; then
+        if [ "$STEP_PR_INFO_PR_DRAFT" == "true" ]; then
           AUTO_MERGE_ALLOWED=false
           REJECTION_REASONS="$REJECTION_REASONS,PR is draft"
         fi
         
         # Check if PR is mergeable
-        if [ "${{ steps.pr-info.outputs.pr-mergeable }}" == "false" ]; then
+        if [ "$STEP_PR_INFO_PR_MERGEABLE" == "false" ]; then
           AUTO_MERGE_ALLOWED=false
           REJECTION_REASONS="$REJECTION_REASONS,PR has merge conflicts"
         fi
         
         # Check allowed authors
-        if [ -n "${{ inputs.allowed-authors }}" ]; then
+        if [ -n "$INPUT_ALLOWED_AUTHORS" ]; then
           ALLOWED=false
-          IFS=',' read -ra AUTHORS <<< "${{ inputs.allowed-authors }}"
+          IFS=',' read -ra AUTHORS <<< "$INPUT_ALLOWED_AUTHORS"
           for author in "${AUTHORS[@]}"; do
-            if [ "${{ steps.pr-info.outputs.pr-author }}" == "$author" ]; then
+            if [ "$STEP_PR_INFO_PR_AUTHOR" == "$author" ]; then
               ALLOWED=true
               break
             fi
@@ -192,10 +210,10 @@ runs:
         fi
         
         # Check forbidden labels
-        if [ -n "${{ inputs.forbidden-labels }}" ]; then
-          IFS=',' read -ra FORBIDDEN <<< "${{ inputs.forbidden-labels }}"
+        if [ -n "$INPUT_FORBIDDEN_LABELS" ]; then
+          IFS=',' read -ra FORBIDDEN <<< "$INPUT_FORBIDDEN_LABELS"
           for label in "${FORBIDDEN[@]}"; do
-            if [[ "${{ steps.pr-info.outputs.pr-labels }}" == *"$label"* ]]; then
+            if [[ "$STEP_PR_INFO_PR_LABELS" == *"$label"* ]]; then
               AUTO_MERGE_ALLOWED=false
               REJECTION_REASONS="$REJECTION_REASONS,Has forbidden label: $label"
             fi
@@ -203,10 +221,10 @@ runs:
         fi
         
         # Check required labels
-        if [ -n "${{ inputs.required-labels }}" ]; then
-          IFS=',' read -ra REQUIRED <<< "${{ inputs.required-labels }}"
+        if [ -n "$INPUT_REQUIRED_LABELS" ]; then
+          IFS=',' read -ra REQUIRED <<< "$INPUT_REQUIRED_LABELS"
           for label in "${REQUIRED[@]}"; do
-            if [[ "${{ steps.pr-info.outputs.pr-labels }}" != *"$label"* ]]; then
+            if [[ "$STEP_PR_INFO_PR_LABELS" != *"$label"* ]]; then
               AUTO_MERGE_ALLOWED=false
               REJECTION_REASONS="$REJECTION_REASONS,Missing required label: $label"
             fi
@@ -229,17 +247,23 @@ runs:
       shell: bash
       env:
         GITHUB_TOKEN: ${{ inputs.token }}
+        STEP_PR_INFO_PR_NUMBER: ${{ steps.pr-info.outputs.pr-number }}
+        STEP_PR_INFO_PR_HEAD_SHA: ${{ steps.pr-info.outputs.pr-head-sha }}
+        INPUT_WAIT_TIMEOUT: ${{ inputs.wait-timeout }}
+        INPUT_REQUIRED_CHECKS: ${{ inputs.required-checks }}
       run: |
         echo "⏳ Waiting for required checks..."
         
-        PR_NUMBER="${{ steps.pr-info.outputs.pr-number }}"
-        HEAD_SHA="${{ steps.pr-info.outputs.pr-head-sha }}"
-        TIMEOUT_MINUTES="${{ inputs.wait-timeout }}"
+        PR_NUMBER="$STEP_PR_INFO_PR_NUMBER"
+        HEAD_SHA="$STEP_PR_INFO_PR_HEAD_SHA"
+        TIMEOUT_MINUTES="$INPUT_WAIT_TIMEOUT"
+        # Only a number may reach the arithmetic below: bash evaluates text there.
+        [[ "$TIMEOUT_MINUTES" =~ ^[0-9]+$ ]] || TIMEOUT_MINUTES=0
         TIMEOUT_SECONDS=$((TIMEOUT_MINUTES * 60))
         
-        IFS=',' read -ra REQUIRED_CHECKS <<< "${{ inputs.required-checks }}"
+        IFS=',' read -ra REQUIRED_CHECKS <<< "$INPUT_REQUIRED_CHECKS"
         
-        echo "Required checks: ${{ inputs.required-checks }}"
+        echo "Required checks: $INPUT_REQUIRED_CHECKS"
         echo "Timeout: $TIMEOUT_MINUTES minutes"
         
         START_TIME=$(date +%s)
@@ -256,7 +280,7 @@ runs:
           
           ALL_PASSED=true
           for check in "${REQUIRED_CHECKS[@]}"; do
-            CHECK_STATUS=$(echo "$CHECK_RUNS" | jq -r ".check_runs[] | select(.name == \"$check\") | .conclusion")
+            CHECK_STATUS=$(echo "$CHECK_RUNS" | jq -r --arg name "$check" '.check_runs[] | select(.name == $name) | .conclusion')
             
             if [ "$CHECK_STATUS" == "success" ]; then
               echo "✅ $check: passed"
@@ -296,11 +320,13 @@ runs:
       shell: bash
       env:
         GITHUB_TOKEN: ${{ inputs.token }}
+        STEP_PR_INFO_PR_NUMBER: ${{ steps.pr-info.outputs.pr-number }}
+        INPUT_REQUIRED_REVIEWS: ${{ inputs.required-reviews }}
       run: |
         echo "👥 Checking required reviews..."
         
-        PR_NUMBER="${{ steps.pr-info.outputs.pr-number }}"
-        REQUIRED_REVIEWS="${{ inputs.required-reviews }}"
+        PR_NUMBER="$STEP_PR_INFO_PR_NUMBER"
+        REQUIRED_REVIEWS="$INPUT_REQUIRED_REVIEWS"
         
         # Get PR reviews using curl
         REVIEWS=$(curl -s \
@@ -331,24 +357,31 @@ runs:
       shell: bash
       env:
         GITHUB_TOKEN: ${{ inputs.token }}
+        STEP_PR_INFO_PR_NUMBER: ${{ steps.pr-info.outputs.pr-number }}
+        INPUT_MERGE_METHOD: ${{ inputs.merge-method }}
+        STEP_PR_INFO_PR_TITLE: ${{ steps.pr-info.outputs.pr-title }}
       run: |
         echo "🔀 Merging pull request..."
         
-        PR_NUMBER="${{ steps.pr-info.outputs.pr-number }}"
-        MERGE_METHOD="${{ inputs.merge-method }}"
+        PR_NUMBER="$STEP_PR_INFO_PR_NUMBER"
+        MERGE_METHOD="$INPUT_MERGE_METHOD"
         
         echo "Merging PR #$PR_NUMBER using $MERGE_METHOD method"
         
         # Prepare merge commit message
-        COMMIT_TITLE="${{ steps.pr-info.outputs.pr-title }}"
+        COMMIT_TITLE="$STEP_PR_INFO_PR_TITLE"
         COMMIT_MESSAGE="Automatically merged by GitHub Actions"
         
+        # jq does the JSON quoting: a pull request title can hold quotes and backslashes
+        MERGE_REQUEST=$(jq -nc --arg title "$COMMIT_TITLE" --arg message "$COMMIT_MESSAGE" --arg method "$MERGE_METHOD" \
+          '{commit_title: $title, commit_message: $message, merge_method: $method}')
+
         # Perform merge using curl
         MERGE_RESULT=$(curl -s \
           -X PUT \
           -H "Authorization: token $GITHUB_TOKEN" \
           -H "Accept: application/vnd.github.v3+json" \
-          -d "{\"commit_title\":\"$COMMIT_TITLE\",\"commit_message\":\"$COMMIT_MESSAGE\",\"merge_method\":\"$MERGE_METHOD\"}" \
+          -d "$MERGE_REQUEST" \
           "https://api.github.com/repos/${{ github.repository }}/pulls/$PR_NUMBER/merge")
         
         # Check if merge was successful
@@ -380,10 +413,11 @@ runs:
       shell: bash
       env:
         GITHUB_TOKEN: ${{ inputs.token }}
+        STEP_PR_INFO_PR_HEAD_REF: ${{ steps.pr-info.outputs.pr-head-ref }}
       run: |
         echo "🧹 Cleaning up merged branch..."
         
-        HEAD_REF="${{ steps.pr-info.outputs.pr-head-ref }}"
+        HEAD_REF="$STEP_PR_INFO_PR_HEAD_REF"
         
         echo "Deleting branch: $HEAD_REF"
         
@@ -413,18 +447,27 @@ runs:
     - name: 📊 Generate Merge Summary
       if: always()
       shell: bash
+      env:
+        STEP_CHECK_CONDITIONS_AUTO_MERGE_ALLOWED: ${{ steps.check-conditions.outputs.auto-merge-allowed }}
+        STEP_MERGE_PR_MERGED: ${{ steps.merge-pr.outputs.merged || 'false' }}
+        STEP_CLEANUP_BRANCH_DELETED: ${{ steps.cleanup.outputs.branch-deleted || 'false' }}
+        STEP_CHECK_CONDITIONS_REJECTION_REASONS: ${{ steps.check-conditions.outputs.rejection-reasons }}
+        STEP_PR_INFO_PR_NUMBER: ${{ steps.pr-info.outputs.pr-number }}
+        STEP_PR_INFO_PR_AUTHOR: ${{ steps.pr-info.outputs.pr-author }}
+        STEP_MERGE_PR_MERGE_METHOD_USED: ${{ steps.merge-pr.outputs.merge-method-used }}
+        STEP_MERGE_PR_MERGE_COMMIT_SHA: ${{ steps.merge-pr.outputs.merge-commit-sha }}
       run: |
         echo "📊 Generating merge summary..."
         
-        AUTO_MERGE_ALLOWED="${{ steps.check-conditions.outputs.auto-merge-allowed }}"
-        MERGED="${{ steps.merge-pr.outputs.merged || 'false' }}"
-        BRANCH_DELETED="${{ steps.cleanup.outputs.branch-deleted || 'false' }}"
-        REJECTION_REASONS="${{ steps.check-conditions.outputs.rejection-reasons }}"
+        AUTO_MERGE_ALLOWED="$STEP_CHECK_CONDITIONS_AUTO_MERGE_ALLOWED"
+        MERGED="$STEP_MERGE_PR_MERGED"
+        BRANCH_DELETED="$STEP_CLEANUP_BRANCH_DELETED"
+        REJECTION_REASONS="$STEP_CHECK_CONDITIONS_REJECTION_REASONS"
         
         echo ""
         echo "🔄 Auto Merge Summary:"
-        echo "  • PR Number: ${{ steps.pr-info.outputs.pr-number }}"
-        echo "  • Author: ${{ steps.pr-info.outputs.pr-author }}"
+        echo "  • PR Number: $STEP_PR_INFO_PR_NUMBER"
+        echo "  • Author: $STEP_PR_INFO_PR_AUTHOR"
         echo "  • Auto Merge Allowed: $AUTO_MERGE_ALLOWED"
         echo "  • Merged: $MERGED"
         echo "  • Branch Deleted: $BRANCH_DELETED"
@@ -434,8 +477,8 @@ runs:
         fi
         
         if [ "$MERGED" == "true" ]; then
-          echo "  • Merge Method: ${{ steps.merge-pr.outputs.merge-method-used }}"
-          echo "  • Merge Commit: ${{ steps.merge-pr.outputs.merge-commit-sha }}"
+          echo "  • Merge Method: $STEP_MERGE_PR_MERGE_METHOD_USED"
+          echo "  • Merge Commit: $STEP_MERGE_PR_MERGE_COMMIT_SHA"
         fi
 
     - name: ❌ Auto Merge Failed
@@ -447,18 +490,24 @@ runs:
           steps.merge-pr.outputs.merged != 'true'
         )
       shell: bash
+      env:
+        INPUT_REQUIRED_CHECKS: ${{ inputs.required-checks }}
+        STEP_WAIT_CHECKS_CHECKS_PASSED: ${{ steps.wait-checks.outputs.checks-passed }}
+        INPUT_REQUIRED_REVIEWS: ${{ inputs.required-reviews }}
+        STEP_CHECK_REVIEWS_REVIEWS_SATISFIED: ${{ steps.check-reviews.outputs.reviews-satisfied }}
+        STEP_MERGE_PR_MERGED: ${{ steps.merge-pr.outputs.merged }}
       run: |
         echo "❌ Auto merge failed"
         
-        if [ "${{ inputs.required-checks }}" != "" ] && [ "${{ steps.wait-checks.outputs.checks-passed }}" != "true" ]; then
+        if [ "$INPUT_REQUIRED_CHECKS" != "" ] && [ "$STEP_WAIT_CHECKS_CHECKS_PASSED" != "true" ]; then
           echo "Reason: Required checks did not pass"
         fi
         
-        if [ "${{ inputs.required-reviews }}" != "0" ] && [ "${{ steps.check-reviews.outputs.reviews-satisfied }}" != "true" ]; then
+        if [ "$INPUT_REQUIRED_REVIEWS" != "0" ] && [ "$STEP_CHECK_REVIEWS_REVIEWS_SATISFIED" != "true" ]; then
           echo "Reason: Insufficient approving reviews"
         fi
         
-        if [ "${{ steps.merge-pr.outputs.merged }}" != "true" ]; then
+        if [ "$STEP_MERGE_PR_MERGED" != "true" ]; then
           echo "Reason: Merge operation failed"
         fi
         
