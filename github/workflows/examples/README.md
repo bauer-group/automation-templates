@@ -301,3 +301,4 @@ When adding new examples:
 3. Include comments explaining key configurations
 4. Update this README with the new example
 5. Run `python tools/check_example_calls.py` - it checks each template call against the template it calls
+6. Run `python tools/check_run_interpolation.py` - text such as inputs and outputs reaches a `run:` script through `env:`, never as `${{ }}` in the script

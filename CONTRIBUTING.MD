@@ -131,6 +131,28 @@ Before contributing, please:
 - Secure secret management
 - Performance optimization (caching, parallelization)
 
+#### Values in Scripts
+
+`${{ }}` in a `run:` body is replaced before the shell starts, so a quote, a dollar sign
+or a newline in the value becomes part of the script. Hand text over in `env:` and read
+it as a quoted variable:
+
+```yaml
+- env:
+    INPUT_OUTPUT_FILE: ${{ inputs.output-file }}
+  run: cp report.md "$INPUT_OUTPUT_FILE"
+```
+
+- Boolean and number inputs of a workflow and run metadata such as `github.sha` may stay in the script; inputs of a composite action are always text
+- Prefix the names (`INPUT_`, `OUT_`, `MATRIX_`): tools read plain ones such as `VERSION` or `CONFIGURATION` themselves
+- An input that is a command to run goes through `eval` or `bash -c`, with a comment in that step: `# allow-in-run: $INPUT_TEST_COMMAND - the input is the command to run`
+
+The Workflow Validation run fails on anything else. Check it before pushing:
+
+```bash
+python tools/check_run_interpolation.py
+```
+
 ## 🏗️ Architecture Standards
 
 ### Modular Design Principles

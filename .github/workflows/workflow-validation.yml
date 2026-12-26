@@ -19,6 +19,7 @@ on:
       - 'tools/deploy_automations.py'
       - 'tools/deploy-config.yml'
       - 'tools/check_example_calls.py'
+      - 'tools/check_run_interpolation.py'
       - 'tools/check_markdown_links.py'
       - 'tools/actionlint_update.py'
       - 'tools/tests/**'
@@ -35,6 +36,7 @@ on:
       - 'tools/deploy_automations.py'
       - 'tools/deploy-config.yml'
       - 'tools/check_example_calls.py'
+      - 'tools/check_run_interpolation.py'
       - 'tools/check_markdown_links.py'
       - 'tools/actionlint_update.py'
       - 'tools/tests/**'
@@ -602,3 +604,15 @@ jobs:
       - name: "🔍 example calls: examples, templates and actions match what they call"
         shell: bash
         run: python tools/check_example_calls.py
+
+      # ${{ }} in a run: body is replaced before the shell starts, so a quote, a
+      # dollar sign or a newline in the value changes the script. Text goes through
+      # env: instead; only booleans, numbers and run metadata may be pasted. An
+      # input that is a command to run is exempted by a comment with the reason.
+      - name: "🧪 pasted values: self-test"
+        shell: bash
+        run: python tools/tests/test_check_run_interpolation.py
+
+      - name: "🔍 pasted values: no script contains free text"
+        shell: bash
+        run: python tools/check_run_interpolation.py
