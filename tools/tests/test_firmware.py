@@ -1139,7 +1139,8 @@ def apt_install(place):
         "dpkg-query": '[ "${@: -1}" = ccache ] && printf installed || exit 1',
         "id": "echo 1000", "sleep": 'echo "sleep $1" >> "$LOG"',
         "sudo": 'echo "sudo $*" >> "$LOG"; exec "$@"', "env": 'shift; exec "$@"',
-        "apt-get": 'echo "$*" >> "$LOG"; [ "$(grep -c "install -y" "$LOG")" -ge "$GOOD" ] || case "$*" in *install*) exit 100 ;; esac',
+        "apt-get": 'echo "$*" >> "$LOG"; [ "$(grep -c "install -y" "$LOG")" -ge "$GOOD" ] || '
+                   'case "$*" in *download-only*) ;; *install*) exit 100 ;; esac',
     }
     tools = place.root / "bin"
     for name, body in stand_ins.items():
@@ -1156,7 +1157,10 @@ def apt_install(place):
     equal((code, log), (0, ""))
     code, log, _ = install("ccache", "cppcheck", "g++")
     assert code == 0 and log.rstrip().endswith("install -y -qq --no-install-recommends cppcheck g++"), log
-    assert log.startswith("sudo apt-get") and "sudo env DEBIAN_FRONTEND=noninteractive apt-get" in log, log
+    assert "sudo env DEBIAN_FRONTEND=noninteractive apt-get" in log, log
+    # A server that does not answer must not cost the whole job, and the installation must not be stopped
+    assert "sudo timeout -k 10 120 apt-get" in log and "sudo timeout -k 10 300 apt-get" in log, log
+    assert "timeout" not in log[log.index("sudo env"):].splitlines()[0], log
     code, log, err = install("cppcheck", good=99)
     equal((code, log.count("sudo env"), log.count("sleep")), (1, 3, 2))
     assert "could not be installed: cppcheck" in err

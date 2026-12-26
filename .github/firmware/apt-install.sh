@@ -26,11 +26,15 @@ fi
 SUDO=()
 [ "$(id -u)" -eq 0 ] || SUDO=(sudo)
 
-# The lock: on a fresh machine the automatic updates of Ubuntu can still be running
+# The lock: on a fresh machine the automatic updates of Ubuntu can still be running.
+# The time limits: apt-get can wait for a server without end. The installation itself has none, because
+# it needs no network, and stopping it halfway would leave a broken system.
+APT=(apt-get -o DPkg::Lock::Timeout=60)
+INSTALL=(-y -qq --no-install-recommends "${MISSING[@]}")
 for ATTEMPT in 1 2 3; do
-  if "${SUDO[@]}" apt-get -o DPkg::Lock::Timeout=60 update -qq &&
-    "${SUDO[@]}" env DEBIAN_FRONTEND=noninteractive \
-      apt-get -o DPkg::Lock::Timeout=60 install -y -qq --no-install-recommends "${MISSING[@]}"; then
+  if "${SUDO[@]}" timeout -k 10 120 "${APT[@]}" update -qq &&
+    "${SUDO[@]}" timeout -k 10 300 "${APT[@]}" install --download-only "${INSTALL[@]}" &&
+    "${SUDO[@]}" env DEBIAN_FRONTEND=noninteractive "${APT[@]}" install "${INSTALL[@]}"; then
     exit 0
   fi
   echo "apt-get failed, attempt $ATTEMPT of 3" >&2
