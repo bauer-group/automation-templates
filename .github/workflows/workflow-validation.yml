@@ -509,7 +509,7 @@ jobs:
         shell: bash
         run: bash .github/workflows/tests/validate-list-inputs.test.sh
 
-      - name: "🧪 examples: the cleanup profile exists"
+      - name: "🧪 examples: cleanup profile and runner images exist"
         shell: bash
         run: bash .github/workflows/tests/example-values.test.sh
 

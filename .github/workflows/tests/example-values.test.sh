@@ -5,6 +5,9 @@
 #   - config-profile of modules-repository-cleanup.yml: scheduled-maintenance.yml
 #     passed 'maintenance', which the module rejects, so the example failed for
 #     everyone who copied it. The module's real check runs on every example's value.
+#   - runner labels: kernel-module.yml used ubuntu-22.04, which GitHub retires on
+#     2027-04-17 (actions/runner-images#14254). actionlint only learns of a retired
+#     label with a later release.
 #
 # Needs bash and python3 with PyYAML (all on ubuntu-latest).
 #
@@ -57,6 +60,15 @@ done <<< "$CALLS"
 if accepts no-such-profile; then
   echo "FAIL the check accepts any profile - this test proves nothing any more"
   FAILED=$((FAILED + 1))
+fi
+
+RETIRED='\b(ubuntu-(20|22)\.04|windows-2019|macos-1[1-4])\b'
+if FOUND=$(grep -rnE --include='*.yml' "^[^#]*$RETIRED" .github github); then
+  echo "FAIL a runner image that GitHub retired or is about to retire is used:"
+  sed 's/^/       /' <<< "$FOUND"
+  FAILED=$((FAILED + 1))
+else
+  echo "ok   no workflow or example uses a retired runner image"
 fi
 
 echo

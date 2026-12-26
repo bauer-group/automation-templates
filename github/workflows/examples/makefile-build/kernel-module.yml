@@ -49,17 +49,14 @@ jobs:
     name: 🐧 Multi-Kernel Build
     strategy:
       matrix:
-        kernel_version:
-          - "5.15"  # LTS
-          - "6.1"   # LTS
-          - "6.6"   # LTS
+        # linux-headers-generic installs the headers of the release's own kernel. An
+        # image offers no others, except the newer ones of its hardware enablement
+        # stack (linux-headers-generic-hwe-24.04).
         include:
-          - kernel_version: "5.15"
-            ubuntu_version: "ubuntu-22.04"
-          - kernel_version: "6.1"
-            ubuntu_version: "ubuntu-22.04"
-          - kernel_version: "6.6"
+          - kernel_version: "6.8"
             ubuntu_version: "ubuntu-24.04"
+          - kernel_version: "7.0"
+            ubuntu_version: "ubuntu-26.04"
     
     runs-on: ${{ matrix.ubuntu_version }}
     
@@ -67,14 +64,23 @@ jobs:
       - name: 🔍 Checkout Code
         uses: actions/checkout@v7
       
+      # The runner runs an azure kernel, so $(uname -r) does not name the installed
+      # headers. The module's Makefile has to take KDIR from the environment:
+      #   KDIR ?= /lib/modules/$(shell uname -r)/build
       - name: 🐧 Install Kernel Headers
+        env:
+          KERNEL_VERSION: ${{ matrix.kernel_version }}
         run: |
           sudo apt-get update
           sudo apt-get install -y linux-headers-generic build-essential
           
-          # Show kernel version info
-          uname -r
-          ls -la "/lib/modules/$(uname -r)/build"
+          KDIR="$(printf '%s\n' "/lib/modules/$KERNEL_VERSION".*-generic/build | sort -V | tail -n 1)"
+          if [ ! -d "$KDIR" ]; then
+            echo "::error::linux-headers-generic did not install headers for kernel $KERNEL_VERSION"
+            exit 1
+          fi
+          echo "Building against $KDIR (the runner runs $(uname -r))"
+          echo "KDIR=$KDIR" >> "$GITHUB_ENV"
       
       - name: 🔨 Build Module
         uses: bauer-group/automation-templates/.github/actions/makefile-build@main
