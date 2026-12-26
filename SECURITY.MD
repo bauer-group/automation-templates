@@ -1,5 +1,5 @@
 <!-- AUTO-GENERATED FILE. DO NOT EDIT. Edit docs/SECURITY.template.MD instead. -->
-<!-- Generated on 2026-12-26 07:16:30 UTC -->
+<!-- Generated on 2026-12-26 15:59:13 UTC -->
 
 # 🛡️ Security Policy
 
@@ -48,15 +48,15 @@ We actively maintain and provide security updates for supported versions:
 
 | Version | Support Status | Security Updates |
 |---------|---------------|------------------|
-| 11.16.3 (current) | ✅ Full Support | ✅ Yes |
+| 11.16.4 (current) | ✅ Full Support | ✅ Yes |
+| 11.16.3 | ❌ End of Life | ❌ No |
 | 11.16.2 | ❌ End of Life | ❌ No |
 | 11.16.1 | ❌ End of Life | ❌ No |
 | 11.16.0 | ❌ End of Life | ❌ No |
-| 11.15.0 | ❌ End of Life | ❌ No |
 
 ### Version Support Policy
 
-- **Current Version**: Full feature and security support for the latest release (11.16.3)
+- **Current Version**: Full feature and security support for the latest release (11.16.4)
 - **Previous Versions**: No support provided - users should upgrade to the current version
 - **Security Updates**: Only applied to the current version
 
@@ -312,10 +312,10 @@ We recognize security contributors through:
 
 This security policy is subject to BAUER GROUP's information security policies and applicable laws. By using this repository, you agree to follow these security guidelines and report any security issues responsibly.
 
-**Last Updated**: 2026-12-26 07:16:30 UTC  
+**Last Updated**: 2026-12-26 15:59:13 UTC  
 **Next Review**: December 2027  
 **Policy Version**: 1.0.0  
-**Repository Version**: 11.16.3
+**Repository Version**: 11.16.4
 
 ---
 
