@@ -168,6 +168,7 @@ check_input words $A/makefile-build/action.yml "🔨 Build Project" INPUT_MAKE_T
 
 check_input quoted $W/esp32-build.yml id:build INPUT_BUILD_ARGS
 check_input quoted $W/stm32-build.yml id:build INPUT_BUILD_ARGS
+check_input quoted $W/zephyr-build.yml id:build INPUT_BUILD_ARGS
 
 echo ""
 if [ "$FAILED" -gt 0 ]; then echo "❌ $FAILED check(s) failed"; exit 1; fi

@@ -1,0 +1,21 @@
+# The west manifest: the one place that names the version of Zephyr.
+#
+# Zephyr brings dozens of modules, together several gigabytes. name-allowlist loads only
+# those that this application needs.
+manifest:
+  remotes:
+    - name: zephyrproject-rtos
+      url-base: https://github.com/zephyrproject-rtos
+
+  projects:
+    - name: zephyr
+      remote: zephyrproject-rtos
+      revision: v4.5.1
+      import:
+        name-allowlist:
+          - cmsis_6        # core of Arm Cortex-M
+          - hal_stm32      # drivers of the vendor for nucleo_f767zi
+          - mcuboot        # bootloader, only for "mcuboot: true"
+          - mbedtls        # cryptography of the bootloader
+          - tf-psa-crypto
+          - zcbor
