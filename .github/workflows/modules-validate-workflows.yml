@@ -26,11 +26,17 @@ on:
         default: |
           .github/workflows/*.yml
           .github/workflows/*.yaml
+      # This repository lints itself with this default (workflow-validation.yml passes
+      # no version), so callers get exactly what was tested here. actionlint-update.yml
+      # opens an issue when a newer release exists; raise the default together with its
+      # checksum in the install step, after fixing what the new release reports.
+      # 1.7.12 does not know yet that macos-14 was retired on 2026-11-02, so retired
+      # runner labels still need a manual check.
       actionlint-version:
         description: "actionlint release to use, as X.Y.Z"
         required: false
         type: string
-        default: "1.7.7"
+        default: "1.7.12"
       shellcheck-severity:
         description: "Minimum shellcheck severity that blocks the run: error, warning, info or style."
         required: false

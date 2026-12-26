@@ -13,7 +13,8 @@
 #     that is missing all fail;
 #   - a malformed version is rejected before anything is requested;
 #   - a failed download is retried a bounded number of times;
-#   - the default version has a pin.
+#   - the default version has a pin, and this repository's own validation run
+#     passes no version, so it always tests the default callers get.
 #
 # `curl`, `sudo` and `sleep` are stubbed on PATH: nothing is downloaded or
 # installed. The tarball is a real one, holding a stand-in `actionlint`.
@@ -52,6 +53,7 @@ if len(steps) != 1 or "${{" in steps[0]["run"]:
 save("step.sh", steps[0]["run"])
 save("default", module[True]["workflow_call"]["inputs"]["actionlint-version"]["default"])
 save("pins", "".join(f"{v} {s}\n" for v, s in re.findall(r"^\s*([0-9.]+)\) EXPECTED=([0-9a-f]{64}) ;;$", steps[0]["run"], re.M)))
+save("override", str("actionlint-version" in load("workflow-validation.yml")["jobs"]["validate"]["with"]))
 PYEOF
 DEFAULT="$(cat "$WORK/default")"
 PIN="$(awk -v v="$DEFAULT" '$1 == v { print $2 }' "$WORK/pins")"
@@ -119,6 +121,7 @@ says() { if grep -q -- "$2" "$STATE/out"; then pass "$1"; else fail "$1"; sed 's
 
 echo "- the default"
 check "the default version $DEFAULT has a pinned checksum" "${#PIN}" 64
+check "workflow-validation.yml passes no actionlint-version" "$(cat "$WORK/override")" False
 
 echo "- pinned version, right checksum"
 run_case step-fixture-pin.sh "$DEFAULT" 404

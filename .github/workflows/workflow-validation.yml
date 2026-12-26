@@ -60,14 +60,8 @@ jobs:
         github/workflows/examples/*/*.yml
         github/workflows/examples/*/*.yaml
 
-      # The latest actionlint release as of 2026-12-25. The module's default,
-      # 1.7.7, still accepts runner labels GitHub has retired (ubuntu-20.04,
-      # windows-2019, macos-13) and checks fewer action inputs: it passed 12
-      # findings here that 1.7.12 reports. 1.7.12 does not know yet that
-      # macos-14 was retired on 2026-11-02 either, so retired labels still
-      # need a manual check. Raise the version when a release ships, after
-      # fixing what it reports.
-      actionlint-version: '1.7.12'
+      # No actionlint-version on purpose: this run tests the module's default, the
+      # version callers get. A default nobody runs here ages unnoticed.
 
       # copilot-requests: write is a real permission scope - GitHub documents it as
       # the way to authenticate the Copilot CLI from github.token, and it is what
