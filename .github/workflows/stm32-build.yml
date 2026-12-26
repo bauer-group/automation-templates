@@ -1,0 +1,773 @@
+# Builds firmware for STM32 from the CMake presets of the project, as CubeMX generates them.
+#
+#   prepare      checks the inputs, decides version, names and builds
+#   build        one job per preset: compile, check, measure, package, compare with the budget
+#   host-tests   unit tests on the runner, with coverage
+#   simulation   boots the finished ELF file in Renode
+#   gate         one result for all of it; mark this one as required
+#
+# Documentation: docs/workflows/stm32-build.md. A project that uses every part: demos/stm32,
+# built by demo-stm32.yml. What the firmware templates share is in .github/firmware/.
+name: "🔌 STM32 Build"
+
+on:
+  workflow_call:
+    inputs:
+      toolchain-version:
+        description: 'Version of the Arm GNU Toolchain, for example 16.2.rel1. No default: a new compiler changes the firmware'
+        type: string
+        required: true
+      toolchain-sha256:
+        description: 'SHA-256 of the toolchain archive. Needed only for a version that the template does not know'
+        type: string
+        required: false
+        default: ''
+      presets:
+        description: 'JSON list of the CMake configure presets to build'
+        type: string
+        required: false
+        default: '["Release"]'
+      project-path:
+        description: 'Directory of the firmware project in the repository. Every other path is relative to it'
+        type: string
+        required: false
+        default: '.'
+      project-name:
+        description: 'Name in file and artifact names: letters, digits, dot, underscore, hyphen, at most 64. Empty: last part of project-path, or the repository name'
+        type: string
+        required: false
+        default: ''
+      version:
+        description: 'Firmware version, for example 1.4.0. Empty: the tag without v, otherwise a development version'
+        type: string
+        required: false
+        default: ''
+      build-args:
+        description: 'Extra CMake arguments. Quotes group words, nothing is executed'
+        type: string
+        required: false
+        default: ''
+      pre-build-command:
+        description: 'Command to run in project-path before each build and test, for example a code generator'
+        type: string
+        required: false
+        default: ''
+      host-tests:
+        description: 'Host tests to run. ESP32 and Zephyr: directory, relative to project-path. STM32: CMake preset. PlatformIO: JSON list of environments. Empty: none'
+        type: string
+        required: false
+        default: ''
+      coverage-minimum:
+        description: 'Minimum line coverage of the host tests in percent. 0: report only'
+        type: number
+        required: false
+        default: 0
+      simulation-tests:
+        description: 'Test file or directory for the simulator, relative to project-path. Empty: none'
+        type: string
+        required: false
+        default: ''
+      simulation-builds:
+        description: 'JSON list of the build names to simulate. Empty list: all'
+        type: string
+        required: false
+        default: '[]'
+      size-budget:
+        description: 'One limit per line, for example FLASH=90%, RAM=60K or Debug/FLASH=98%. Over the limit fails the build'
+        type: string
+        required: false
+        default: ''
+      static-analysis:
+        description: 'Run cppcheck on the files of the project. Errors and warnings fail the build'
+        type: boolean
+        required: false
+        default: true
+      static-analysis-exclude:
+        description: 'Files that the static analysis leaves out: one pattern per line, relative to project-path'
+        type: string
+        required: false
+        default: ''
+      submodules:
+        description: 'Submodules to check out: recursive, true or false'
+        type: string
+        required: false
+        default: 'recursive'
+      artifact-retention-days:
+        description: 'Days to keep the uploaded artifacts'
+        type: number
+        required: false
+        default: 30
+      runs-on:
+        description: 'Runner label, or a JSON array of labels'
+        type: string
+        required: false
+        default: 'ubuntu-24.04'
+      timeout-minutes:
+        description: 'Time limit in minutes for each build, test and simulation job'
+        type: number
+        required: false
+        default: 45
+    outputs:
+      version:
+        description: 'Version that is built into the firmware'
+        value: ${{ jobs.prepare.outputs.version }}
+      project:
+        description: 'Name of the project in file and artifact names'
+        value: ${{ jobs.prepare.outputs.project }}
+      builds:
+        description: 'JSON list of the build names, for example ["Debug","Release"]'
+        value: ${{ jobs.prepare.outputs.builds }}
+      release-build:
+        description: 'true if a version was given or the run is on a tag, and it is not a pull request'
+        value: ${{ jobs.prepare.outputs.release-build }}
+      artifact-pattern:
+        description: 'Pattern of the firmware artifacts, for firmware-release.yml'
+        value: ${{ jobs.prepare.outputs.artifact-pattern }}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  prepare:
+    name: "🔧 Prepare"
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      project: ${{ steps.plan.outputs.project }}
+      commit: ${{ steps.plan.outputs.commit }}
+      release-build: ${{ steps.plan.outputs.release-build }}
+      builds: ${{ steps.plan.outputs.builds }}
+      artifact-pattern: ${{ steps.plan.outputs.artifact-pattern }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+      simulation-matrix: ${{ steps.plan.outputs.simulation-matrix }}
+    steps:
+      - name: "🧹 Clean Working Directories"
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf firmware-tools-checkout firmware-build firmware-out firmware-simulation firmware-reports \
+            firmware-baseline firmware-cache firmware-in firmware-release
+
+      - name: "📥 Checkout Repository"
+        uses: actions/checkout@v7
+        with:
+          submodules: ${{ inputs.submodules }}
+          persist-credentials: false
+
+      - name: "🧰 Get Firmware Tools"
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: firmware-tools-checkout
+          sparse-checkout: .github/firmware
+          persist-credentials: false
+
+      - name: "🧰 Load Firmware Tools"
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf "$RUNNER_TEMP/firmware-tools"
+          mv firmware-tools-checkout "$RUNNER_TEMP/firmware-tools"
+          echo "FIRMWARE_TOOLS=$RUNNER_TEMP/firmware-tools/.github/firmware" >> "$GITHUB_ENV"
+
+      # Every mistake in an input is found here, before a build starts
+      - name: "🔧 Plan Builds"
+        id: plan
+        env:
+          INPUT_PROJECT_PATH: ${{ inputs.project-path }}
+          INPUT_PROJECT_NAME: ${{ inputs.project-name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_PRESETS: ${{ inputs.presets }}
+          INPUT_HOST_TESTS: ${{ inputs.host-tests }}
+          INPUT_COVERAGE_MINIMUM: ${{ inputs.coverage-minimum }}
+          INPUT_SIMULATION_TESTS: ${{ inputs.simulation-tests }}
+          INPUT_SIMULATION_BUILDS: ${{ inputs.simulation-builds }}
+          INPUT_SIZE_BUDGET: ${{ inputs.size-budget }}
+          INPUT_TOOLCHAIN_VERSION: ${{ inputs.toolchain-version }}
+          INPUT_TOOLCHAIN_SHA256: ${{ inputs.toolchain-sha256 }}
+        run: |
+          set -euo pipefail
+          python3 -I "$FIRMWARE_TOOLS/firmware.py" plan --platform stm32 --config-env INPUT_PRESETS
+          command -v cmake > /dev/null || bash "$FIRMWARE_TOOLS/apt-install.sh" cmake
+          python3 -I "$FIRMWARE_TOOLS/firmware.py" stm32-check
+
+  build:
+    name: "🏗️ Build (${{ matrix.config }})"
+    needs: prepare
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    env:
+      FIRMWARE_VERSION: ${{ needs.prepare.outputs.version }}
+      FIRMWARE_PROJECT: ${{ needs.prepare.outputs.project }}
+      FIRMWARE_COMMIT: ${{ needs.prepare.outputs.commit }}
+      FIRMWARE_BUILD: ${{ matrix.id }}
+      # Compares the content of the compiler, not its date: the archive is unpacked in every run
+      CCACHE_COMPILERCHECK: content
+      CCACHE_MAXSIZE: 400M
+    steps:
+      - name: "🧹 Clean Working Directories"
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf firmware-tools-checkout firmware-build firmware-out firmware-simulation firmware-reports \
+            firmware-baseline firmware-cache firmware-in firmware-release
+
+      - name: "📥 Checkout Repository"
+        uses: actions/checkout@v7
+        with:
+          submodules: ${{ inputs.submodules }}
+          persist-credentials: false
+
+      - name: "🧰 Get Firmware Tools"
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: firmware-tools-checkout
+          sparse-checkout: .github/firmware
+          persist-credentials: false
+
+      - name: "🧰 Load Firmware Tools"
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf "$RUNNER_TEMP/firmware-tools"
+          mv firmware-tools-checkout "$RUNNER_TEMP/firmware-tools"
+          echo "FIRMWARE_TOOLS=$RUNNER_TEMP/firmware-tools/.github/firmware" >> "$GITHUB_ENV"
+
+      - name: "📁 Prepare Workspace"
+        id: workspace
+        env:
+          INPUT_PROJECT_PATH: ${{ inputs.project-path }}
+          INPUT_TOOLCHAIN_VERSION: ${{ inputs.toolchain-version }}
+          INPUT_TOOLCHAIN_SHA256: ${{ inputs.toolchain-sha256 }}
+        run: |
+          set -euo pipefail
+          # The folders of the template do not make the working tree of the project dirty
+          grep -qxF "/firmware-*/" .git/info/exclude || echo "/firmware-*/" >> .git/info/exclude
+          mkdir -p firmware-build firmware-reports firmware-cache/{dl,ccache}
+          PROJECT_DIR="$(realpath "$INPUT_PROJECT_PATH")"
+          KEY="$(python3 -I "$FIRMWARE_TOOLS/firmware.py" fetch-key arm-gnu-toolchain "$INPUT_TOOLCHAIN_VERSION" \
+            --sha256 "$INPUT_TOOLCHAIN_SHA256")"
+          echo "toolchain-key=$KEY" >> "$GITHUB_OUTPUT"
+          {
+            echo "FIRMWARE_PROJECT_DIR=$PROJECT_DIR"
+            echo "CCACHE_DIR=$GITHUB_WORKSPACE/firmware-cache/ccache"
+          } >> "$GITHUB_ENV"
+
+      - name: "💾 Restore Toolchain Archive"
+        id: toolchain-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: firmware-cache/dl
+          key: ${{ steps.workspace.outputs.toolchain-key }}
+
+      # The checksum is checked after the download and again after every restore
+      - name: "🧰 Install Toolchain"
+        id: toolchain
+        env:
+          INPUT_TOOLCHAIN_VERSION: ${{ inputs.toolchain-version }}
+          INPUT_TOOLCHAIN_SHA256: ${{ inputs.toolchain-sha256 }}
+        run: |
+          set -euo pipefail
+          python3 -I "$FIRMWARE_TOOLS/firmware.py" fetch arm-gnu-toolchain "$INPUT_TOOLCHAIN_VERSION" \
+            --sha256 "$INPUT_TOOLCHAIN_SHA256" --dest firmware-cache/dl
+          rm -rf "$RUNNER_TEMP/arm"
+          mkdir "$RUNNER_TEMP/arm"
+          tar -xJf firmware-cache/dl/arm-gnu-toolchain-*.tar.xz -C "$RUNNER_TEMP/arm" --strip-components=1
+          echo "$RUNNER_TEMP/arm/bin" >> "$GITHUB_PATH"
+
+      - name: "📦 Install Packages"
+        id: packages
+        run: |
+          set -euo pipefail
+          PACKAGES=(ccache ninja-build cppcheck)
+          command -v cmake > /dev/null || PACKAGES+=(cmake)
+          bash "$FIRMWARE_TOOLS/apt-install.sh" "${PACKAGES[@]}"
+
+      - name: "💾 Restore Compiler Cache"
+        uses: actions/cache/restore@v6
+        with:
+          path: firmware-cache/ccache
+          key: firmware-ccache/stm32/${{ inputs.toolchain-version }}/${{ needs.prepare.outputs.project }}/${{ matrix.id }}/${{ github.sha }}
+          restore-keys: |
+            firmware-ccache/stm32/${{ inputs.toolchain-version }}/${{ needs.prepare.outputs.project }}/${{ matrix.id }}/
+
+      - name: "💾 Restore Size Baseline"
+        uses: actions/cache/restore@v6
+        with:
+          path: firmware-baseline
+          key: firmware-size/${{ needs.prepare.outputs.project }}/${{ matrix.id }}/${{ github.sha }}
+          restore-keys: |
+            firmware-size/${{ needs.prepare.outputs.project }}/${{ matrix.id }}/
+
+      - name: "🔧 Pre-Build Command"
+        id: pre-build
+        if: inputs.pre-build-command != ''
+        env:
+          INPUT_PRE_BUILD_COMMAND: ${{ inputs.pre-build-command }}
+        run: |
+          # allow-in-run: $INPUT_PRE_BUILD_COMMAND - the input is the command to run
+          set -euo pipefail
+          cd "$FIRMWARE_PROJECT_DIR"
+          bash -c "$INPUT_PRE_BUILD_COMMAND"
+
+      - name: "🏗️ Build"
+        id: build
+        env:
+          MATRIX_CONFIG: ${{ matrix.config }}
+          INPUT_BUILD_ARGS: ${{ inputs.build-args }}
+        run: |
+          set -euo pipefail
+          # Quotes group words as in a shell, but nothing is expanded or run. A backslash at the
+          # end of a line joins it with the next one. xargs runs first alone, to fail on an open quote.
+          ARGS=${INPUT_BUILD_ARGS//$'\\\n'/}
+          printf '%s' "$ARGS" | xargs -r true
+          BUILD_ARGS=()
+          while IFS= read -r -d '' ARG; do BUILD_ARGS+=("$ARG"); done \
+            < <(printf '%s' "$ARGS" | xargs -r printf '%s\0')
+
+          OUT="$GITHUB_WORKSPACE/firmware-build"
+          cd "$FIRMWARE_PROJECT_DIR"
+          # -B replaces the build folder of the preset
+          cmake --preset "$MATRIX_CONFIG" -B "$OUT" -DFIRMWARE_VERSION="$FIRMWARE_VERSION" \
+            -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache "${BUILD_ARGS[@]}"
+          cmake --build "$OUT" --parallel "$(nproc)"
+
+      # Looks at the result: the version in the flash content, not the parameter given to CMake
+      - name: "🔍 Verify Firmware"
+        id: verify
+        env:
+          FIRMWARE_RELEASE_BUILD: ${{ needs.prepare.outputs.release-build }}
+        run: |
+          set -euo pipefail
+          ADDRESS="$(python3 -I "$FIRMWARE_TOOLS/firmware.py" stm32-image --build firmware-build --out firmware-build/image)"
+          echo "$ADDRESS" > firmware-build/image/address
+          python3 -I "$FIRMWARE_TOOLS/firmware.py" find-text --text "$FIRMWARE_VERSION" \
+            --elf firmware-build/image/app.elf --release "$FIRMWARE_RELEASE_BUILD" \
+            --hint "Declare set(FIRMWARE_VERSION \"0.0.0-dev\" CACHE STRING \"\") in CMakeLists.txt, pass it on with target_compile_definitions(… FIRMWARE_VERSION=\"\${FIRMWARE_VERSION}\"), and use the macro in the code, for example in a start message."
+
+      # CubeMX projects build only the ELF file
+      - name: "📊 Measure Size"
+        id: size
+        run: |
+          set -euo pipefail
+          arm-none-eabi-objcopy -O ihex firmware-build/image/app.elf firmware-build/image/app.hex
+          arm-none-eabi-objcopy -O binary firmware-build/image/app.elf firmware-build/image/app.bin
+          arm-none-eabi-nm -S --size-sort -t d firmware-build/image/app.elf > firmware-build/symbols.txt
+          python3 -I "$FIRMWARE_TOOLS/firmware.py" size-elf --elf firmware-build/image/app.elf \
+            --map firmware-build/image/app.map --out firmware-build/size.json
+
+      - name: "📦 Package Firmware"
+        id: package
+        env:
+          MATRIX_CONFIG: ${{ matrix.config }}
+        run: |
+          set -euo pipefail
+          TOOLCHAIN="$(arm-none-eabi-gcc --version | sed -n 1p)"
+          CMAKE="$(cmake --version | sed -n '1s/^cmake version //p')"
+          ADDRESS="$(cat firmware-build/image/address)"
+          python3 -I "$FIRMWARE_TOOLS/firmware.py" package --out firmware-out --platform stm32 \
+            --target "" --config "$MATRIX_CONFIG" --framework "cmake=$CMAKE" --toolchain "$TOOLCHAIN" \
+            --signing none --size firmware-build/size.json \
+            --file "app=firmware-build/image/app.bin@$ADDRESS" --file app-hex=firmware-build/image/app.hex \
+            --file elf=firmware-build/image/app.elf --file map=firmware-build/image/app.map
+
+      # Before the budget, so that a build that became too large can be examined
+      - name: "📤 Upload Firmware"
+        uses: actions/upload-artifact@v7
+        with:
+          name: firmware-${{ matrix.artifact }}
+          path: firmware-out/
+          if-no-files-found: error
+          retention-days: ${{ inputs.artifact-retention-days }}
+
+      - name: "📤 Upload Program for the Simulation"
+        if: contains(fromJSON(needs.prepare.outputs.simulation-matrix).include.*.id, matrix.id)
+        uses: actions/upload-artifact@v7
+        with:
+          name: simulation-${{ matrix.artifact }}
+          path: firmware-build/image/app.elf
+          if-no-files-found: error
+          retention-days: 3
+
+      - name: "📋 Build Summary"
+        id: summary
+        env:
+          INPUT_SIZE_BUDGET: ${{ inputs.size-budget }}
+        run: |
+          set -euo pipefail
+          ccache --print-stats > firmware-build/ccache-stats.txt
+          ADDRESS="$(cat firmware-build/image/address)"
+          APP="$(python3 -I "$FIRMWARE_TOOLS/firmware.py" file --dir firmware-out --role app)"
+          python3 -I "$FIRMWARE_TOOLS/firmware.py" summary --dir firmware-out --baseline firmware-baseline/size.json \
+            --ccache firmware-build/ccache-stats.txt --symbols firmware-build/symbols.txt \
+            --flash "st-flash --reset write $(basename "$APP") $ADDRESS"
+
+      - name: "📊 Check Size Budget"
+        id: size-budget
+        env:
+          INPUT_SIZE_BUDGET: ${{ inputs.size-budget }}
+        run: |
+          set -euo pipefail
+          python3 -I "$FIRMWARE_TOOLS/firmware.py" check-size --size firmware-build/size.json --build "$FIRMWARE_BUILD" --check
+
+      # Also after a failed budget, so that one run shows both results
+      - name: "🔍 Static Analysis"
+        id: static-analysis
+        if: "!cancelled() && steps.package.outcome == 'success' && inputs.static-analysis"
+        env:
+          INPUT_STATIC_ANALYSIS_EXCLUDE: ${{ inputs.static-analysis-exclude }}
+        run: |
+          set -euo pipefail
+          python3 -I "$FIRMWARE_TOOLS/firmware.py" compile-commands --in firmware-build/compile_commands.json \
+            --root "$FIRMWARE_PROJECT_DIR" --out firmware-build/filtered.json --macros firmware-build/compiler-macros.h
+          # Without the macros of the compiler, CMSIS stops cppcheck with #error, and the file is not checked
+          cppcheck --project=firmware-build/filtered.json --include=firmware-build/compiler-macros.h \
+            --enable=warning,performance,portability --inline-suppr --xml --output-file=firmware-reports/cppcheck.xml
+          python3 -I "$FIRMWARE_TOOLS/firmware.py" findings --cppcheck-xml firmware-reports/cppcheck.xml
+
+      - name: "📤 Upload Reports"
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: reports-${{ needs.prepare.outputs.project }}@build@${{ matrix.id }}
+          path: firmware-reports/
+          if-no-files-found: ignore
+          retention-days: ${{ inputs.artifact-retention-days }}
+
+      # Only the default branch writes caches. Every branch and every fork can read them.
+      - name: "💾 Save Toolchain Archive"
+        if: steps.toolchain-cache.outputs.cache-hit != 'true' && github.ref_type == 'branch' && (github.event_name == 'schedule' || (contains(fromJSON('["push","workflow_dispatch"]'), github.event_name) && github.ref_name == github.event.repository.default_branch))
+        uses: actions/cache/save@v6
+        with:
+          path: firmware-cache/dl
+          key: ${{ steps.workspace.outputs.toolchain-key }}
+
+      - name: "💾 Save Compiler Cache"
+        if: github.ref_type == 'branch' && (github.event_name == 'schedule' || (contains(fromJSON('["push","workflow_dispatch"]'), github.event_name) && github.ref_name == github.event.repository.default_branch))
+        uses: actions/cache/save@v6
+        with:
+          path: firmware-cache/ccache
+          key: firmware-ccache/stm32/${{ inputs.toolchain-version }}/${{ needs.prepare.outputs.project }}/${{ matrix.id }}/${{ github.sha }}
+
+      - name: "📊 Update Size Baseline"
+        run: |
+          set -euo pipefail
+          mkdir -p firmware-baseline
+          cp firmware-build/size.json firmware-baseline/size.json
+
+      - name: "💾 Save Size Baseline"
+        if: github.ref_type == 'branch' && (github.event_name == 'schedule' || (contains(fromJSON('["push","workflow_dispatch"]'), github.event_name) && github.ref_name == github.event.repository.default_branch))
+        uses: actions/cache/save@v6
+        with:
+          path: firmware-baseline
+          key: firmware-size/${{ needs.prepare.outputs.project }}/${{ matrix.id }}/${{ github.sha }}
+
+  host-tests:
+    name: "🧪 Host Tests"
+    needs: prepare
+    if: inputs.host-tests != ''
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    permissions:
+      contents: read
+    steps:
+      - name: "🧹 Clean Working Directories"
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf firmware-tools-checkout firmware-build firmware-out firmware-simulation firmware-reports \
+            firmware-baseline firmware-cache firmware-in firmware-release
+
+      - name: "📥 Checkout Repository"
+        uses: actions/checkout@v7
+        with:
+          submodules: ${{ inputs.submodules }}
+          persist-credentials: false
+
+      - name: "🧰 Get Firmware Tools"
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: firmware-tools-checkout
+          sparse-checkout: .github/firmware
+          persist-credentials: false
+
+      - name: "🧰 Load Firmware Tools"
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf "$RUNNER_TEMP/firmware-tools"
+          mv firmware-tools-checkout "$RUNNER_TEMP/firmware-tools"
+          echo "FIRMWARE_TOOLS=$RUNNER_TEMP/firmware-tools/.github/firmware" >> "$GITHUB_ENV"
+
+      - name: "📁 Prepare Workspace"
+        id: workspace
+        env:
+          INPUT_PROJECT_PATH: ${{ inputs.project-path }}
+        run: |
+          set -euo pipefail
+          grep -qxF "/firmware-*/" .git/info/exclude || echo "/firmware-*/" >> .git/info/exclude
+          mkdir -p firmware-build firmware-reports
+          PROJECT_DIR="$(realpath "$INPUT_PROJECT_PATH")"
+          echo "FIRMWARE_PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: "📦 Install Packages"
+        id: packages
+        run: |
+          set -euo pipefail
+          PACKAGES=(gcc g++ ninja-build python3-venv)
+          command -v cmake > /dev/null || PACKAGES+=(cmake)
+          bash "$FIRMWARE_TOOLS/apt-install.sh" "${PACKAGES[@]}"
+
+      - name: "🔧 Pre-Build Command"
+        id: pre-build
+        if: inputs.pre-build-command != ''
+        env:
+          INPUT_PRE_BUILD_COMMAND: ${{ inputs.pre-build-command }}
+        run: |
+          # allow-in-run: $INPUT_PRE_BUILD_COMMAND - the input is the command to run
+          set -euo pipefail
+          cd "$FIRMWARE_PROJECT_DIR"
+          bash -c "$INPUT_PRE_BUILD_COMMAND"
+
+      - name: "🧪 Run Host Tests"
+        id: host-tests
+        env:
+          INPUT_HOST_TESTS: ${{ inputs.host-tests }}
+        run: |
+          set -euo pipefail
+          OUT="$GITHUB_WORKSPACE/firmware-build"
+          REPORT="$GITHUB_WORKSPACE/firmware-reports/host-tests.xml"
+          cd "$FIRMWARE_PROJECT_DIR"
+          cmake --preset "$INPUT_HOST_TESTS" -B "$OUT"
+          cmake --build "$OUT" --parallel "$(nproc)"
+          CODE=0
+          ctest --test-dir "$OUT" --no-tests=error --timeout 300 --output-on-failure --output-junit "$REPORT" || CODE=$?
+          # Names each failed test, and fails if there is one
+          python3 -I "$FIRMWARE_TOOLS/firmware.py" junit --title "Host tests" "$REPORT"
+          exit "$CODE"
+
+      - name: "📊 Coverage"
+        id: coverage
+        env:
+          INPUT_COVERAGE_MINIMUM: ${{ inputs.coverage-minimum }}
+        run: |
+          set -euo pipefail
+          DATA="$(find firmware-build -name '*.gcda' -print -quit)"
+          if [ -z "$DATA" ] && [ "$INPUT_COVERAGE_MINIMUM" = 0 ]; then
+            echo "The tests are built without --coverage, so there is no coverage report"
+            exit 0
+          fi
+          python3 -m venv --clear "$RUNNER_TEMP/coverage"
+          "$RUNNER_TEMP/coverage/bin/pip" install --quiet --disable-pip-version-check --require-hashes \
+            -r "$FIRMWARE_TOOLS/requirements/coverage.txt"
+          mkdir -p firmware-reports/coverage
+          # Further filters belong in gcovr.cfg of the project, which gcovr reads itself
+          "$RUNNER_TEMP/coverage/bin/gcovr" -r "$FIRMWARE_PROJECT_DIR" --object-directory firmware-build \
+            --exclude '.*/_deps/.*' --cobertura firmware-reports/coverage.xml \
+            --html-details firmware-reports/coverage/index.html
+          python3 -I "$FIRMWARE_TOOLS/firmware.py" coverage --cobertura firmware-reports/coverage.xml
+
+      - name: "📤 Upload Reports"
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: reports-${{ needs.prepare.outputs.project }}@host-tests
+          path: firmware-reports/
+          if-no-files-found: ignore
+          retention-days: ${{ inputs.artifact-retention-days }}
+
+  simulation:
+    name: "🧪 Simulation (${{ matrix.id }})"
+    needs: [prepare, build]
+    if: inputs.simulation-tests != ''
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.simulation-matrix) }}
+    env:
+      FIRMWARE_VERSION: ${{ needs.prepare.outputs.version }}
+      FIRMWARE_BUILD: ${{ matrix.id }}
+    steps:
+      - name: "🧹 Clean Working Directories"
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf firmware-tools-checkout firmware-build firmware-out firmware-simulation firmware-reports \
+            firmware-baseline firmware-cache firmware-in firmware-release
+
+      - name: "📥 Checkout Repository"
+        uses: actions/checkout@v7
+        with:
+          submodules: ${{ inputs.submodules }}
+          persist-credentials: false
+
+      - name: "🧰 Get Firmware Tools"
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: firmware-tools-checkout
+          sparse-checkout: .github/firmware
+          persist-credentials: false
+
+      - name: "🧰 Load Firmware Tools"
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf "$RUNNER_TEMP/firmware-tools"
+          mv firmware-tools-checkout "$RUNNER_TEMP/firmware-tools"
+          echo "FIRMWARE_TOOLS=$RUNNER_TEMP/firmware-tools/.github/firmware" >> "$GITHUB_ENV"
+
+      - name: "📁 Prepare Workspace"
+        id: workspace
+        env:
+          INPUT_PROJECT_PATH: ${{ inputs.project-path }}
+          FIRMWARE_RENODE_VERSION: '1.17.1'
+        run: |
+          set -euo pipefail
+          grep -qxF "/firmware-*/" .git/info/exclude || echo "/firmware-*/" >> .git/info/exclude
+          mkdir -p firmware-reports firmware-cache/dl
+          PROJECT_DIR="$(realpath "$INPUT_PROJECT_PATH")"
+          KEY="$(python3 -I "$FIRMWARE_TOOLS/firmware.py" fetch-key renode "$FIRMWARE_RENODE_VERSION")"
+          echo "renode-key=$KEY" >> "$GITHUB_OUTPUT"
+          {
+            echo "FIRMWARE_PROJECT_DIR=$PROJECT_DIR"
+            echo "FIRMWARE_RENODE_VERSION=$FIRMWARE_RENODE_VERSION"
+          } >> "$GITHUB_ENV"
+
+      # The program itself, not a new build of it
+      - name: "📥 Download Program"
+        uses: actions/download-artifact@v8
+        with:
+          name: simulation-${{ matrix.artifact }}
+          path: firmware-simulation
+
+      - name: "💾 Restore Renode Archive"
+        id: renode-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: firmware-cache/dl
+          key: ${{ steps.workspace.outputs.renode-key }}
+
+      - name: "🧰 Install Renode"
+        id: renode
+        run: |
+          set -euo pipefail
+          bash "$FIRMWARE_TOOLS/apt-install.sh" python3-venv
+          python3 -I "$FIRMWARE_TOOLS/firmware.py" fetch renode "$FIRMWARE_RENODE_VERSION" --dest firmware-cache/dl
+          rm -rf "$RUNNER_TEMP/renode"
+          mkdir "$RUNNER_TEMP/renode"
+          tar -xzf firmware-cache/dl/renode-*.tar.gz -C "$RUNNER_TEMP/renode" --strip-components=1
+          python3 -m venv --clear "$RUNNER_TEMP/renode-python"
+          "$RUNNER_TEMP/renode-python/bin/pip" install --quiet --disable-pip-version-check \
+            -r "$RUNNER_TEMP/renode/tests/requirements.txt"
+
+      - name: "🧪 Run Simulation"
+        id: simulation
+        env:
+          INPUT_SIMULATION_TESTS: ${{ inputs.simulation-tests }}
+        run: |
+          set -euo pipefail
+          # Renode finds no test in a folder and calls that a success, so it gets the files
+          TESTS=("$FIRMWARE_PROJECT_DIR/$INPUT_SIMULATION_TESTS")
+          if [ -d "${TESTS[0]}" ]; then
+            mapfile -t TESTS < <(find "${TESTS[0]}" -name '*.robot' | sort)
+          fi
+          # shellcheck source=/dev/null
+          . "$RUNNER_TEMP/renode-python/bin/activate"
+          # Renode writes its reports into the current folder
+          cd firmware-reports
+          rm -f robot_output.xml simulation.xml
+          CODE=0
+          timeout 600 "$RUNNER_TEMP/renode/renode-test" \
+            --variable "ELF:$GITHUB_WORKSPACE/firmware-simulation/app.elf" \
+            --variable "VERSION:$FIRMWARE_VERSION" --variable "BUILD:$FIRMWARE_BUILD" "${TESTS[@]}" || CODE=$?
+          if [ ! -f robot_output.xml ]; then
+            echo "::error title=Simulation::Renode ended with code $CODE and without a result. Code 124: longer than 10 minutes."
+            exit 1
+          fi
+          rebot --nostatusrc --xunit simulation.xml --log NONE --report NONE --output NONE robot_output.xml
+          python3 -I "$FIRMWARE_TOOLS/firmware.py" junit --title "Simulation $FIRMWARE_BUILD" simulation.xml
+          exit "$CODE"
+
+      - name: "📤 Upload Reports"
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: reports-${{ needs.prepare.outputs.project }}@simulation@${{ matrix.id }}
+          path: firmware-reports/
+          if-no-files-found: ignore
+          retention-days: ${{ inputs.artifact-retention-days }}
+
+      - name: "💾 Save Renode Archive"
+        if: steps.renode-cache.outputs.cache-hit != 'true' && github.ref_type == 'branch' && (github.event_name == 'schedule' || (contains(fromJSON('["push","workflow_dispatch"]'), github.event_name) && github.ref_name == github.event.repository.default_branch))
+        uses: actions/cache/save@v6
+        with:
+          path: firmware-cache/dl
+          key: ${{ steps.workspace.outputs.renode-key }}
+
+  # Mark this job as required: the names of the build jobs change with the presets. A job that
+  # was requested and did not run is a failure, too.
+  gate:
+    name: "✅ Firmware Gate"
+    needs: [prepare, build, host-tests, simulation]
+    if: always()
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: "🧹 Clean Working Directories"
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf firmware-tools-checkout firmware-build firmware-out firmware-simulation firmware-reports \
+            firmware-baseline firmware-cache firmware-in firmware-release
+
+      - name: "🧰 Get Firmware Tools"
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: firmware-tools-checkout
+          sparse-checkout: .github/firmware
+          persist-credentials: false
+
+      - name: "🧰 Load Firmware Tools"
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf "$RUNNER_TEMP/firmware-tools"
+          mv firmware-tools-checkout "$RUNNER_TEMP/firmware-tools"
+          echo "FIRMWARE_TOOLS=$RUNNER_TEMP/firmware-tools/.github/firmware" >> "$GITHUB_ENV"
+
+      - name: "✅ Check Results"
+        id: gate
+        env:
+          FIRMWARE_NEEDS: ${{ toJSON(needs) }}
+          FIRMWARE_EXPECTED: >-
+            {"prepare": true, "build": true,
+            "host-tests": ${{ inputs.host-tests != '' }},
+            "simulation": ${{ inputs.simulation-tests != '' }}}
+        run: python3 -I "$FIRMWARE_TOOLS/firmware.py" gate
