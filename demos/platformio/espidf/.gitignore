@@ -1,0 +1,8 @@
+.pio/
+# Written by the build
+/CMakeLists.txt
+/src/CMakeLists.txt
+/sdkconfig.*
+!/sdkconfig.defaults
+/dependencies.lock
+/version.txt
