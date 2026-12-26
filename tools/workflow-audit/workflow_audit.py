@@ -346,7 +346,8 @@ def check_env_decls(root: str, files: Sequence[str]) -> List[Finding]:
         r"\s*([A-Z_][A-Z0-9_]*)=(?!=)|"
         r"\bread\s+(?:-\w+\s+)*(?:-d\s+\S+\s+)*([A-Z_][A-Z0-9_ ]*)|"
         r"\bfor\s+([A-Z_][A-Z0-9_]*)\s+in\b|"
-        r"\bmapfile\s+(?:-\w+\s+)*([A-Z_][A-Z0-9_]*)",
+        r"\bmapfile\s+(?:-\w+\s+)*([A-Z_][A-Z0-9_]*)|"
+        r"\bprintf\s+-v\s+([A-Z_][A-Z0-9_]*)",
         re.M)
     # `\$FOO` is an escaped literal (e.g. the search half of ${VAR//\$FOO/...}),
     # not a variable read, so require the $ not be backslash-escaped.

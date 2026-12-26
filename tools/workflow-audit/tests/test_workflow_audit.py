@@ -403,6 +403,17 @@ def case_env_decls_fires_on_unwired_step_output():
         r.close()
 
 
+def case_env_decls_knows_printf_v():
+    r = Repo()
+    try:
+        r.write(".github/workflows/a.yml", MISSING_ENV.replace(
+            "run: |\n", "run: |\n          printf -v SOME_VALUE '%q' x\n"))
+        f = wa.check_env_decls(r.root, r.files())
+        assert f == [], f"printf -v not seen as an assignment: {[str(x) for x in f]}"
+    finally:
+        r.close()
+
+
 CASES = [
     ("a free-text workflow_dispatch input in a shell body is reported",
      case_dispatch_fires),
@@ -427,6 +438,7 @@ CASES = [
      case_env_decls_honours_real_default),
     ("a step output read as an undeclared shell variable is reported",
      case_env_decls_fires_on_unwired_step_output),
+    ("a variable set by printf -v is not reported", case_env_decls_knows_printf_v),
 ]
 
 
