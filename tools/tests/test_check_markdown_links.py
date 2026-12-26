@@ -167,6 +167,22 @@ def case_placeholders_are_skipped():
     expect(found)
 
 
+def case_a_generated_file_may_keep_a_link_its_template_dropped():
+    stale = []
+    tracked = {"README.MD": "[a](docs/kept.md) [b](docs/dropped.md) [c][label]\n",
+               "docs/README.template.MD": "[a](docs/kept.md)\n"}
+    with repository(tracked) as root:
+        _, found = cml.check(root, stale=stale)
+    # Broken in both: reported in both. A missing definition is no link to a deleted page.
+    expect([f"{rel}:{line}: {msg}" for rel, line, msg in found],
+           "README.MD:1: broken link 'docs/kept.md'", "README.MD:1: reference [label] is not defined",
+           "docs/README.template.MD:1: broken link 'docs/kept.md'")
+    assert [(rel, msg.split(":")[0]) for rel, _, msg in stale] == [("README.MD", "broken link 'docs/dropped.md'")]
+    # Without a template nothing regenerates the file, and other files are never stale.
+    expect(findings({"README.MD": "[b](docs/dropped.md)\n"}), "docs/dropped.md")
+    expect(findings({"docs/README.md": "[b](dropped.md)\n", "docs/README.template.MD": "x\n"}), "dropped.md")
+
+
 def case_code_and_comments_are_skipped():
     found = findings({"README.md": """# R
 
@@ -316,6 +332,8 @@ CASES = [
     ("README/SECURITY templates resolve from the root", case_root_rendered_templates_resolve_from_the_root),
     ("root-relative, encoded, titled and outside paths", case_paths_titles_and_encoding),
     ("generated README.MD, CHANGELOG.MD and SECURITY.MD are checked", case_generated_files_are_checked_too),
+    ("a generated file may keep a link its template dropped",
+     case_a_generated_file_may_keep_a_link_its_template_dropped),
     ("exit code 1 with file:line: message, 0 when clean", case_exit_codes_and_output_format),
     ("GitHub annotations in Actions", case_github_annotations),
 ]

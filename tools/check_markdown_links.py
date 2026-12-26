@@ -26,6 +26,12 @@ resolved the way GitHub resolves it:
     explicit HTML id= / name=
   * a full reference [text][label] or [label][] needs a [label]: definition
 
+One broken link is no finding: README.MD and SECURITY.MD are generated from
+their templates on main, so a pull request that deletes a page and its link in
+the template cannot remove it from the generated file. Such a link, broken in
+the generated file and gone from the template, is printed as "stale". The
+template itself is checked like every other file.
+
 Not checked: http(s), mailto and every other scheme:, //host links, links
 inside fenced code blocks, inline code and HTML comments, and links that hold
 a template placeholder such as {{REPO_URL}}. There is no network access - an
@@ -51,8 +57,9 @@ from typing import Dict, Iterator, List, Optional, Set, Tuple
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-# Templates that readme-generate / security-generate render into the root.
-ROOT_RENDERED = {"docs/README.template.MD", "docs/SECURITY.template.MD"}
+# Generated file in the root -> its template (readme-generate, security-generate).
+TEMPLATE_OF = {"README.MD": "docs/README.template.MD", "SECURITY.MD": "docs/SECURITY.template.MD"}
+ROOT_RENDERED = set(TEMPLATE_OF.values())
 
 # Format characters, yet part of Ruby's \p{Word}: GitHub keeps them in a slug.
 JOINERS = ("ZERO WIDTH JOINER", "ZERO WIDTH NON-JOINER")
@@ -297,21 +304,44 @@ def check_file(repo: Repository, rel: str) -> List[Tuple[int, str]]:
     return sorted(set(found))
 
 
-def check(root: str, files: Optional[List[str]] = None) -> Tuple[int, List[Tuple[str, int, str]]]:
+def link_targets(repo: Repository, rel: str) -> Set[str]:
+    """Every link target written in a markdown file."""
+    clean = strip_code(repo.read(rel))
+    return ({target for _, target in links(clean)}
+            | {m.group("target") for pattern in (REF_DEF, HTML_LINK) for m in pattern.finditer(clean)})
+
+
+def is_stale(repo: Repository, rel: str, message: str) -> bool:
+    """Whether a broken link of a generated file is already gone from its template."""
+    template = TEMPLATE_OF.get(rel)
+    link = re.match(r"broken link '(.*?)': ", message, re.S)
+    return bool(template in repo.files and link and link.group(1) not in link_targets(repo, template))
+
+
+def check(root: str, files: Optional[List[str]] = None,
+          stale: Optional[List[Tuple[str, int, str]]] = None) -> Tuple[int, List[Tuple[str, int, str]]]:
     """The number of files checked, and (file, line, message) for every broken link in them.
 
-    files are relative to root; the default is every tracked markdown file.
+    files are relative to root; the default is every tracked markdown file. Links that the next
+    generation removes are not returned but added to stale.
     """
     repo = Repository(root)
     files = files or repo.markdown()
-    found = [(rel, line, message) for rel in files for line, message in check_file(repo, rel)]
+    found = []
+    for rel in files:
+        for line, message in check_file(repo, rel):
+            if not is_stale(repo, rel, message):
+                found.append((rel, line, message))
+            elif stale is not None:
+                stale.append((rel, line, message))
     return len(files), found
 
 
 def main(argv: List[str], root: str = ROOT) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="backslashreplace")   # a narrow console must not crash the check
-    checked, found = check(root, [f.replace(os.sep, "/") for f in argv])
+    stale: List[Tuple[str, int, str]] = []
+    checked, found = check(root, [f.replace(os.sep, "/") for f in argv], stale)
     annotate = os.environ.get("GITHUB_ACTIONS") == "true"
     for rel, line, message in found:
         if annotate:
@@ -319,6 +349,8 @@ def main(argv: List[str], root: str = ROOT) -> int:
             print(f"::error file={rel},line={line}::{escaped}")
         else:
             print(f"{rel}:{line}: {message}")
+    for rel, line, message in stale:
+        print(f"{rel}:{line}: stale: {message} (gone from {TEMPLATE_OF[rel]}, the next generation removes it)")
     print(f"{checked} markdown file(s) checked, {len(found)} finding(s)")
     return 1 if found else 0
 
