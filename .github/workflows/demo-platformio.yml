@@ -1,0 +1,239 @@
+# Runs platformio-build.yml with the projects in demos/platformio/, and shows that its checks can fail.
+#
+# The first two jobs are also an example for a caller. In your repository write
+# bauer-group/automation-templates/.github/workflows/platformio-build.yml@main instead of the local path.
+name: "🧩 Demo PlatformIO"
+
+on:
+  push:
+    branches: [main, 'embedded/**']
+    paths: &paths
+      - '.github/workflows/platformio-build.yml'
+      - '.github/workflows/demo-platformio.yml'
+      - '.github/firmware/**'
+      - 'demos/platformio/**'
+      - 'tools/run_workflow_step.py'
+  pull_request:
+    paths: *paths
+  schedule:
+    - cron: '0 3 * * 0'
+  workflow_dispatch:
+    inputs:
+      break:
+        description: 'Make this check fail, to see that the job and the gate turn red'
+        type: choice
+        options: [none, size-budget, host-tests]
+        default: none
+
+concurrency:
+  group: demo-platformio-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  # Two boards and the tests on the PC
+  main:
+    name: "🧩 Arduino"
+    permissions:
+      contents: read
+    uses: ./.github/workflows/platformio-build.yml
+    with:
+      project-path: demos/platformio
+      project-name: demo-platformio
+      host-tests: '["native"]'
+      pre-build-command: ${{ inputs.break == 'host-tests' && 'bash break.sh' || '' }}
+      size-budget: |
+        Flash=${{ inputs.break == 'size-budget' && '1%' || '90%' }}
+        RAM=80%
+        uno/Flash=12K
+
+  # ESP-IDF as framework: the version is in a field of the image
+  espidf:
+    name: "🧩 ESP-IDF"
+    permissions:
+      contents: read
+    uses: ./.github/workflows/platformio-build.yml
+    with:
+      project-path: demos/platformio/espidf
+      project-name: demo-platformio-espidf
+      version: 1.4.0-rc.1
+      size-budget: Flash=90%
+
+  verify:
+    name: "🔍 Verify"
+    needs: [main, espidf]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: "📥 Checkout Repository"
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: "📥 Download Firmware"
+        uses: actions/download-artifact@v8
+        with:
+          pattern: 'firmware-demo-platformio*@*'
+          path: firmware-in
+
+      - name: "🔍 Check Files"
+        shell: bash
+        env:
+          VERSION_MAIN: ${{ needs.main.outputs.version }}
+          BUILDS_MAIN: ${{ needs.main.outputs.builds }}
+          PATTERN_MAIN: ${{ needs.main.outputs.artifact-pattern }}
+          RELEASES: ${{ needs.main.outputs.release-build }} ${{ needs.espidf.outputs.release-build }}
+        run: |
+          set -euo pipefail
+          export LC_ALL=C
+
+          check() { # <project> <version> <build> <chip> <ending of each file>...
+            local FOLDER="firmware-in/firmware-$1@$3" BASE="$1-$2-$3" VERSION="$2" CHIP="$4"
+            shift 4
+            echo "--- $BASE"
+            (cd "$FOLDER" && sha256sum --check --strict SHA256SUMS)
+            diff <(printf '%s\n' firmware.json SHA256SUMS "${@/#/$BASE}" | sort) <(ls "$FOLDER")
+            jq --exit-status --arg version "$VERSION" --arg chip "$CHIP" '
+              .platform == "platformio" and .version == $version and (.flash.chip // "") == $chip
+              and ([.size.regions[].name] | sort) == ["Flash", "RAM"] and .signing.state == "none"
+              and all(.size.regions[]; .used > 0 and .total > .used)' "$FOLDER/firmware.json"
+          }
+          ESP32=(.bin -bootloader.bin -partition-table.bin -factory.bin .elf .map)
+          check demo-platformio "$VERSION_MAIN" uno "" .hex .elf
+          check demo-platformio "$VERSION_MAIN" esp32c3 esp32c3 "${ESP32[@]}" -ota-data.bin
+          check demo-platformio-espidf 1.4.0-rc.1 esp32c3 esp32c3 "${ESP32[@]}"
+
+          [ "$BUILDS_MAIN" = '["uno","esp32c3"]' ]
+          [ "$PATTERN_MAIN" = 'firmware-demo-platformio@*' ]
+          [ "$RELEASES" = "false true" ] || [ "$GITHUB_EVENT_NAME" = pull_request ]
+
+      # The template promises that this one file is enough for a new device
+      - name: "🧪 Boot Factory Images"
+        shell: bash
+        env:
+          VERSION_MAIN: ${{ needs.main.outputs.version }}
+        run: |
+          set -euo pipefail
+          python3 -I .github/firmware/firmware.py fetch esp-emu 1.6.0 --dest "$RUNNER_TEMP/emulator"
+          tar -xzf "$RUNNER_TEMP"/emulator/*.tar.gz -C "$RUNNER_TEMP/emulator" --strip-components=1
+
+          boot() { # <project> <version>
+            echo "--- $1"
+            # The return code is 0 even when the text never comes, so the output decides
+            "$RUNNER_TEMP/emulator/esp-emu" --chip esp32c3 --exit-on "DEMO_READY count=5" --timeout 60s \
+              --firmware "firmware-in/firmware-$1@esp32c3/$1-$2-esp32c3-factory.bin" < /dev/null > boot.log 2>&1
+            cat boot.log
+            grep -qF "demo $2" boot.log
+            grep -qF "DEMO_READY count=5" boot.log
+          }
+          boot demo-platformio "$VERSION_MAIN"
+          boot demo-platformio-espidf 1.4.0-rc.1
+
+  # Each case runs a real step of the template and is green when that step stops with the right message
+  expected-failures:
+    name: "❌ Expected Failures"
+    needs: [main, espidf]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: "📥 Checkout Repository"
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: "🐍 Setup Python"
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: "📥 Download Firmware"
+        uses: actions/download-artifact@v8
+        with:
+          pattern: 'firmware-demo-platformio*@*'
+          path: firmware-in
+
+      - name: "🔧 Prepare"
+        shell: bash
+        run: |
+          set -euo pipefail
+          pip install --quiet platformio==6.2.0 -r tools/workflow-audit/requirements.txt
+          mkdir -p firmware-build firmware-reports
+          jq .size "firmware-in/firmware-demo-platformio@uno/firmware.json" > firmware-build/size.json
+          {
+            echo "FIRMWARE_TOOLS=$PWD/.github/firmware"
+            echo "FIRMWARE_PROJECT_DIR=$PWD/demos/platformio"
+            echo "PLATFORMIO_CORE_DIR=$RUNNER_TEMP/pio"
+          } >> "$GITHUB_ENV"
+          # What the template gives to each step of the job "build", and how these cases call a step
+          cat > "$RUNNER_TEMP/step.sh" <<'SCRIPT'
+          VERSION="${VERSION:-0.0.0}"
+          step() {
+            local JOB="$1" STEP="$2"; shift 2
+            local VALUES=(--env "FIRMWARE_VERSION=$VERSION")
+            if [ "$JOB" = build ]; then
+              VALUES+=(--env FIRMWARE_PROJECT=demo-platformio --env "FIRMWARE_COMMIT=$GITHUB_SHA"
+                --env FIRMWARE_BUILD=uno --env FIRMWARE_ENVIRONMENT=uno)
+            fi
+            python3 -I tools/run_workflow_step.py .github/workflows/platformio-build.yml "$JOB" "$STEP" "${VALUES[@]}" "$@"
+          }
+          SCRIPT
+
+      - name: "❌ Size budget: limit too low, and a region that does not exist"
+        shell: bash
+        run: |
+          set -euo pipefail
+          . "$RUNNER_TEMP/step.sh"
+          step build size-budget --env INPUT_SIZE_BUDGET=Flash=1% --expect-failure 'Flash uses .* over budget'
+          step build size-budget --env INPUT_SIZE_BUDGET=FLSH=90% --expect-failure 'no region "FLSH"'
+          step build size-budget --env INPUT_SIZE_BUDGET=Flash=90%      # the same step with a limit that fits
+
+      - name: "❌ Version: missing in the firmware"
+        shell: bash
+        run: |
+          set -euo pipefail
+          . "$RUNNER_TEMP/step.sh"
+          ELF="$(ls firmware-in/firmware-demo-platformio@uno/*.elf)"
+          IMAGE="$(ls firmware-in/firmware-demo-platformio-espidf@esp32c3/*-esp32c3.bin)"
+          VALUES=(--env "FIRMWARE_ELF=$ELF" --env "FIRMWARE_IMAGE=$IMAGE" --env FIRMWARE_RELEASE_BUILD=true)
+          VERSION=9.9.9 step build verify "${VALUES[@]}" --env FIRMWARE_VERSION_FIELD=false \
+            --expect-failure 'does not contain the version 9\.9\.9'
+          VERSION=9.9.9 step build verify "${VALUES[@]}" --env FIRMWARE_VERSION_FIELD=true \
+            --expect-failure 'reports version 1\.4\.0-rc\.1, expected 9\.9\.9'
+          VERSION=1.4.0-rc.1 step build verify "${VALUES[@]}" --env FIRMWARE_VERSION_FIELD=true
+
+      - name: "❌ Environment: not in platformio.ini"
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -I tools/run_workflow_step.py .github/workflows/platformio-build.yml prepare plan \
+            --env INPUT_PROJECT_PATH=demos/platformio --env INPUT_PROJECT_NAME= --env INPUT_VERSION= \
+            --env 'INPUT_ENVIRONMENTS=["nano"]' --env INPUT_HOST_TESTS= --env INPUT_SIZE_BUDGET= \
+            --expect-failure 'environments contains "nano".*It has: uno, esp32c3, native'
+
+      - name: "❌ Host tests: an error in the ring buffer"
+        shell: bash
+        run: |
+          set -euo pipefail
+          . "$RUNNER_TEMP/step.sh"
+          step host-tests host-tests --env 'INPUT_HOST_TESTS=["native"]'
+          bash demos/platformio/break.sh
+          step host-tests host-tests --env 'INPUT_HOST_TESTS=["native"]' \
+            --expect-failure 'test_refuses_a_byte_when_full'
+          git checkout -- demos/platformio
+
+      - name: "❌ Static analysis: access behind the end of an array"
+        shell: bash
+        run: |
+          set -euo pipefail
+          . "$RUNNER_TEMP/step.sh"
+          step build static-analysis --env INPUT_STATIC_ANALYSIS_EXCLUDE=
+          echo 'int defect() { int values[2] = {1, 2}; return values[2]; }' > demos/platformio/src/defect.cpp
+          step build static-analysis --env INPUT_STATIC_ANALYSIS_EXCLUDE= \
+            --expect-failure 'file=demos/platformio/src/defect\.cpp,.*arrayIndexOutOfBounds'
+          step build static-analysis --env 'INPUT_STATIC_ANALYSIS_EXCLUDE=src/defect.*'
