@@ -1,0 +1,45 @@
+# Bootloader MCUboot, tests, a size limit and signed releases.
+#
+# Files of this project:
+#   west.yml                version of Zephyr and the modules, with mcuboot, mbedtls, tf-psa-crypto, zcbor
+#   app/                    the application, with prj.conf and release.conf
+#   tests/                  unit tests for Twister on native_sim
+#   simulation/boot.robot   test that boots the firmware in the simulator Renode
+#   keys/firmware.pub.pem   public key, committed. The private key is a secret
+#
+# A push to main and a pull request build, test and measure. Only a tag such as v1.4.0 signs.
+name: "⚡ Firmware"
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  firmware:
+    permissions:
+      contents: read
+    uses: bauer-group/automation-templates/.github/workflows/zephyr-build.yml@main
+    with:
+      project-name: gateway
+      boards: '["nucleo_f767zi"]'
+      configs: '["release"]'
+      mcuboot: true
+      host-tests: tests
+      coverage-minimum: 80
+      simulation-tests: simulation/boot.robot
+      # The build fails above these limits
+      size-budget: |
+        FLASH=90%
+        RAM=80%
+        mcuboot:FLASH=95%
+      signing-public-key: keys/firmware.pub.pem
+      # Create and protect this environment before the first run: GitHub creates a missing one
+      # without any protection
+      signing-environment: firmware-release
+    secrets:
+      FIRMWARE_SIGNING_KEY_PEM: ${{ secrets.FIRMWARE_SIGNING_KEY_PEM }}

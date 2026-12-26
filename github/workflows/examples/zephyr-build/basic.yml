@@ -1,0 +1,22 @@
+# The smallest useful build: one board, one configuration.
+#
+# The repository has a file west.yml, which names the version of Zephyr, and the application in the
+# directory app. The run ends with an artifact firmware-<repository>@nucleo_f767zi-default. It
+# contains the application, its debug information, and firmware.json with checksums.
+name: "⚡ Firmware"
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  firmware:
+    permissions:
+      contents: read
+    uses: bauer-group/automation-templates/.github/workflows/zephyr-build.yml@main
+    with:
+      boards: '["nucleo_f767zi"]'
