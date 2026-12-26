@@ -46,7 +46,6 @@ setting, or not available on the plan): enable Gitleaks.
 | [`modules-security-scan.yml`](../../.github/workflows/modules-security-scan.yml) | `scan-engine: 'gitleaks'` |
 | [`modules-pr-validation.yml`](../../.github/workflows/modules-pr-validation.yml) | `security-scan-engine: 'gitleaks'` |
 | [`python-semantic-release.yml`](../workflows/python-semantic-release.md) | `security-engine: 'gitleaks'` |
-| [`esp32-build.yml`](../workflows/esp32-build.md), [`stm32-build.yml`](../workflows/stm32-build.md), [`platformio-build.yml`](../workflows/platformio-build.md), [`zephyr-build.yml`](../workflows/zephyr-build.md) | `security-scan-engine: 'gitleaks'` |
 | [`security-scan`](../../.github/actions/security-scan/action.yml) / [`security-scan-meta`](../../.github/actions/security-scan-meta/action.yml) actions | `scan-engine: 'gitleaks'` |
 | [`makefile-build.yml`](../workflows/makefile-build.md) | `security-scan: true` (was already opt-in) |
 

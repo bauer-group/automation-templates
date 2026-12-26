@@ -17,7 +17,6 @@ This directory contains the documentation of the automation templates repository
 | [`self-hosted-runners.md`](self-hosted-runners.md) | Running the workflows on self-hosted runners |
 | [`ghcr-internal-visibility.md`](ghcr-internal-visibility.md) | Pulling `internal` GHCR images from workflows |
 | [`workflow-icon-conventions.md`](workflow-icon-conventions.md) | Icons in workflow, job and step names |
-| [`ESP32-BUILD-DEPLOYMENT-CONCEPT.md`](ESP32-BUILD-DEPLOYMENT-CONCEPT.md) | CI/CD concept for ESP32 projects |
 | [`README.template.MD`](README.template.MD) | Source of the repository's `README.MD` |
 | [`SECURITY.template.MD`](SECURITY.template.MD) | Source of the repository's `SECURITY.MD` |
 
