@@ -470,7 +470,7 @@ jobs:
           simulate 1.4.0
           simulate 9.9.9 --expect-failure 'demo 9\.9\.9'
 
-      - name: "📦 Development Key in a Release"
+      - name: "📦 Package with a Development Key"
         shell: bash
         run: |
           set -euo pipefail
@@ -480,3 +480,15 @@ jobs:
           build_step package --env MATRIX_TARGET=nucleo_f767zi --env MATRIX_CONFIG=default --env WEST_ZEPHYR_VERSION=v4.5.1 \
             --env VERIFY_STATE=dev
           [ "$(jq -r .signing.state firmware-out/firmware.json)" = dev ]
+
+      # The condition can go as soon as firmware-release.yml is in the same branch
+      - name: "🚀 Development Key in a Release"
+        if: hashFiles('repo/.github/workflows/firmware-release.yml') != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p firmware-in
+          cp -r firmware-out "firmware-in/firmware-demo-zephyr@nucleo_f767zi-default"
+          /usr/bin/python3 -I repo/tools/run_workflow_step.py repo/.github/workflows/firmware-release.yml release assemble \
+            --env INPUT_TAG=v1.4.0 --env INPUT_VERSION= --env 'INPUT_ARTIFACT_PATTERN=firmware-*@*' \
+            --env INPUT_ATTACH_SYMBOLS=true --env "FIRMWARE_COMMIT=$GITHUB_SHA" --expect-failure 'accepts a key that is not secret'
