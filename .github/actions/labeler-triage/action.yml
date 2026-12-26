@@ -82,14 +82,16 @@ runs:
       shell: bash
       env:
         GITHUB_TOKEN: ${{ inputs.token }}
+        INPUT_PR_NUMBER: ${{ inputs.pr-number }}
+        EVENT_PULL_REQUEST_NUMBER: ${{ github.event.pull_request.number }}
       run: |
         echo "📏 Calculating PR size..."
         
         # Get PR number
-        if [ -n "${{ inputs.pr-number }}" ]; then
-          PR_NUMBER="${{ inputs.pr-number }}"
+        if [ -n "$INPUT_PR_NUMBER" ]; then
+          PR_NUMBER="$INPUT_PR_NUMBER"
         else
-          PR_NUMBER="${{ github.event.pull_request.number }}"
+          PR_NUMBER="$EVENT_PULL_REQUEST_NUMBER"
         fi
         
         if [ -z "$PR_NUMBER" ]; then
@@ -98,7 +100,7 @@ runs:
         fi
         
         # Get PR diff stats
-        STATS=$(gh api repos/${{ github.repository }}/pulls/${PR_NUMBER} --jq '.additions + .deletions')
+        STATS=$(gh api "repos/${{ github.repository }}/pulls/${PR_NUMBER}" --jq '.additions + .deletions')
         
         # Determine size label
         SIZE_LABEL=""
@@ -119,10 +121,10 @@ runs:
         echo "📊 PR has $STATS changes -> $SIZE_LABEL"
         
         # Remove existing size labels
-        EXISTING_LABELS=$(gh pr view ${PR_NUMBER} --json labels --jq '.labels[].name' | grep "^size/" || true)
+        EXISTING_LABELS=$(gh pr view "${PR_NUMBER}" --json labels --jq '.labels[].name' | grep "^size/" || true)
         if [ -n "$EXISTING_LABELS" ]; then
           echo "$EXISTING_LABELS" | while read label; do
-            gh pr edit ${PR_NUMBER} --remove-label "$label" 2>/dev/null || true
+            gh pr edit "${PR_NUMBER}" --remove-label "$label" 2>/dev/null || true
           done
         fi
         
@@ -130,7 +132,7 @@ runs:
         if ! gh label list | grep -q "^${SIZE_LABEL}"; then
           echo "⚠️ Label '$SIZE_LABEL' does not exist, skipping..."
         else
-          gh pr edit ${PR_NUMBER} --add-label "$SIZE_LABEL" 2>/dev/null || echo "⚠️ Failed to add label '$SIZE_LABEL'"
+          gh pr edit "${PR_NUMBER}" --add-label "$SIZE_LABEL" 2>/dev/null || echo "⚠️ Failed to add label '$SIZE_LABEL'"
         fi
         echo "size=$SIZE_LABEL" >> "$GITHUB_OUTPUT"
 
@@ -142,14 +144,16 @@ runs:
         GITHUB_TOKEN: ${{ inputs.token }}
         EVENT_PR_TITLE: ${{ github.event.pull_request.title }}
         EVENT_PR_BODY: ${{ github.event.pull_request.body }}
+        INPUT_PR_NUMBER: ${{ inputs.pr-number }}
+        EVENT_PULL_REQUEST_NUMBER: ${{ github.event.pull_request.number }}
       run: |
         echo "🎯 Checking for priority indicators..."
         
         # Get PR details
-        if [ -n "${{ inputs.pr-number }}" ]; then
-          PR_NUMBER="${{ inputs.pr-number }}"
+        if [ -n "$INPUT_PR_NUMBER" ]; then
+          PR_NUMBER="$INPUT_PR_NUMBER"
         else
-          PR_NUMBER="${{ github.event.pull_request.number }}"
+          PR_NUMBER="$EVENT_PULL_REQUEST_NUMBER"
         fi
         
         if [ -z "$PR_NUMBER" ]; then
@@ -182,10 +186,10 @@ runs:
         echo "🏷️ Applying priority: $PRIORITY"
         
         # Remove existing priority labels
-        EXISTING_LABELS=$(gh pr view ${PR_NUMBER} --json labels --jq '.labels[].name' | grep "^priority/" || true)
+        EXISTING_LABELS=$(gh pr view "${PR_NUMBER}" --json labels --jq '.labels[].name' | grep "^priority/" || true)
         if [ -n "$EXISTING_LABELS" ]; then
           echo "$EXISTING_LABELS" | while read label; do
-            gh pr edit ${PR_NUMBER} --remove-label "$label" 2>/dev/null || true
+            gh pr edit "${PR_NUMBER}" --remove-label "$label" 2>/dev/null || true
           done
         fi
         
@@ -193,7 +197,7 @@ runs:
         if ! gh label list | grep -q "^${PRIORITY}"; then
           echo "⚠️ Label '$PRIORITY' does not exist, skipping..."
         else
-          gh pr edit ${PR_NUMBER} --add-label "$PRIORITY" 2>/dev/null || echo "⚠️ Failed to add label '$PRIORITY'"
+          gh pr edit "${PR_NUMBER}" --add-label "$PRIORITY" 2>/dev/null || echo "⚠️ Failed to add label '$PRIORITY'"
         fi
         echo "priority=$PRIORITY" >> "$GITHUB_OUTPUT"
 
@@ -205,14 +209,16 @@ runs:
         GITHUB_TOKEN: ${{ inputs.token }}
         EVENT_PR_TITLE: ${{ github.event.pull_request.title }}
         EVENT_HEAD_REF: ${{ github.head_ref }}
+        INPUT_PR_NUMBER: ${{ inputs.pr-number }}
+        EVENT_PULL_REQUEST_NUMBER: ${{ github.event.pull_request.number }}
       run: |
         echo "🔖 Detecting PR type..."
         
         # Get PR details
-        if [ -n "${{ inputs.pr-number }}" ]; then
-          PR_NUMBER="${{ inputs.pr-number }}"
+        if [ -n "$INPUT_PR_NUMBER" ]; then
+          PR_NUMBER="$INPUT_PR_NUMBER"
         else
-          PR_NUMBER="${{ github.event.pull_request.number }}"
+          PR_NUMBER="$EVENT_PULL_REQUEST_NUMBER"
         fi
         
         if [ -z "$PR_NUMBER" ]; then
@@ -280,7 +286,7 @@ runs:
             if ! gh label list | grep -q "^${label}	"; then
               echo "⚠️ Label '$label' does not exist, skipping..."
             else
-              gh pr edit ${PR_NUMBER} --add-label "$label" 2>/dev/null || echo "⚠️ Failed to add label '$label'"
+              gh pr edit "${PR_NUMBER}" --add-label "$label" 2>/dev/null || echo "⚠️ Failed to add label '$label'"
             fi
           done
         fi
@@ -293,14 +299,16 @@ runs:
       shell: bash
       env:
         GITHUB_TOKEN: ${{ inputs.token }}
+        INPUT_PR_NUMBER: ${{ inputs.pr-number }}
+        EVENT_PULL_REQUEST_NUMBER: ${{ github.event.pull_request.number }}
       run: |
         echo "👥 Auto-assigning reviewers based on CODEOWNERS..."
         
         # Get PR number
-        if [ -n "${{ inputs.pr-number }}" ]; then
-          PR_NUMBER="${{ inputs.pr-number }}"
+        if [ -n "$INPUT_PR_NUMBER" ]; then
+          PR_NUMBER="$INPUT_PR_NUMBER"
         else
-          PR_NUMBER="${{ github.event.pull_request.number }}"
+          PR_NUMBER="$EVENT_PULL_REQUEST_NUMBER"
         fi
         
         if [ -z "$PR_NUMBER" ]; then
@@ -313,7 +321,7 @@ runs:
           echo "📋 CODEOWNERS file found"
           
           # Get suggested reviewers from GitHub
-          SUGGESTED=$(gh api repos/${{ github.repository }}/pulls/${PR_NUMBER}/requested_reviewers --jq '.users[].login' | tr '\n' ',' | sed 's/,$//')
+          SUGGESTED=$(gh api "repos/${{ github.repository }}/pulls/${PR_NUMBER}/requested_reviewers" --jq '.users[].login' | tr '\n' ',' | sed 's/,$//')
           
           if [ -n "$SUGGESTED" ]; then
             echo "👥 Suggested reviewers: $SUGGESTED"
@@ -333,20 +341,23 @@ runs:
       shell: bash
       env:
         GITHUB_TOKEN: ${{ inputs.token }}
+        INPUT_CUSTOM_RULES: ${{ inputs.custom-rules }}
+        INPUT_PR_NUMBER: ${{ inputs.pr-number }}
+        EVENT_PULL_REQUEST_NUMBER: ${{ github.event.pull_request.number }}
       run: |
         echo "🎨 Applying custom triage rules..."
         
         # Check if custom rules file exists
-        if [ ! -f "${{ inputs.custom-rules }}" ]; then
-          echo "ℹ️ No custom rules file found at ${{ inputs.custom-rules }}"
+        if [ ! -f "$INPUT_CUSTOM_RULES" ]; then
+          echo "ℹ️ No custom rules file found at $INPUT_CUSTOM_RULES"
           exit 0
         fi
         
         # Get PR number
-        if [ -n "${{ inputs.pr-number }}" ]; then
-          PR_NUMBER="${{ inputs.pr-number }}"
+        if [ -n "$INPUT_PR_NUMBER" ]; then
+          PR_NUMBER="$INPUT_PR_NUMBER"
         else
-          PR_NUMBER="${{ github.event.pull_request.number }}"
+          PR_NUMBER="$EVENT_PULL_REQUEST_NUMBER"
         fi
         
         if [ -z "$PR_NUMBER" ]; then
@@ -363,14 +374,16 @@ runs:
       shell: bash
       env:
         GITHUB_TOKEN: ${{ inputs.token }}
+        INPUT_PR_NUMBER: ${{ inputs.pr-number }}
+        EVENT_PULL_REQUEST_NUMBER: ${{ github.event.pull_request.number }}
       run: |
         echo "📊 Collecting label summary..."
         
         # Get PR number
-        if [ -n "${{ inputs.pr-number }}" ]; then
-          PR_NUMBER="${{ inputs.pr-number }}"
+        if [ -n "$INPUT_PR_NUMBER" ]; then
+          PR_NUMBER="$INPUT_PR_NUMBER"
         else
-          PR_NUMBER="${{ github.event.pull_request.number }}"
+          PR_NUMBER="$EVENT_PULL_REQUEST_NUMBER"
         fi
         
         if [ -z "$PR_NUMBER" ]; then
@@ -379,7 +392,7 @@ runs:
         fi
         
         # Get all current labels
-        ALL_LABELS=$(gh pr view ${PR_NUMBER} --json labels --jq '.labels[].name' | tr '\n' ',' | sed 's/,$//')
+        ALL_LABELS=$(gh pr view "${PR_NUMBER}" --json labels --jq '.labels[].name' | tr '\n' ',' | sed 's/,$//')
         
         echo "🏷️ Current labels: $ALL_LABELS"
         echo "all-labels=$ALL_LABELS" >> "$GITHUB_OUTPUT"

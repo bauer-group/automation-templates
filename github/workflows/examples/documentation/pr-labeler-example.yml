@@ -53,23 +53,26 @@ jobs:
         id: pr-status
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_PULL_REQUEST_NUMBER: ${{ github.event.pull_request.number }}
+          EVENT_PULL_REQUEST_DRAFT: ${{ github.event.pull_request.draft }}
+          EVENT_PULL_REQUEST_USER_LOGIN: ${{ github.event.pull_request.user.login }}
         run: |
-          PR_NUMBER=${{ github.event.pull_request.number }}
+          PR_NUMBER="$EVENT_PULL_REQUEST_NUMBER"
           
           # Add 'ready-for-review' label if not draft
-          if [ "${{ github.event.pull_request.draft }}" = "false" ]; then
-            gh pr edit $PR_NUMBER --add-label "ready-for-review" --repo ${{ github.repository }}
+          if [ "$EVENT_PULL_REQUEST_DRAFT" = "false" ]; then
+            gh pr edit "$PR_NUMBER" --add-label "ready-for-review" --repo ${{ github.repository }}
           fi
           
           # Check if PR is from a first-time contributor
-          AUTHOR=${{ github.event.pull_request.user.login }}
+          AUTHOR="$EVENT_PULL_REQUEST_USER_LOGIN"
           CONTRIBUTOR_COUNT=$(gh api repos/${{ github.repository }}/contributors --jq ".[] | select(.login==\"$AUTHOR\") | .contributions" || echo "0")
           
           if [ "$CONTRIBUTOR_COUNT" = "0" ] || [ "$CONTRIBUTOR_COUNT" = "1" ]; then
-            gh pr edit $PR_NUMBER --add-label "first-time-contributor" --repo ${{ github.repository }}
+            gh pr edit "$PR_NUMBER" --add-label "first-time-contributor" --repo ${{ github.repository }}
             
             # Post welcome message
-            gh pr comment $PR_NUMBER --body "👋 Welcome @$AUTHOR! Thanks for your first contribution to this repository! 🎉
+            gh pr comment "$PR_NUMBER" --body "👋 Welcome @$AUTHOR! Thanks for your first contribution to this repository! 🎉
             
             Our team will review your PR soon. In the meantime, please make sure you've:
             - [ ] Read our [Contributing Guidelines](CONTRIBUTING.md)
@@ -83,7 +86,7 @@ jobs:
           # Check for community contributor
           ORG_MEMBER=$(gh api orgs/${{ github.repository_owner }}/members --jq ".[] | select(.login==\"$AUTHOR\")" || echo "")
           if [ -z "$ORG_MEMBER" ]; then
-            gh pr edit $PR_NUMBER --add-label "community" --repo ${{ github.repository }}
+            gh pr edit "$PR_NUMBER" --add-label "community" --repo ${{ github.repository }}
           fi
 
   # Notify about labels
@@ -97,14 +100,16 @@ jobs:
       - name: Comment PR with Label Info
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_PULL_REQUEST_NUMBER: ${{ github.event.pull_request.number }}
+          EVENT_ACTION: ${{ github.event.action }}
         run: |
-          PR_NUMBER=${{ github.event.pull_request.number }}
+          PR_NUMBER="$EVENT_PULL_REQUEST_NUMBER"
           
           # Get current labels
-          LABELS=$(gh pr view $PR_NUMBER --json labels --jq '.labels[].name' --repo ${{ github.repository }} | tr '\n' ', ' | sed 's/,$//')
+          LABELS=$(gh pr view "$PR_NUMBER" --json labels --jq '.labels[].name' --repo ${{ github.repository }} | tr '\n' ', ' | sed 's/,$//')
           
           # Only comment if this is a new PR
-          if [ "${{ github.event.action }}" = "opened" ]; then
+          if [ "$EVENT_ACTION" = "opened" ]; then
             COMMENT="## 🏷️ PR Labels Applied
             
             Your PR has been automatically labeled with: **$LABELS**
@@ -124,7 +129,7 @@ jobs:
             
             _Labels will be automatically updated as you make changes to the PR._"
             
-            gh pr comment $PR_NUMBER --body "$COMMENT" --repo ${{ github.repository }}
+            gh pr comment "$PR_NUMBER" --body "$COMMENT" --repo ${{ github.repository }}
           fi
 
 # Example configuration for external repositories:

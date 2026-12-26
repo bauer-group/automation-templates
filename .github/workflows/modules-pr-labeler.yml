@@ -103,19 +103,24 @@ jobs:
           
       - name: 📊 Label Summary
         if: always()
+        env:
+          STEP_TRIAGE_SIZE_LABEL: ${{ steps.triage.outputs.size-label || 'Not determined' }}
+          STEP_TRIAGE_PRIORITY_LABEL: ${{ steps.triage.outputs.priority-label || 'Not set' }}
+          ALL_LABELS_OR_NONE: ${{ steps.triage.outputs.all-labels || 'None' }}
+          STEP_TRIAGE_ALL_LABELS: ${{ steps.triage.outputs.all-labels }}
         run: |
           echo "### 🏷️ Pull Request Labeling Results" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "| Category | Labels |" >> "$GITHUB_STEP_SUMMARY"
           echo "|----------|--------|" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Size** | ${{ steps.triage.outputs.size-label || 'Not determined' }} |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Priority** | ${{ steps.triage.outputs.priority-label || 'Not set' }} |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **All Labels** | ${{ steps.triage.outputs.all-labels || 'None' }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Size** | $STEP_TRIAGE_SIZE_LABEL |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Priority** | $STEP_TRIAGE_PRIORITY_LABEL |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **All Labels** | $ALL_LABELS_OR_NONE |" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           
           # Add label statistics
-          if [ -n "${{ steps.triage.outputs.all-labels }}" ]; then
-            LABEL_COUNT=$(echo "${{ steps.triage.outputs.all-labels }}" | tr ',' '\n' | wc -l)
+          if [ -n "$STEP_TRIAGE_ALL_LABELS" ]; then
+            LABEL_COUNT=$(echo "$STEP_TRIAGE_ALL_LABELS" | tr ',' '\n' | wc -l)
             echo "**Total Labels:** $LABEL_COUNT" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "**Total Labels:** 0" >> "$GITHUB_STEP_SUMMARY"
