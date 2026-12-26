@@ -837,6 +837,7 @@ jobs:
     cache-mode: none
     env:
       FIRMWARE_PUBLIC_KEY: ${{ needs.prepare.outputs.public-key }}
+      FIRMWARE_BUILD: ${{ matrix.id }}
       FIRMWARE_TARGET: ${{ matrix.target }}
     strategy:
       fail-fast: false
@@ -932,9 +933,13 @@ jobs:
       - name: "📋 Write Summary"
         run: |
           set -euo pipefail
-          FACTORY="$(python3 -I "$FIRMWARE_TOOLS/firmware.py" file --dir firmware-out --role factory)"
-          python3 -I "$FIRMWARE_TOOLS/firmware.py" summary --dir firmware-out \
-            --flash "esptool --chip $FIRMWARE_TARGET write-flash 0x0 ${FACTORY##*/}"
+          cd firmware-out
+          {
+            printf '### 🔐 %s, signed\n\n```text\n' "$FIRMWARE_BUILD"
+            cat SHA256SUMS
+            printf '```\n\nFor a new device. This erases the settings on it (NVS):\n\n```bash\n'
+            printf 'esptool --chip %s write-flash 0x0 %s\n```\n\n' "$FIRMWARE_TARGET" *-factory.bin
+          } >> "$GITHUB_STEP_SUMMARY"
 
   gate:
     name: "✅ Firmware Gate"

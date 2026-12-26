@@ -148,6 +148,7 @@ jobs:
       project-path: demos/esp32
       project-name: demo-esp32
       version: 0.0.0-demo.${{ github.run_number }}
+      simulation-tests: test_boot.py
       static-analysis: false
       sbom: false
       signing-public-key: ${{ needs.signing-key.outputs.ecdsa-public }}
@@ -272,8 +273,9 @@ jobs:
       - name: "❌ Defect in the Source Code"
         run: |
           set -euo pipefail
-          printf '%s\n' '' 'int ringbuf_defect(void)' '{' '    int values[2] = {1, 2};' '    return values[2];' '}' \
-            >> demos/esp32/components/ringbuf/ringbuf.c
+          # In main.c, because cppcheck has to get through the headers of ESP-IDF first
+          printf '%s\n' '' 'int demo_defect(void)' '{' '    int values[2] = {1, 2};' '    return values[2];' '}' \
+            >> demos/esp32/main/main.c
           bash "$RUN_STEP" build static-analysis INPUT_STATIC_ANALYSIS_EXCLUDE= --expect-failure 'arrayIndexOutOfBounds'
           git checkout --quiet -- demos/esp32
 
