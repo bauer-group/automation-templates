@@ -145,6 +145,11 @@ jobs:
         shell: bash
         run: bash .github/actions/license-compliance/tests/install-tools.test.sh
 
+      # Hadolint was downloaded unverified and as the x86_64 build on every runner.
+      - name: "🧪 validate-dockerfile: Hadolint is run only with the pinned checksum"
+        shell: bash
+        run: bash .github/workflows/tests/validate-dockerfile-hadolint.test.sh
+
       # LIB-Shared-NET stopped reaching nuget.org when its API key expired, and the
       # template's "trusted-publishing" branch only passed a placeholder key. Pins the
       # push of the nuget-trusted-publish action: every .nupkg with the NuGet/login key,

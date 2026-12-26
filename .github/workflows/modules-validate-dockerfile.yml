@@ -254,9 +254,32 @@ jobs:
           if ! command -v hadolint &> /dev/null; then
             echo "📦 Installing Hadolint..."
             HADOLINT_VERSION="v2.12.0"
-            wget -qO /tmp/hadolint "https://github.com/hadolint/hadolint/releases/download/${HADOLINT_VERSION}/hadolint-Linux-x86_64"
-            chmod +x /tmp/hadolint
-            HADOLINT_CMD="/tmp/hadolint"
+            # sha256 of this version's binaries, as in the .sha256 files of the release.
+            # Update them together with the version.
+            case "$(uname -m)" in
+              x86_64 | amd64)
+                HADOLINT_ASSET="hadolint-Linux-x86_64"
+                HADOLINT_SHA256="56de6d5e5ec427e17b74fa48d51271c7fc0d61244bf5c90e828aab8362d55010" ;;
+              aarch64 | arm64)
+                HADOLINT_ASSET="hadolint-Linux-arm64"
+                HADOLINT_SHA256="5798551bf19f33951881f15eb238f90aef023f11e7ec7e9f4c37961cb87c5df6" ;;
+              *)
+                echo "::error title=Hadolint::No Hadolint release for architecture $(uname -m)"
+                exit 1 ;;
+            esac
+            HADOLINT_CMD="$RUNNER_TEMP/hadolint"
+            # A loop rather than curl --retry, which gives up on a connection reset.
+            for attempt in 1 2 3; do
+              curl -sSfL --connect-timeout 10 --max-time 120 -o "$HADOLINT_CMD" \
+                "https://github.com/hadolint/hadolint/releases/download/${HADOLINT_VERSION}/${HADOLINT_ASSET}" && break
+              [ "$attempt" -lt 3 ] || { echo "::error title=Hadolint::Could not download $HADOLINT_ASSET $HADOLINT_VERSION"; exit 1; }
+              sleep $((attempt * 5))
+            done
+            if ! echo "$HADOLINT_SHA256  $HADOLINT_CMD" | sha256sum -c -; then
+              echo "::error title=Hadolint::Checksum mismatch for $HADOLINT_ASSET $HADOLINT_VERSION. Not run."
+              exit 1
+            fi
+            chmod +x "$HADOLINT_CMD"
           else
             HADOLINT_CMD="hadolint"
           fi
@@ -373,7 +396,7 @@ jobs:
             # was actually checked - and the exit code alone is not, because hadolint exits 1
             # both for real findings and for usage errors.
             set +e
-            JSON_OUTPUT=$($HADOLINT_CMD --format json $HADOLINT_ARGS "$dockerfile" 2>/tmp/hadolint-stderr.txt)
+            JSON_OUTPUT=$("$HADOLINT_CMD" --format json $HADOLINT_ARGS "$dockerfile" 2>/tmp/hadolint-stderr.txt)
             HADOLINT_RC=$?
 
             # Parse JSON to count issues by level
@@ -415,7 +438,7 @@ jobs:
 
             if [ "$FILE_ISSUES" -gt 0 ]; then
               # Show issues with TTY format
-              $HADOLINT_CMD --format "$INPUT_FORMAT" $HADOLINT_ARGS "$dockerfile" 2>&1 || true
+              "$HADOLINT_CMD" --format "$INPUT_FORMAT" $HADOLINT_ARGS "$dockerfile" 2>&1 || true
               echo ""
             else
               echo "   ✅ No issues found"
