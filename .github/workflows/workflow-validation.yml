@@ -293,6 +293,14 @@ jobs:
         shell: bash
         run: bash .github/workflows/tests/missing-doc-template.test.sh
 
+      # Both workflows recognised a call by comparing github.event_name with
+      # 'workflow_call', which is never true, so inputs of a call were ignored.
+      # Evaluates the real runs-on and version expressions and runs the real
+      # Resolve Tag Name step: runs-on is used, and tag-name only if it is a tag.
+      - name: "🧪 documentation, security-management: runs-on and tag-name of a call"
+        shell: bash
+        run: bash .github/workflows/tests/doc-workflows-call-inputs.test.sh
+
       # Same failure class as the security-scan test above: the run stays green and
       # the release looks correct, only the version inside the artifacts stops
       # advancing. That went unnoticed for four releases across three repositories.
