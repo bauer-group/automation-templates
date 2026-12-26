@@ -146,13 +146,17 @@ jobs:
       - name: 📋 Find Dockerfiles
         id: find-dockerfiles
         shell: bash
+        env:
+          INPUT_SCAN_DIRECTORY: ${{ inputs.scan-directory }}
+          INPUT_SCAN_PATHS: ${{ inputs.scan-paths }}
+          INPUT_DOCKERFILE_PATTERNS: ${{ inputs.dockerfile-patterns }}
         run: |
           echo "🔍 Searching for Dockerfiles..."
 
           # Prepare scan paths
-          SCAN_PATHS="${{ inputs.scan-directory }}"
-          if [ -n '${{ inputs.scan-paths }}' ] && [ '${{ inputs.scan-paths }}' != '' ]; then
-            SCAN_PATHS=$(echo '${{ inputs.scan-paths }}' | python3 -c "
+          SCAN_PATHS="$INPUT_SCAN_DIRECTORY"
+          if [ -n "$INPUT_SCAN_PATHS" ]; then
+            SCAN_PATHS=$(echo "$INPUT_SCAN_PATHS" | python3 -c "
           import sys, json
           paths = json.load(sys.stdin)
           print(' '.join(paths))
@@ -162,7 +166,7 @@ jobs:
           echo "📂 Scan paths: $SCAN_PATHS"
 
           # Get dockerfile patterns
-          PATTERNS='${{ inputs.dockerfile-patterns }}'
+          PATTERNS="$INPUT_DOCKERFILE_PATTERNS"
           if [ -z "$PATTERNS" ] || [ "$PATTERNS" = '' ]; then
             PATTERNS='["Dockerfile", "Dockerfile.*", "*.Dockerfile"]'
           fi
@@ -170,13 +174,13 @@ jobs:
           echo "📄 Patterns: $PATTERNS"
 
           # Prepare find depth option
-          DEPTH_OPT=""
+          DEPTH_OPT=()
           if [ "${{ inputs.recursive }}" != "true" ]; then
-            DEPTH_OPT="-maxdepth 1"
+            DEPTH_OPT=(-maxdepth 1)
           fi
 
           # Always exclude common non-project directories
-          EXCLUDE_FIND="-not -path '*/.git/*' -not -path '*/node_modules/*' -not -path '*/__pycache__/*' -not -path '*/vendor/*'"
+          EXCLUDE_FIND=(-not -path '*/.git/*' -not -path '*/node_modules/*' -not -path '*/__pycache__/*' -not -path '*/vendor/*')
 
           # Find Dockerfiles
           DOCKERFILE_FILES=""
@@ -187,7 +191,7 @@ jobs:
               while IFS= read -r pattern; do
                 while IFS= read -r file; do
                   [ -n "$file" ] && DOCKERFILE_FILES="$DOCKERFILE_FILES $file"
-                done < <(eval "find \"$path\" $DEPTH_OPT -type f -name '$pattern' $EXCLUDE_FIND 2>/dev/null")
+                done < <(find "$path" "${DEPTH_OPT[@]}" -type f -name "$pattern" "${EXCLUDE_FIND[@]}" 2>/dev/null)
               done < <(echo "$PATTERNS" | python3 -c "
           import sys, json
           for p in json.load(sys.stdin):
@@ -234,6 +238,15 @@ jobs:
           # Caller-controlled value - passed through the environment instead of being
           # interpolated into the script body.
           FAILURE_THRESHOLD: ${{ inputs.failure-threshold }}
+          INPUT_CONFIG_FILE: ${{ inputs.config-file }}
+          INPUT_IGNORE_RULES: ${{ inputs.ignore-rules }}
+          INPUT_TRUSTED_REGISTRIES: ${{ inputs.trusted-registries }}
+          INPUT_OVERRIDE_ERROR: ${{ inputs.override-error }}
+          INPUT_OVERRIDE_WARNING: ${{ inputs.override-warning }}
+          INPUT_OVERRIDE_INFO: ${{ inputs.override-info }}
+          INPUT_OVERRIDE_STYLE: ${{ inputs.override-style }}
+          OUT_FIND_DOCKERFILES_FILE_COUNT: ${{ steps.find-dockerfiles.outputs.file-count }}
+          INPUT_FORMAT: ${{ inputs.format }}
         run: |
           echo "🔍 Running Hadolint analysis..."
 
@@ -257,15 +270,15 @@ jobs:
           fi
 
           # Config file
-          if [ -n "${{ inputs.config-file }}" ] && [ -f "${{ inputs.config-file }}" ]; then
-            HADOLINT_ARGS="$HADOLINT_ARGS --config ${{ inputs.config-file }}"
+          if [ -n "$INPUT_CONFIG_FILE" ] && [ -f "$INPUT_CONFIG_FILE" ]; then
+            HADOLINT_ARGS="$HADOLINT_ARGS --config $INPUT_CONFIG_FILE"
           fi
 
           # Ignore rules
-          if [ -n '${{ inputs.ignore-rules }}' ] && [ '${{ inputs.ignore-rules }}' != '' ]; then
+          if [ -n "$INPUT_IGNORE_RULES" ]; then
             while IFS= read -r rule; do
               HADOLINT_ARGS="$HADOLINT_ARGS --ignore $rule"
-            done < <(echo '${{ inputs.ignore-rules }}' | python3 -c "
+            done < <(echo "$INPUT_IGNORE_RULES" | python3 -c "
           import sys, json
           for r in json.load(sys.stdin):
               print(r)
@@ -273,10 +286,10 @@ jobs:
           fi
 
           # Trusted registries
-          if [ -n '${{ inputs.trusted-registries }}' ] && [ '${{ inputs.trusted-registries }}' != '' ]; then
+          if [ -n "$INPUT_TRUSTED_REGISTRIES" ]; then
             while IFS= read -r registry; do
               HADOLINT_ARGS="$HADOLINT_ARGS --trusted-registry $registry"
-            done < <(echo '${{ inputs.trusted-registries }}' | python3 -c "
+            done < <(echo "$INPUT_TRUSTED_REGISTRIES" | python3 -c "
           import sys, json
           for r in json.load(sys.stdin):
               print(r)
@@ -284,10 +297,10 @@ jobs:
           fi
 
           # Override error
-          if [ -n '${{ inputs.override-error }}' ] && [ '${{ inputs.override-error }}' != '' ]; then
+          if [ -n "$INPUT_OVERRIDE_ERROR" ]; then
             while IFS= read -r rule; do
               HADOLINT_ARGS="$HADOLINT_ARGS --error $rule"
-            done < <(echo '${{ inputs.override-error }}' | python3 -c "
+            done < <(echo "$INPUT_OVERRIDE_ERROR" | python3 -c "
           import sys, json
           for r in json.load(sys.stdin):
               print(r)
@@ -295,10 +308,10 @@ jobs:
           fi
 
           # Override warning
-          if [ -n '${{ inputs.override-warning }}' ] && [ '${{ inputs.override-warning }}' != '' ]; then
+          if [ -n "$INPUT_OVERRIDE_WARNING" ]; then
             while IFS= read -r rule; do
               HADOLINT_ARGS="$HADOLINT_ARGS --warning $rule"
-            done < <(echo '${{ inputs.override-warning }}' | python3 -c "
+            done < <(echo "$INPUT_OVERRIDE_WARNING" | python3 -c "
           import sys, json
           for r in json.load(sys.stdin):
               print(r)
@@ -306,10 +319,10 @@ jobs:
           fi
 
           # Override info
-          if [ -n '${{ inputs.override-info }}' ] && [ '${{ inputs.override-info }}' != '' ]; then
+          if [ -n "$INPUT_OVERRIDE_INFO" ]; then
             while IFS= read -r rule; do
               HADOLINT_ARGS="$HADOLINT_ARGS --info $rule"
-            done < <(echo '${{ inputs.override-info }}' | python3 -c "
+            done < <(echo "$INPUT_OVERRIDE_INFO" | python3 -c "
           import sys, json
           for r in json.load(sys.stdin):
               print(r)
@@ -317,10 +330,10 @@ jobs:
           fi
 
           # Override style
-          if [ -n '${{ inputs.override-style }}' ] && [ '${{ inputs.override-style }}' != '' ]; then
+          if [ -n "$INPUT_OVERRIDE_STYLE" ]; then
             while IFS= read -r rule; do
               HADOLINT_ARGS="$HADOLINT_ARGS --style $rule"
-            done < <(echo '${{ inputs.override-style }}' | python3 -c "
+            done < <(echo "$INPUT_OVERRIDE_STYLE" | python3 -c "
           import sys, json
           for r in json.load(sys.stdin):
               print(r)
@@ -332,7 +345,7 @@ jobs:
 
           # Read dockerfile files
           DOCKERFILE_FILES=$(cat /tmp/dockerfile-files.txt | tr '\n' ' ')
-          FILE_COUNT=${{ steps.find-dockerfiles.outputs.file-count }}
+          FILE_COUNT="$OUT_FIND_DOCKERFILES_FILE_COUNT"
 
           # Initialize counters
           TOTAL_ERRORS=0
@@ -402,7 +415,7 @@ jobs:
 
             if [ "$FILE_ISSUES" -gt 0 ]; then
               # Show issues with TTY format
-              $HADOLINT_CMD --format ${{ inputs.format }} $HADOLINT_ARGS "$dockerfile" 2>&1 || true
+              $HADOLINT_CMD --format "$INPUT_FORMAT" $HADOLINT_ARGS "$dockerfile" 2>&1 || true
               echo ""
             else
               echo "   ✅ No issues found"
@@ -526,17 +539,28 @@ jobs:
       - name: 📊 Summary
         if: always()
         shell: bash
+        env:
+          RESULT_PASSED: ${{ steps.hadolint.outputs.passed || steps.no-files.outputs.passed || 'true' }}
+          RESULT_FILES: ${{ steps.hadolint.outputs.files-checked || steps.no-files.outputs.files-checked || '0' }}
+          RESULT_ISSUES: ${{ steps.hadolint.outputs.issues-found || steps.no-files.outputs.issues-found || '0' }}
+          RESULT_ERRORS: ${{ steps.hadolint.outputs.error-count || steps.no-files.outputs.error-count || '0' }}
+          RESULT_WARNINGS: ${{ steps.hadolint.outputs.warning-count || steps.no-files.outputs.warning-count || '0' }}
+          RESULT_INFO: ${{ steps.hadolint.outputs.info-count || steps.no-files.outputs.info-count || '0' }}
+          RESULT_STYLE: ${{ steps.hadolint.outputs.style-count || steps.no-files.outputs.style-count || '0' }}
+          INPUT_FAILURE_THRESHOLD: ${{ inputs.failure-threshold }}
+          INPUT_SCAN_DIRECTORY: ${{ inputs.scan-directory }}
+          INPUT_IGNORE_RULES: ${{ inputs.ignore-rules }}
         run: |
           echo "### 🐳 Dockerfile Validation Results (Hadolint)" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
 
-          PASSED="${{ steps.hadolint.outputs.passed || steps.no-files.outputs.passed || 'true' }}"
-          FILES="${{ steps.hadolint.outputs.files-checked || steps.no-files.outputs.files-checked || '0' }}"
-          ISSUES="${{ steps.hadolint.outputs.issues-found || steps.no-files.outputs.issues-found || '0' }}"
-          ERRORS="${{ steps.hadolint.outputs.error-count || steps.no-files.outputs.error-count || '0' }}"
-          WARNINGS="${{ steps.hadolint.outputs.warning-count || steps.no-files.outputs.warning-count || '0' }}"
-          INFO="${{ steps.hadolint.outputs.info-count || steps.no-files.outputs.info-count || '0' }}"
-          STYLE="${{ steps.hadolint.outputs.style-count || steps.no-files.outputs.style-count || '0' }}"
+          PASSED="$RESULT_PASSED"
+          FILES="$RESULT_FILES"
+          ISSUES="$RESULT_ISSUES"
+          ERRORS="$RESULT_ERRORS"
+          WARNINGS="$RESULT_WARNINGS"
+          INFO="$RESULT_INFO"
+          STYLE="$RESULT_STYLE"
 
           if [ "$PASSED" = "true" ]; then
             echo "✅ **Validation Passed**" >> "$GITHUB_STEP_SUMMARY"
@@ -559,13 +583,13 @@ jobs:
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "| Setting | Value |" >> "$GITHUB_STEP_SUMMARY"
           echo "|---------|-------|" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Failure Threshold** | \`${{ inputs.failure-threshold }}\` |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Scan Directory** | \`${{ inputs.scan-directory }}\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Failure Threshold** | \`$INPUT_FAILURE_THRESHOLD\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Scan Directory** | \`$INPUT_SCAN_DIRECTORY\` |" >> "$GITHUB_STEP_SUMMARY"
           echo "| **Recursive** | \`${{ inputs.recursive }}\` |" >> "$GITHUB_STEP_SUMMARY"
           echo "| **Fail on Findings** | \`${{ inputs.fail-on-findings }}\` |" >> "$GITHUB_STEP_SUMMARY"
 
           # Show ignored rules if any
-          IGNORED='${{ inputs.ignore-rules }}'
+          IGNORED="$INPUT_IGNORE_RULES"
           if [ -n "$IGNORED" ] && [ "$IGNORED" != '' ]; then
             IGNORED_LIST=$(echo "$IGNORED" | python3 -c "import sys, json; print(', '.join(json.load(sys.stdin)))" 2>/dev/null || echo "$IGNORED")
             echo "| **Ignored Rules** | \`$IGNORED_LIST\` |" >> "$GITHUB_STEP_SUMMARY"

@@ -109,13 +109,18 @@ jobs:
         id: env-prep
         shell: bash
         working-directory: ${{ inputs.working-directory }}
+        env:
+          INPUT_ENV_FILE: ${{ inputs.env-file }}
+          INPUT_ENV_TEMPLATE: ${{ inputs.env-template }}
+          INPUT_COMPOSE_FILES: ${{ inputs.compose-files }}
+          INPUT_COMPOSE_FILE: ${{ inputs.compose-file }}
         run: |
           echo "🔧 Preparing environment for validation..."
 
           # Check if custom env file provided
-          if [ -n "${{ inputs.env-file }}" ] && [ -f "${{ inputs.env-file }}" ]; then
-            echo "📄 Using provided .env file: ${{ inputs.env-file }}"
-            cp "${{ inputs.env-file }}" .env.validation
+          if [ -n "$INPUT_ENV_FILE" ] && [ -f "$INPUT_ENV_FILE" ]; then
+            echo "📄 Using provided .env file: $INPUT_ENV_FILE"
+            cp "$INPUT_ENV_FILE" .env.validation
             echo "env-file=.env.validation" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -132,9 +137,9 @@ jobs:
             echo "📝 Creating dummy .env for validation..."
 
             # Use template if provided
-            if [ -n '${{ inputs.env-template }}' ] && [ '${{ inputs.env-template }}' != '' ]; then
+            if [ -n "$INPUT_ENV_TEMPLATE" ]; then
               echo "📋 Using provided env-template"
-              ENV_TEMPLATE='${{ inputs.env-template }}'
+              ENV_TEMPLATE="$INPUT_ENV_TEMPLATE"
 
               # Parse JSON and create .env
               echo "$ENV_TEMPLATE" | python3 -c "
@@ -160,16 +165,16 @@ jobs:
 
               # Determine which files to analyze
               FILES_TO_ANALYZE=""
-              if [ -n '${{ inputs.compose-files }}' ] && [ '${{ inputs.compose-files }}' != '' ]; then
+              if [ -n "$INPUT_COMPOSE_FILES" ]; then
                 # Multiple files from JSON array
-                FILES_TO_ANALYZE=$(echo '${{ inputs.compose-files }}' | python3 -c "
+                FILES_TO_ANALYZE=$(echo "$INPUT_COMPOSE_FILES" | python3 -c "
           import sys, json
           files = json.load(sys.stdin)
           print(' '.join(files))
           ")
               else
                 # Single file
-                FILES_TO_ANALYZE="${{ inputs.compose-file }}"
+                FILES_TO_ANALYZE="$INPUT_COMPOSE_FILE"
               fi
 
               echo "📄 Analyzing files: $FILES_TO_ANALYZE"
@@ -215,6 +220,12 @@ jobs:
         id: validate
         shell: bash
         working-directory: ${{ inputs.working-directory }}
+        env:
+          OUT_ENV_PREP_ENV_FILE: ${{ steps.env-prep.outputs.env-file }}
+          INPUT_COMPOSE_FILES: ${{ inputs.compose-files }}
+          INPUT_COMPOSE_FILE: ${{ inputs.compose-file }}
+          INPUT_COMPOSE_PROFILES: ${{ inputs.compose-profiles }}
+          INPUT_VALIDATE_SERVICES: ${{ inputs.validate-services }}
         run: |
           echo "🔍 Validating Docker Compose configuration..."
 
@@ -223,23 +234,23 @@ jobs:
           ALL_SERVICES=""
 
           # Prepare env file option
-          ENV_FILE="${{ steps.env-prep.outputs.env-file }}"
+          ENV_FILE="$OUT_ENV_PREP_ENV_FILE"
           ENV_OPT=""
           if [ -n "$ENV_FILE" ] && [ -f "$ENV_FILE" ]; then
             ENV_OPT="--env-file $ENV_FILE"
           fi
 
           # Determine compose files to validate
-          if [ -n '${{ inputs.compose-files }}' ] && [ '${{ inputs.compose-files }}' != '' ]; then
+          if [ -n "$INPUT_COMPOSE_FILES" ]; then
             # Multiple files from JSON array
-            COMPOSE_FILES=$(echo '${{ inputs.compose-files }}' | python3 -c "
+            COMPOSE_FILES=$(echo "$INPUT_COMPOSE_FILES" | python3 -c "
           import sys, json
           files = json.load(sys.stdin)
           print(' '.join([f'-f {f}' for f in files]))
           ")
           else
             # Single file
-            COMPOSE_FILES="-f ${{ inputs.compose-file }}"
+            COMPOSE_FILES="-f $INPUT_COMPOSE_FILE"
           fi
 
           echo "📋 Compose files: $COMPOSE_FILES"
@@ -247,7 +258,7 @@ jobs:
           # Activate Compose profiles so profile-gated services are rendered.
           # `docker compose config` omits profiled services unless their profile
           # is active; without this, validate-services can never see them.
-          PROFILES_INPUT='${{ inputs.compose-profiles }}'
+          PROFILES_INPUT="$INPUT_COMPOSE_PROFILES"
           if [ -n "$PROFILES_INPUT" ]; then
             case "$PROFILES_INPUT" in
               '*'|all|ALL)
@@ -299,9 +310,9 @@ jobs:
           fi
 
           # Validate required services if specified
-          if [ -n '${{ inputs.validate-services }}' ] && [ '${{ inputs.validate-services }}' != '' ] && [ "$VALID" = "true" ]; then
+          if [ -n "$INPUT_VALIDATE_SERVICES" ] && [ "$VALID" = "true" ]; then
             echo "🔍 Validating required services..."
-            REQUIRED_SERVICES='${{ inputs.validate-services }}'
+            REQUIRED_SERVICES="$INPUT_VALIDATE_SERVICES"
 
             for service in $(echo "$REQUIRED_SERVICES" | python3 -c "import sys, json; print(' '.join(json.load(sys.stdin)))"); do
               if echo "$ALL_SERVICES" | grep -q "$service"; then
@@ -350,25 +361,29 @@ jobs:
         if: inputs.check-image-references && steps.validate.outputs.valid == 'true'
         shell: bash
         working-directory: ${{ inputs.working-directory }}
+        env:
+          OUT_ENV_PREP_ENV_FILE: ${{ steps.env-prep.outputs.env-file }}
+          INPUT_COMPOSE_FILES: ${{ inputs.compose-files }}
+          INPUT_COMPOSE_FILE: ${{ inputs.compose-file }}
         run: |
           echo "🔍 Checking image references..."
 
           # Prepare env file option
-          ENV_FILE="${{ steps.env-prep.outputs.env-file }}"
+          ENV_FILE="$OUT_ENV_PREP_ENV_FILE"
           ENV_OPT=""
           if [ -n "$ENV_FILE" ] && [ -f "$ENV_FILE" ]; then
             ENV_OPT="--env-file $ENV_FILE"
           fi
 
           # Determine compose files
-          if [ -n '${{ inputs.compose-files }}' ] && [ '${{ inputs.compose-files }}' != '' ]; then
-            COMPOSE_FILES=$(echo '${{ inputs.compose-files }}' | python3 -c "
+          if [ -n "$INPUT_COMPOSE_FILES" ]; then
+            COMPOSE_FILES=$(echo "$INPUT_COMPOSE_FILES" | python3 -c "
           import sys, json
           files = json.load(sys.stdin)
           print(' '.join([f'-f {f}' for f in files]))
           ")
           else
-            COMPOSE_FILES="-f ${{ inputs.compose-file }}"
+            COMPOSE_FILES="-f $INPUT_COMPOSE_FILE"
           fi
 
           # Extract images from config
@@ -416,11 +431,19 @@ jobs:
       - name: 📊 Summary
         if: always()
         shell: bash
+        env:
+          OUT_VALIDATE_VALID: ${{ steps.validate.outputs.valid }}
+          INPUT_COMPOSE_FILES: ${{ inputs.compose-files }}
+          INPUT_COMPOSE_FILE: ${{ inputs.compose-file }}
+          OUT_VALIDATE_SERVICE_COUNT: ${{ steps.validate.outputs.service-count }}
+          OUT_VALIDATE_SERVICES: ${{ steps.validate.outputs.services }}
+          INPUT_WORKING_DIRECTORY: ${{ inputs.working-directory }}
+          OUT_VALIDATE_WARNINGS: ${{ steps.validate.outputs.warnings }}
         run: |
           echo "### 🐳 Docker Compose Validation Results" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
 
-          if [ "${{ steps.validate.outputs.valid }}" = "true" ]; then
+          if [ "$OUT_VALIDATE_VALID" = "true" ]; then
             echo "✅ **Validation Passed**" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "❌ **Validation Failed**" >> "$GITHUB_STEP_SUMMARY"
@@ -431,7 +454,7 @@ jobs:
           echo "|-------|-------|" >> "$GITHUB_STEP_SUMMARY"
 
           # Show compose files (multiple or single)
-          COMPOSE_FILES_INPUT='${{ inputs.compose-files }}'
+          COMPOSE_FILES_INPUT="$INPUT_COMPOSE_FILES"
           if [ -n "$COMPOSE_FILES_INPUT" ] && [ "$COMPOSE_FILES_INPUT" != "" ]; then
             # Multiple files - format as list
             FILES_LIST=$(echo "$COMPOSE_FILES_INPUT" | python3 -c "
@@ -441,19 +464,19 @@ jobs:
           " 2>/dev/null || echo "$COMPOSE_FILES_INPUT")
             echo "| **Compose Files** | $FILES_LIST |" >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "| **Compose File** | \`${{ inputs.compose-file }}\` |" >> "$GITHUB_STEP_SUMMARY"
+            echo "| **Compose File** | \`$INPUT_COMPOSE_FILE\` |" >> "$GITHUB_STEP_SUMMARY"
           fi
 
-          echo "| **Services Found** | ${{ steps.validate.outputs.service-count }} |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Service Names** | ${{ steps.validate.outputs.services }} |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Working Directory** | \`${{ inputs.working-directory }}\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Services Found** | $OUT_VALIDATE_SERVICE_COUNT |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Service Names** | $OUT_VALIDATE_SERVICES |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Working Directory** | \`$INPUT_WORKING_DIRECTORY\` |" >> "$GITHUB_STEP_SUMMARY"
 
           # COMPOSE_PROFILES is propagated via $GITHUB_ENV from the validate step
           if [ -n "$COMPOSE_PROFILES" ]; then
             echo "| **Profiles Activated** | \`$COMPOSE_PROFILES\` |" >> "$GITHUB_STEP_SUMMARY"
           fi
 
-          WARNINGS_OUTPUT="${{ steps.validate.outputs.warnings }}"
+          WARNINGS_OUTPUT="$OUT_VALIDATE_WARNINGS"
           if [ -n "$WARNINGS_OUTPUT" ] && [ "$WARNINGS_OUTPUT" != "" ]; then
             echo "" >> "$GITHUB_STEP_SUMMARY"
             echo "#### ⚠️ Warnings" >> "$GITHUB_STEP_SUMMARY"
