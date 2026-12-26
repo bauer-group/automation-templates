@@ -420,9 +420,11 @@ jobs:
       
       - name: 🔐 Configure Composer Auth
         working-directory: ${{ inputs.working-directory }}
+        env:
+          COMPOSER_AUTH_JSON: ${{ secrets.COMPOSER_AUTH_JSON }}
         run: |
-          if [ -n "${{ secrets.COMPOSER_AUTH_JSON }}" ]; then
-            echo '${{ secrets.COMPOSER_AUTH_JSON }}' > auth.json
+          if [ -n "$COMPOSER_AUTH_JSON" ]; then
+            printf '%s\n' "$COMPOSER_AUTH_JSON" > auth.json
             composer config --global --auth --merge-auth auth.json
             rm auth.json
             echo "✅ Composer auth configured"
@@ -441,20 +443,33 @@ jobs:
       
       - name: 📚 Install Dependencies
         working-directory: ${{ inputs.working-directory }}
+        env:
+          MATRIX_DEPENDENCY_VERSIONS: ${{ matrix.dependency-versions }}
+          INPUT_COMPOSER_OPTIONS: ${{ inputs.composer-options }}
         run: |
-          if [ "${{ matrix.dependency-versions }}" = "lowest" ]; then
-            composer update --prefer-lowest --prefer-stable ${{ inputs.composer-options }}
-          elif [ "${{ matrix.dependency-versions }}" = "highest" ]; then
-            composer update ${{ inputs.composer-options }}
+          # Extra arguments: xargs reads quotes the way a shell does and prints one
+          # word per line; nothing in the value is expanded or executed.
+          COMPOSER_OPTIONS=()
+          WORDS=$(printf '%s' "$INPUT_COMPOSER_OPTIONS" | xargs printf '%s\n')
+          if [ -n "$WORDS" ]; then
+            while IFS= read -r WORD; do COMPOSER_OPTIONS+=("$WORD"); done <<< "$WORDS"
+          fi
+
+          if [ "$MATRIX_DEPENDENCY_VERSIONS" = "lowest" ]; then
+            composer update --prefer-lowest --prefer-stable "${COMPOSER_OPTIONS[@]}"
+          elif [ "$MATRIX_DEPENDENCY_VERSIONS" = "highest" ]; then
+            composer update "${COMPOSER_OPTIONS[@]}"
           else
-            composer install ${{ inputs.composer-options }}
+            composer install "${COMPOSER_OPTIONS[@]}"
           fi
       
       - name: 🏗️ Framework Setup
         if: inputs.framework != 'none'
         working-directory: ${{ inputs.working-directory }}
+        env:
+          INPUT_FRAMEWORK: ${{ inputs.framework }}
         run: |
-          case "${{ inputs.framework }}" in
+          case "$INPUT_FRAMEWORK" in
             laravel)
               cp .env.example .env || true
               php artisan key:generate || true
@@ -480,16 +495,19 @@ jobs:
         id: phpunit
         if: inputs.run-tests
         working-directory: ${{ inputs.working-directory }}
+        env:
+          INPUT_TEST_SUITE: ${{ inputs.test-suite }}
+          INPUT_COVERAGE: ${{ inputs.coverage }}
         run: |
           TEST_CMD="vendor/bin/phpunit"
           
           # Add test suite if specified
-          if [ -n "${{ inputs.test-suite }}" ]; then
-            TEST_CMD="$TEST_CMD --testsuite=${{ inputs.test-suite }}"
+          if [ -n "$INPUT_TEST_SUITE" ]; then
+            TEST_CMD="$TEST_CMD --testsuite=$INPUT_TEST_SUITE"
           fi
           
           # Add coverage if enabled
-          if [ "${{ inputs.coverage }}" != "none" ]; then
+          if [ "$INPUT_COVERAGE" != "none" ]; then
             TEST_CMD="$TEST_CMD --coverage-clover=coverage.xml --coverage-html=coverage-html"
           fi
           
@@ -543,9 +561,11 @@ jobs:
         if: inputs.run-phpcs
         working-directory: ${{ inputs.working-directory }}
         continue-on-error: true
+        env:
+          INPUT_PHPCS_STANDARD: ${{ inputs.phpcs-standard }}
         run: |
           if [ -f "vendor/bin/phpcs" ]; then
-            vendor/bin/phpcs --standard=${{ inputs.phpcs-standard }} --report=summary --report-file=phpcs-report.txt src/ || true
+            vendor/bin/phpcs --standard="$INPUT_PHPCS_STANDARD" --report=summary --report-file=phpcs-report.txt src/ || true
             cat phpcs-report.txt
           else
             echo "PHP CodeSniffer not installed, skipping..."
@@ -555,9 +575,11 @@ jobs:
         if: inputs.run-phpstan
         working-directory: ${{ inputs.working-directory }}
         continue-on-error: true
+        env:
+          INPUT_PHPSTAN_LEVEL: ${{ inputs.phpstan-level }}
         run: |
           if [ -f "vendor/bin/phpstan" ]; then
-            vendor/bin/phpstan analyse --level=${{ inputs.phpstan-level }} --no-progress src/
+            vendor/bin/phpstan analyse --level="$INPUT_PHPSTAN_LEVEL" --no-progress src/
           else
             echo "PHPStan not installed, skipping..."
           fi
@@ -566,9 +588,11 @@ jobs:
         if: inputs.run-psalm
         working-directory: ${{ inputs.working-directory }}
         continue-on-error: true
+        env:
+          INPUT_PSALM_LEVEL: ${{ inputs.psalm-level }}
         run: |
           if [ -f "vendor/bin/psalm" ]; then
-            vendor/bin/psalm --show-info=false --error-level=${{ inputs.psalm-level }}
+            vendor/bin/psalm --show-info=false --error-level="$INPUT_PSALM_LEVEL"
           else
             echo "Psalm not installed, skipping..."
           fi
@@ -577,9 +601,11 @@ jobs:
         if: inputs.run-phpmd
         working-directory: ${{ inputs.working-directory }}
         continue-on-error: true
+        env:
+          INPUT_PHPMD_RULESET: ${{ inputs.phpmd-ruleset }}
         run: |
           if [ -f "vendor/bin/phpmd" ]; then
-            vendor/bin/phpmd src/ text ${{ inputs.phpmd-ruleset }}
+            vendor/bin/phpmd src/ text "$INPUT_PHPMD_RULESET"
           else
             echo "PHP Mess Detector not installed, skipping..."
           fi
@@ -648,34 +674,47 @@ jobs:
       - name: 🐳 Build Docker Image
         id: docker
         if: inputs.build-docker
+        env:
+          INPUT_DOCKER_IMAGE_NAME: ${{ inputs.docker-image-name }}
+          INPUT_DOCKERFILE_PATH: ${{ inputs.dockerfile-path }}
+          INPUT_WORKING_DIRECTORY: ${{ inputs.working-directory }}
+          MATRIX_PHP_VERSION: ${{ matrix.php-version }}
         run: |
-          IMAGE_NAME="${{ inputs.docker-image-name }}"
+          IMAGE_NAME="$INPUT_DOCKER_IMAGE_NAME"
           if [ -z "$IMAGE_NAME" ]; then
-            IMAGE_NAME="${{ github.repository }}:php-${{ matrix.php-version }}"
+            IMAGE_NAME="${{ github.repository }}:php-$MATRIX_PHP_VERSION"
           fi
           
           docker build \
-            -f ${{ inputs.dockerfile-path }} \
+            -f "$INPUT_DOCKERFILE_PATH" \
             -t "$IMAGE_NAME" \
-            --build-arg PHP_VERSION=${{ matrix.php-version }} \
-            ${{ inputs.working-directory }}
+            --build-arg PHP_VERSION="$MATRIX_PHP_VERSION" \
+            "$INPUT_WORKING_DIRECTORY"
           
-          echo "image=$IMAGE_NAME" >> "$GITHUB_OUTPUT"
+          DELIMITER="EOF_$RANDOM$RANDOM"
+          printf 'image<<%s\n%s\n%s\n' "$DELIMITER" "$IMAGE_NAME" "$DELIMITER" >> "$GITHUB_OUTPUT"
       
       - name: 🐳 Push Docker Image
         if: inputs.build-docker && inputs.docker-registry != ''
+        env:
+          INPUT_DOCKER_REGISTRY: ${{ inputs.docker-registry }}
+          BUILT_IMAGE: ${{ steps.docker.outputs.image }}
+          REGISTRY_USERNAME: ${{ secrets.DOCKER_REGISTRY_USERNAME }}
+          REGISTRY_PASSWORD: ${{ secrets.DOCKER_REGISTRY_PASSWORD }}
         run: |
-          echo "${{ secrets.DOCKER_REGISTRY_PASSWORD }}" | docker login ${{ inputs.docker-registry }} -u "${{ secrets.DOCKER_REGISTRY_USERNAME }}" --password-stdin
+          printf '%s\n' "$REGISTRY_PASSWORD" | docker login "$INPUT_DOCKER_REGISTRY" -u "$REGISTRY_USERNAME" --password-stdin
           
-          FULL_IMAGE_NAME="${{ inputs.docker-registry }}/${{ steps.docker.outputs.image }}"
-          docker tag "${{ steps.docker.outputs.image }}" "$FULL_IMAGE_NAME"
+          FULL_IMAGE_NAME="$INPUT_DOCKER_REGISTRY/$BUILT_IMAGE"
+          docker tag "$BUILT_IMAGE" "$FULL_IMAGE_NAME"
           docker push "$FULL_IMAGE_NAME"
       
       - name: 🚀 Deploy Application
         if: inputs.deploy-to != 'none' && github.ref == 'refs/heads/main'
         working-directory: ${{ inputs.working-directory }}
+        env:
+          INPUT_DEPLOY_TO: ${{ inputs.deploy-to }}
         run: |
-          case "${{ inputs.deploy-to }}" in
+          case "$INPUT_DEPLOY_TO" in
             ftp)
               echo "Deploying via FTP..."
               # Add FTP deployment logic
@@ -698,18 +737,25 @@ jobs:
         id: artifacts
         if: inputs.upload-artifacts
         working-directory: ${{ inputs.working-directory }}
+        env:
+          INPUT_ARTIFACT_PATH: ${{ inputs.artifact-path }}
         run: |
           ARTIFACT_DIR="${{ runner.temp }}/artifacts"
           mkdir -p "$ARTIFACT_DIR"
           
-          if [ -z "${{ inputs.artifact-path }}" ]; then
+          if [ -z "$INPUT_ARTIFACT_PATH" ]; then
             # Default artifacts
             [ -d "vendor" ] && tar -czf "$ARTIFACT_DIR/vendor.tar.gz" vendor/
             [ -d "coverage-html" ] && cp -r coverage-html "$ARTIFACT_DIR/"
             [ -f "coverage.xml" ] && cp coverage.xml "$ARTIFACT_DIR/"
             [ -f "phpcs-report.txt" ] && cp phpcs-report.txt "$ARTIFACT_DIR/"
           else
-            cp -r ${{ inputs.artifact-path }} "$ARTIFACT_DIR/"
+            # Paths separated by spaces or newlines. xargs reads quotes the way a
+            # shell does and prints one word per line; the unquoted $WORDS then
+            # expands patterns. Nothing in the value is executed.
+            WORDS=$(printf '%s' "$INPUT_ARTIFACT_PATH" | xargs printf '%s\n')
+            # shellcheck disable=SC2086 # split at newlines only, patterns expand
+            (IFS=$'\n'; cp -r $WORDS "$ARTIFACT_DIR/")
           fi
           
           echo "path=$ARTIFACT_DIR" >> "$GITHUB_OUTPUT"
@@ -725,8 +771,15 @@ jobs:
       - name: 📊 Build Summary
         id: summary
         if: always()
+        env:
+          PHPUNIT_STATUS: ${{ steps.phpunit.outputs.status }}
+          PHPUNIT_STATUS_TEXT: ${{ steps.phpunit.outputs.status == 'success' && '✅ Passed' || steps.phpunit.outputs.status == 'failure' && '❌ Failed' || '⏭️ Skipped' }}
+          COVERAGE_PCT: ${{ steps.coverage.outputs.percentage || 'N/A' }}
+          QUALITY_SCORE: ${{ steps.quality.outputs.score || 'N/A' }}
+          MATRIX_PHP_VERSION: ${{ matrix.php-version }}
+          MATRIX_DEPENDENCY_VERSIONS: ${{ matrix.dependency-versions }}
         run: |
-          if [ "${{ steps.phpunit.outputs.status }}" = "success" ] || [ -z "${{ steps.phpunit.outputs.status }}" ]; then
+          if [ "$PHPUNIT_STATUS" = "success" ] || [ -z "$PHPUNIT_STATUS" ]; then
             echo "build-status=success" >> "$GITHUB_OUTPUT"
           else
             echo "build-status=failure" >> "$GITHUB_OUTPUT"
@@ -736,9 +789,9 @@ jobs:
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "| Component | Status |" >> "$GITHUB_STEP_SUMMARY"
           echo "|-----------|--------|" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **PHP Version** | ${{ matrix.php-version }} |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Dependencies** | ${{ matrix.dependency-versions }} |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Tests** | ${{ steps.phpunit.outputs.status == 'success' && '✅ Passed' || steps.phpunit.outputs.status == 'failure' && '❌ Failed' || '⏭️ Skipped' }} |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Coverage** | ${{ steps.coverage.outputs.percentage || 'N/A' }}% |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Quality Score** | ${{ steps.quality.outputs.score || 'N/A' }}/100 |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **PHP Version** | $MATRIX_PHP_VERSION |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Dependencies** | $MATRIX_DEPENDENCY_VERSIONS |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Tests** | $PHPUNIT_STATUS_TEXT |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Coverage** | $COVERAGE_PCT% |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Quality Score** | $QUALITY_SCORE/100 |" >> "$GITHUB_STEP_SUMMARY"
           echo "| **Security** | ${{ inputs.run-security-check && '✅ Checked' || '⏭️ Skipped' }} |" >> "$GITHUB_STEP_SUMMARY"
