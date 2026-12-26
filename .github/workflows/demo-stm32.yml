@@ -45,13 +45,13 @@ jobs:
       project-path: demos/stm32
       project-name: demo-stm32
       presets: '["Debug", "Release"]'
-      pre-build-command: bash break.sh
+      pre-build-command: ${{ inputs.break == 'host-tests' && 'bash break.sh' || '' }}
       host-tests: host-tests
       coverage-minimum: 80
       simulation-tests: simulation/boot.robot
       # The first matching line with a build name wins
       size-budget: |
-        Release/FLASH=1K
+        Release/FLASH=${{ inputs.break == 'size-budget' && '1K' || '8K' }}
         FLASH=16K
         RAM=5%
 
