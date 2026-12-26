@@ -30,6 +30,7 @@ import json
 import os
 import re
 import secrets
+import shlex
 import shutil
 import struct
 import subprocess
@@ -1183,9 +1184,31 @@ class OwnFiles:
         path = path.resolve()
         if self.root not in path.parents or any(other in path.parents for other in self.others):
             return False
-        relative = path.relative_to(self.root)
-        return not (VENDOR_FOLDERS & set(relative.parts)
-                    or any(pattern.fullmatch(relative.as_posix()) for pattern in self.excluded))
+        return not (VENDOR_FOLDERS & set(path.relative_to(self.root).parts) or self.excludes(path))
+
+    def excludes(self, path: Path) -> bool:
+        """Whether static-analysis-exclude names this file."""
+        path = path.resolve()
+        return self.root in path.parents and \
+            any(pattern.fullmatch(path.relative_to(self.root).as_posix()) for pattern in self.excluded)
+
+
+def macro_command(entry: Dict[str, Any]) -> List[str]:
+    """The call that prints the macros a compiler defines by itself, for the processor of this entry."""
+    words = entry.get("arguments") or shlex.split(entry["command"])
+    while Path(words[0]).stem == "ccache":
+        words = words[1:]
+    return [words[0], *(word for word in words[1:] if word.startswith("-m")), "-dM", "-E", "-x", "c", os.devnull]
+
+
+def compiler_macros(entry: Dict[str, Any]) -> str:
+    command = macro_command(entry)
+    try:
+        done = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", timeout=60, check=True)
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise Failure(f"The compiler does not print its macros: {exc}.", "Static analysis") from exc
+    # The list is for C. In a C++ file this macro would be wrong
+    return "".join(f"{line}\n" for line in done.stdout.splitlines() if not line.startswith("#define __STDC_VERSION__ "))
 
 
 def compile_commands(args: argparse.Namespace) -> None:
@@ -1198,6 +1221,8 @@ def compile_commands(args: argparse.Namespace) -> None:
         raise Failure("No file is left for the static analysis. Check static-analysis-exclude, or set "
                       "static-analysis: false.", "Static analysis")
     write_json(args.out, kept)
+    if args.macros:
+        args.macros.write_text(compiler_macros(kept[0]), encoding="utf-8", newline="\n")
 
 
 class Finding(NamedTuple):
@@ -1236,14 +1261,21 @@ def platformio_findings(path: Path) -> Iterator[Finding]:
                           int(defect.get("line") or 0), int(defect.get("column") or 0))
 
 
+# After one of these, cppcheck leaves out the rest of the file, or the whole file
+STOPPED = {"preprocessorErrorDirective", "syntaxError", "unknownMacro", "internalError", "internalAstError", "cppcheckError"}
+
+
 def findings(args: argparse.Namespace) -> None:
     source = cppcheck_findings(args.cppcheck_xml) if args.cppcheck_xml else platformio_findings(args.platformio_json)
     root = project_dir()
     own, repository = OwnFiles(root), repository_of(root)
-    rows, failed, skipped = [], 0, 0
+    rows, failed, skipped, stopped = [], 0, 0, []
     for finding in source:
         if finding.path is not None and finding.path not in own:
             skipped += 1
+            if finding.rule in STOPPED and not own.excludes(finding.path):
+                stopped.append(f"cppcheck stopped in {finding.path}, line {finding.line}: {finding.message}. Files of the "
+                               "project that include it were not checked, or only in part.")
             continue
         serious = finding.severity in ("error", "warning")
         if finding.path is None and not serious:
@@ -1257,6 +1289,11 @@ def findings(args: argparse.Namespace) -> None:
                      md(finding.rule)])
     if skipped:
         print(f"{skipped} finding(s) in code that is not part of the project, or excluded")
+    stopped = list(dict.fromkeys(stopped))
+    for message in stopped:
+        warning(message, "Static analysis")
+    if stopped:
+        write_summary("### 🔍 Static analysis is not complete\n\n" + "\n".join(f"- ⚠️ {md(message)}" for message in stopped))
     if rows:
         shown = f"\n{len(rows) - 50} more in the log.\n" if len(rows) > 50 else ""
         write_summary("### 🔍 Static analysis\n\n" + table(["Severity", "Place", "Message", "Rule"], rows[:50]) + shown)
@@ -1483,6 +1520,8 @@ def register(commands: Any) -> None:
     command.add_argument("--in", dest="input", required=True, type=Path)
     command.add_argument("--root", required=True, type=Path, metavar="DIR")
     command.add_argument("--out", required=True, type=Path)
+    command.add_argument("--macros", type=Path, metavar="FILE",
+                         help="gets the macros the compiler defines by itself, for cppcheck --include")
 
     command = add_command(commands, "findings", findings, "show the findings of the static analysis")
     source = command.add_mutually_exclusive_group(required=True)

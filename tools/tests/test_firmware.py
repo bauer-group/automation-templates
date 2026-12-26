@@ -951,6 +951,41 @@ def compile_commands(place):
               build / "none.json", INPUT_STATIC_ANALYSIS_EXCLUDE="**", code=1, match="No file is left")
 
 
+@case("compile-commands: the macros of the compiler, for cppcheck")
+def compile_commands_macros(place):
+    flags = ["-DX=\"a b\"", "-mcpu=cortex-m4", "-mthumb", "-O2", "-std=c++17", "-o", "a.o", "-c", "a.cpp"]
+    expected = ["arm-gcc", "-mcpu=cortex-m4", "-mthumb", "-dM", "-E", "-x", "c", os.devnull]
+    equal(firmware.macro_command({"command": "/usr/bin/ccache arm-gcc " + " ".join(flags)}), expected)
+    equal(firmware.macro_command({"arguments": ["arm-gcc", *flags]}), expected)
+
+    source = place.write("main.c")
+    database = place.write("db.json", json.dumps([{"directory": str(place.workspace), "file": str(source), "command": "cc"}]))
+    call = ("compile-commands", "--in", database, "--root", place.workspace, "--out", place.root / "f.json",
+            "--macros", place.root / "macros.h")
+    answer = SimpleNamespace(stdout="#define __GNUC__ 16\n#define __STDC_VERSION__ 202311L\n#define __arm__ 1\n")
+    with mock.patch.object(firmware.subprocess, "run", return_value=answer):
+        place.run(*call)
+    equal((place.root / "macros.h").read_text(encoding="utf-8"), "#define __GNUC__ 16\n#define __arm__ 1\n")
+    with mock.patch.object(firmware.subprocess, "run", side_effect=FileNotFoundError("cc")):
+        place.run(*call, code=1, match="does not print its macros")
+
+
+@case("findings: cppcheck that stopped in a header of somebody else is not silent")
+def findings_stopped(place):
+    place.write(".git/config")
+
+    def report(folder, rule="preprocessorErrorDirective"):
+        path = (place.workspace / folder / "cmsis_compiler.h").as_posix()
+        error = f'<error id="{rule}" severity="error" msg="#error Unknown compiler."><location file="{path}" line="215"/></error>'
+        return place.write("e.xml", f"<results><errors>{error * 2}</errors></results>", place.root)
+
+    got = place.run("findings", "--cppcheck-xml", report("Drivers"), match="Files of the project that include it")
+    equal(got.err.count("::warning "), 1)
+    assert "is not complete" in got.summary and "Unknown compiler" in got.summary, got.summary
+    equal(place.run("findings", "--cppcheck-xml", report("Drivers", "nullPointer")).err, "")
+    equal(place.run("findings", "--cppcheck-xml", report("lib"), INPUT_STATIC_ANALYSIS_EXCLUDE="lib").err, "")
+
+
 @case("findings: cppcheck")
 def findings_cppcheck(place):
     text = (FIXTURES / "arm/cppcheck.xml").read_text(encoding="utf-8")
