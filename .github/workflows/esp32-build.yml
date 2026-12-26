@@ -328,7 +328,7 @@ jobs:
         run: |
           # allow-in-run: $INPUT_PRE_BUILD_COMMAND - the input is the command to run
           set -euo pipefail
-          . "$IDF_PATH/export.sh" > /dev/null
+          . "${IDF_PATH:?}/export.sh" > /dev/null
           cd "$FIRMWARE_PROJECT_DIR"
           bash -c "$INPUT_PRE_BUILD_COMMAND"
 
@@ -338,7 +338,7 @@ jobs:
           INPUT_BUILD_ARGS: ${{ inputs.build-args }}
         run: |
           set -euo pipefail
-          . "$IDF_PATH/export.sh" > /dev/null
+          . "${IDF_PATH:?}/export.sh" > /dev/null
           OUT="$GITHUB_WORKSPACE/firmware-build"
 
           LAYERS=()
@@ -370,8 +370,15 @@ jobs:
 
           # The generated sdkconfig stays in the build directory, so one build cannot change the next one
           export IDF_TARGET="$FIRMWARE_TARGET"
+          CODE=0
           idf.py -C "$FIRMWARE_PROJECT_DIR" -B "$OUT" -DSDKCONFIG="$OUT/sdkconfig" \
-            -DPROJECT_VER="$FIRMWARE_VERSION" ${BUILD_ARGS[@]+"${BUILD_ARGS[@]}"} build
+            -DPROJECT_VER="$FIRMWARE_VERSION" ${BUILD_ARGS[@]+"${BUILD_ARGS[@]}"} build || CODE=$?
+          if [ "$CODE" -ne 0 ]; then
+            # A chip that the project sets itself ends in an error about the CMake cache. Say what it means.
+            [ ! -f "$OUT/sdkconfig" ] || python3 -I "$FIRMWARE_TOOLS/firmware.py" esp-target \
+              --sdkconfig "$OUT/sdkconfig" --target "$FIRMWARE_TARGET"
+            exit "$CODE"
+          fi
 
       - name: "🔍 Verify"
         id: verify
@@ -390,7 +397,7 @@ jobs:
         id: size
         run: |
           set -euo pipefail
-          . "$IDF_PATH/export.sh" > /dev/null
+          . "${IDF_PATH:?}/export.sh" > /dev/null
           OUT="$GITHUB_WORKSPACE/firmware-build"
           idf.py -C "$FIRMWARE_PROJECT_DIR" -B "$OUT" size --format json2 --output-file "$OUT/size-idf.json"
           APP="$(python3 -I "$FIRMWARE_TOOLS/firmware.py" esp-build-path --build "$OUT" app_bin)"
@@ -407,7 +414,7 @@ jobs:
         if: inputs.signing-public-key == ''
         run: |
           set -euo pipefail
-          . "$IDF_PATH/export.sh" > /dev/null
+          . "${IDF_PATH:?}/export.sh" > /dev/null
           OUT="$GITHUB_WORKSPACE/firmware-build"
           idf.py -C "$FIRMWARE_PROJECT_DIR" -B "$OUT" merge-bin -o "$OUT/factory.bin"
 
@@ -617,7 +624,7 @@ jobs:
         run: |
           # allow-in-run: $INPUT_PRE_BUILD_COMMAND - the input is the command to run
           set -euo pipefail
-          . "$IDF_PATH/export.sh" > /dev/null
+          . "${IDF_PATH:?}/export.sh" > /dev/null
           cd "$FIRMWARE_PROJECT_DIR"
           bash -c "$INPUT_PRE_BUILD_COMMAND"
 
@@ -627,7 +634,7 @@ jobs:
           INPUT_HOST_TESTS: ${{ inputs.host-tests }}
         run: |
           set -euo pipefail
-          . "$IDF_PATH/export.sh" > /dev/null
+          . "${IDF_PATH:?}/export.sh" > /dev/null
           OUT="$GITHUB_WORKSPACE/firmware-build"
           # ESP-IDF builds the tests as a Linux program. The target linux is still a preview there.
           idf.py --preview -C "$FIRMWARE_PROJECT_DIR/$INPUT_HOST_TESTS" -B "$OUT" -DIDF_TARGET=linux \
@@ -764,6 +771,24 @@ jobs:
           name: simulation-${{ matrix.artifact }}
           path: firmware-simulation
 
+      - name: "🔐 Sign for the Simulator"
+        # A firmware that checks signatures stops at its start when it has none itself. It takes the
+        # key from its own signature, so a key that is made here and thrown away is enough.
+        if: needs.prepare.outputs.public-key-type != ''
+        env:
+          FIRMWARE_KEY_TYPE: ${{ needs.prepare.outputs.public-key-type }}
+        run: |
+          set -euo pipefail
+          case "$FIRMWARE_KEY_TYPE" in
+            rsa-3072) KEY=(-algorithm RSA -pkeyopt rsa_keygen_bits:3072) ;;
+            ecdsa-p256) KEY=(-algorithm EC -pkeyopt ec_paramgen_curve:P-256) ;;
+            *) KEY=(-algorithm EC -pkeyopt ec_paramgen_curve:P-384) ;;
+          esac
+          openssl genpkey "${KEY[@]}" -out "$RUNNER_TEMP/simulator.pem"
+          APP="$(python3 -I "$FIRMWARE_TOOLS/firmware.py" esp-build-path --build firmware-simulation app_bin)"
+          espsecure sign-data --version 2 --keyfile "$RUNNER_TEMP/simulator.pem" --output "$RUNNER_TEMP/signed.bin" "$APP"
+          mv "$RUNNER_TEMP/signed.bin" "$APP"
+
       - name: "🧪 Run Simulation"
         id: simulation
         env:
@@ -777,7 +802,7 @@ jobs:
           timeout 600 pytest "$FIRMWARE_PROJECT_DIR/$INPUT_SIMULATION_TESTS" --embedded-services "idf,$SERVICE" \
             --target "$FIRMWARE_TARGET" --app-path "$FIRMWARE_PROJECT_DIR" \
             --build-dir "$GITHUB_WORKSPACE/firmware-simulation" --root-logdir "$GITHUB_WORKSPACE/firmware-reports" \
-            --junitxml firmware-reports/simulation.xml -o junit_family=xunit1 || CODE=$?
+            --junitxml firmware-reports/simulation.xml -o junit_family=xunit1 --tb=short || CODE=$?
           if [ "$CODE" -eq 124 ]; then
             echo "::error title=Simulation::The tests did not end within 10 minutes."
             exit 1
