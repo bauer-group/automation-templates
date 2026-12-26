@@ -259,7 +259,8 @@ def locks(place):
         return sorted(path.name for path in reports.glob("*"))
 
     equal(run(LOCK), [])
-    equal(run(LOCK.replace("target: esp32c3", "target: esp32s3").replace("6.1.1", "5.5.7")), [])
+    equal(run(LOCK.replace("target: esp32c3", "target: esp32s3").replace("6.1.1", "5.5.7")
+              .replace("\nversion: 2.0.0", "\nversion: 3.0.0")), [])
     equal(run(LOCK.replace("1.7.19~2", "1.7.20"), "The build changed dependencies.lock"), ["dependencies.lock"])
     equal(run(LOCK.replace("manifest_hash: def", "manifest_hash: 123"), "changed dependencies.lock"), ["dependencies.lock"])
     lock.unlink()

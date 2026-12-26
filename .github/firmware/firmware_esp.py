@@ -190,11 +190,11 @@ def flash_args(args: argparse.Namespace) -> None:
 # --- Component manager --------------------------------------------------------------------------------------
 
 def lock_content(text: str) -> str:
-    """dependencies.lock without what changes with each build: the chip, and the version of ESP-IDF.
+    """dependencies.lock without what the component manager writes for each chip and version of ESP-IDF.
 
-    The component manager writes both, and both are inputs of the workflow.
+    That is the chip, the version of ESP-IDF, and the version of the file format at its end.
     """
-    return re.sub(r"^(target:.*\n?|  idf:\n(?:    .*\n?)*)", "", text.replace("\r\n", "\n"), flags=re.M)
+    return re.sub(r"^((?:target|version):.*\n?|  idf:\n(?:    .*\n?)*)", "", text.replace("\r\n", "\n"), flags=re.M)
 
 
 def locks(args: argparse.Namespace) -> None:
