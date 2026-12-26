@@ -1,5 +1,5 @@
 <!-- AUTO-GENERATED FILE. DO NOT EDIT. Edit docs/README.template.MD instead. -->
-<!-- Generated on 2026-12-25 21:47:00 UTC -->
+<!-- Generated on 2026-12-26 05:13:03 UTC -->
 
 # BAUER GROUP - Automation Templates
 
@@ -9,7 +9,7 @@ Enterprise-grade GitHub Actions automation repository providing comprehensive CI
 
 **Repository Information:**
 
-- **Version:** 11.15.0 (2026-12-25)
+- **Version:** 11.15.0 (2026-12-26)
 - **Repository:** [bauer-group/automation-templates](https://github.com/bauer-group/automation-templates)
 - **Branch:** main
 - **Architecture:** Modular, Reusable, Enterprise-Ready
@@ -144,7 +144,6 @@ jobs:
 │   │   ├── security-policy/      # Security policy configurations
 │   │   ├── shopware5-build/      # Shopware 5 plugin configurations
 │   │   ├── teams-notification/   # Teams notification configurations
-│   │   ├── zephyr-build/         # Zephyr RTOS configurations
 │   │   ├── esp32-build/          # ESP32 microcontroller configurations
 │   │   ├── stm32-build/          # STM32 microcontroller configurations
 │   │   ├── platformio-build/     # PlatformIO build configurations
@@ -354,7 +353,6 @@ Complete automation for Zephyr Real-Time Operating System projects with multi-pl
 |-----------|---------|-------|
 | **🔧 zephyr-build action** | Multi-board Zephyr builds | Composite action with SDK setup, testing, coverage |
 | **🚀 zephyr-build workflow** | Complete Zephyr CI/CD | `uses: bauer-group/automation-templates/.github/workflows/zephyr-build.yml@main` |
-| **📋 Configuration files** | Examples only: the template checks that the `config-file` exists and reads none of its settings | `default`, `iot-device`, `embedded-system`, `sample-application` |
 
 **Quick Start - Zephyr:**
 ```yaml
@@ -1189,7 +1187,6 @@ gh auth status --show-token
 
 - [🔍 **Docker Base Image Monitor Configuration**](.github/config/docker-base-image-monitor/README.md) - Config schema, example and setup guide
 - [🐳 **Dependabot Configuration**](.github/config/docker-maintenance-dependabot/dependabot.yml) - `dependabot.yml` template for base image updates
-- [⚡ **Zephyr Configurations**](.github/config/zephyr-build/) - Example files only; zephyr-build reads none of their settings
 - [📟 **ESP32 Configurations**](.github/config/esp32-build/) - ESP32 build configuration templates
 - [🔧 **STM32 Configurations**](.github/config/stm32-build/) - STM32 build configuration templates
 - [⚡ **PlatformIO Configurations**](.github/config/platformio-build/) - PlatformIO build configuration templates
@@ -1274,5 +1271,5 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ---
 
-*Generated on 2026-12-25 21:47:00 UTC from [docs/README.template.MD](docs/README.template.MD)*
+*Generated on 2026-12-26 05:13:03 UTC from [docs/README.template.MD](docs/README.template.MD)*
 
