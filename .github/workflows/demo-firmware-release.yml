@@ -1,0 +1,209 @@
+# Rehearsal of firmware-release.yml: builds a demo, attaches it to a real release of this repository, checks the
+# files and deletes the release again. The release is a draft, so it is not public and has no tag.
+#
+# The states a draft cannot show are in .github/workflows/tests/firmware-release.test.sh.
+name: "🚀 Demo Firmware Release"
+
+on:
+  push:
+    branches: [main, 'embedded/**']
+    paths:
+      - '.github/workflows/firmware-release.yml'
+      - '.github/workflows/stm32-build.yml'
+      - '.github/workflows/platformio-build.yml'
+      - '.github/workflows/demo-firmware-release.yml'
+      - '.github/firmware/**'
+  schedule:
+    - cron: '0 4 * * 0'
+  workflow_dispatch:
+
+concurrency:
+  group: demo-firmware-release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  platformio:
+    name: "🧩 PlatformIO"
+    permissions:
+      contents: read
+    uses: ./.github/workflows/platformio-build.yml
+    with:
+      project-path: demos/platformio
+      project-name: demo-platformio
+      version: 0.0.0-demo.${{ github.run_number }}
+
+  draft:
+    name: "📝 Create Draft"
+    needs: platformio
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.draft.outputs.tag }}
+    steps:
+      - name: "📝 Create Draft Release"
+        id: draft
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: v0.0.0-demo.${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" --draft --prerelease --target "$GITHUB_SHA" --title "Rehearsal $TAG" \
+            --notes "Rehearsal of firmware-release.yml. The run $GITHUB_RUN_ID deletes this draft."
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+  # Only one artifact matches here. download-artifact then makes no folder for it, which has to work, too.
+  dry-run:
+    name: "⚪ Dry Run"
+    needs: platformio
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/firmware-release.yml
+    with:
+      tag: any-name
+      version: ${{ needs.platformio.outputs.version }}
+      artifact-pattern: firmware-demo-platformio@uno
+      dry-run: true
+
+  release:
+    name: "🚀 Attach"
+    needs: draft
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/firmware-release.yml
+    with:
+      tag: ${{ needs.draft.outputs.tag }}
+      # An attestation of a public repository stays in a public log for ever. To rehearse it once a week as well:
+      # attest: ${{ github.event_name == 'schedule' }}
+      attest: false
+
+  # What a developer does after a failed upload: run the job again
+  repeat:
+    name: "🔄 Attach Again"
+    needs: [draft, release]
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/firmware-release.yml
+    with:
+      tag: ${{ needs.draft.outputs.tag }}
+      attest: false
+
+  verify:
+    name: "🔍 Verify"
+    needs: [platformio, draft, dry-run, release, repeat]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      # A draft is visible only with write access
+      contents: write
+    steps:
+      - name: "📥 Checkout Repository"
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: "🔍 Check Attached Files"
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.draft.outputs.tag }}
+          VERSION_BUILT: ${{ needs.platformio.outputs.version }}
+          ASSETS: ${{ needs.release.outputs.assets }}
+          ATTESTED: ${{ needs.release.outputs.attested }}
+          RESULTS: >-
+            ${{ needs.release.outputs.published }} ${{ needs.repeat.outputs.published }}
+            ${{ needs.dry-run.outputs.published }} ${{ needs.dry-run.outputs.attested }}
+        run: |
+          set -euo pipefail
+          export LC_ALL=C
+          [ "$RESULTS" = "false false false false" ]      # drafts of somebody else, and a dry run
+
+          mkdir assets
+          gh release download "$TAG" --dir assets
+          (cd assets && sha256sum --check --strict SHA256SUMS)
+
+          ONE="demo-platformio-$VERSION_BUILT-uno" TWO="demo-platformio-$VERSION_BUILT-esp32c3"
+          printf '%s\n' SHA256SUMS "$ONE"{.hex,.zip,-symbols.zip} "$TWO"{.bin,-factory.bin,.zip,-symbols.zip} | sort > expected.txt
+          diff expected.txt <(ls assets)
+          diff expected.txt <(jq --raw-output '.[]' <<< "$ASSETS" | sort)
+
+          # Everything that is flashed is in the archive, and it is what firmware.json describes
+          mkdir unpacked
+          unzip -q "assets/$TWO.zip" -d unpacked
+          cd unpacked
+          diff <(printf '%s\n' firmware.json "$TWO"{,-bootloader,-factory,-ota-data,-partition-table}.bin | sort) <(ls)
+          jq --raw-output '.files[] | select(.role | IN("elf", "map") | not) | "\(.sha256)  \(.name)"' firmware.json \
+            | sha256sum --check --strict
+          cd ..
+
+          if [ "$ATTESTED" = true ]; then
+            gh attestation verify "assets/$TWO.bin" --repo "$GH_REPO"
+          fi
+
+      - name: "🐍 Setup Python"
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: "📥 Download Firmware"
+        uses: actions/download-artifact@v8
+        with:
+          pattern: 'firmware-*@*'
+          path: firmware-in
+
+      - name: "❌ Expected failure: firmware of another version or commit"
+        shell: bash
+        env:
+          TAG: ${{ needs.draft.outputs.tag }}
+        run: |
+          set -euo pipefail
+          pip install --quiet -r tools/workflow-audit/requirements.txt
+          export FIRMWARE_TOOLS="$PWD/.github/firmware"
+          assemble() { # <tag> <commit> <expected message>
+            python3 -I tools/run_workflow_step.py .github/workflows/firmware-release.yml release assemble \
+              --env "INPUT_TAG=$1" --env INPUT_VERSION= --env 'INPUT_ARTIFACT_PATTERN=firmware-*@*' \
+              --env INPUT_ATTACH_SYMBOLS=true --env "FIRMWARE_COMMIT=$2" --expect-failure "$3"
+          }
+          assemble v9.9.9 "$GITHUB_SHA" 'has the version 0\.0\.0-demo\..*, the release 9\.9\.9'
+          assemble "$TAG" 0123456789abcdef0123456789abcdef01234567 'was built from the commit .*, this run is for 0123456'
+
+  cleanup:
+    name: "🧹 Delete Draft"
+    needs: [draft, release, repeat, verify]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      # By number, and only drafts with the name of the rehearsal: the one of this run, and any that a
+      # cancelled run left behind.
+      - name: "🧹 Delete Drafts of the Rehearsal"
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: v0.0.0-demo.${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          DRAFTS="$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq "
+            .[] | select(.draft and (.tag_name | startswith(\"v0.0.0-demo.\"))
+              and (.tag_name == \"$TAG\" or (.created_at | fromdate) < now - 86400)) | \"\(.id) \(.tag_name)\"")"
+          while read -r ID NAME; do
+            [ -n "$ID" ] || continue
+            echo "Deleting the draft $NAME"
+            gh api --method DELETE "repos/$GH_REPO/releases/$ID"
+          done <<< "$DRAFTS"
