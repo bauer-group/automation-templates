@@ -308,6 +308,8 @@ The artifact `reports-…@build@…` contains `hardening.txt`: Zephyr's own list
 | `signing-public-key is the development key …` | It is a file of MCUboot, whose private half is public. [Create your own](#1-create-the-keys) |
 | `The flash image does not contain the version …` | The application does not use [`APP_VERSION_STRING`](#what-the-project-needs), or it has a version of its own. The message names a longer one |
 | `The bootloader must trust only the key of signing-public-key` | Remove `CONFIG_BOOT_SIGNATURE_KEY_FILE` from `sysbuild/mcuboot.conf`. The template sets it |
+| `The bootloader does not check a signature with the key …` | `sysbuild/mcuboot.conf` chooses another type of signature, or none. Remove that, or set the named option |
+| `The bootloader does not check the signature of the application at each start` | Set `CONFIG_BOOT_VALIDATE_SLOT0=y` in `sysbuild/mcuboot.conf`. The MCUboot of Zephyr 4.4 turns it off for the chips of Espressif |
 | `The bootloader with your public key has another configuration` | Move options of MCUboot to `sysbuild/mcuboot.conf` |
 | `The bootloader with your public key has another devicetree` | Move changes of its devicetree to [`sysbuild/mcuboot.overlay`](#3-call-the-template) |
 | `The build signs with the option …` | The signing job does not know an option of `imgtool` that your configuration sets. The message names what to remove |

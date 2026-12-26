@@ -531,3 +531,22 @@ jobs:
           build_step bootloader "${BOARD[@]}" --expect-failure 'must trust only the key of signing-public-key, but the project sets'
           verify true --expect-failure 'The bootloader trusts 2 keys'
           git -C repo checkout -- "${CONF#repo/}"
+
+      # Zephyr builds this without a message, too: the key is right, but it is looked at only during an update
+      - name: "🔐 A Bootloader that Does Not Check at Each Start"
+        shell: bash
+        run: |
+          set -euo pipefail
+          # shellcheck source=/dev/null
+          . "$RUNNER_TEMP/step.sh"
+          rm -rf firmware-build
+          mkdir firmware-build
+          PUBLIC_KEY="$(openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 | openssl pkey -pubout)"
+          export PUBLIC_KEY
+          CONF=repo/demos/zephyr/app/sysbuild/mcuboot.conf
+          echo 'CONFIG_BOOT_VALIDATE_SLOT0=n' >> "$CONF"
+          build_step build --env INPUT_MCUBOOT=true --env MATRIX_TARGET=nucleo_f767zi --env MATRIX_CONFIG=default \
+            --env INPUT_BUILD_ARGS=
+          build_step bootloader --env MATRIX_TARGET=nucleo_f767zi --expect-failure 'Set CONFIG_BOOT_VALIDATE_SLOT0=y'
+          verify true --expect-failure 'does not check the signature of the application at each start'
+          git -C repo checkout -- "${CONF#repo/}"

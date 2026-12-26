@@ -230,6 +230,20 @@ def sign_parameters(ninja: Path) -> Dict[str, str]:
 # --- Bootloader and signing ---------------------------------------------------------------------------
 
 KEY_OPTION = "CONFIG_BOOT_SIGNATURE_KEY_FILE"
+# With these modes MCUboot always checks the image that it starts, and does not read CONFIG_BOOT_VALIDATE_SLOT0
+# (loader.c of MCUboot in Zephyr 4.4.3 and 4.5.1). In all others that option decides.
+MODES_THAT_ALWAYS_CHECK = ("CONFIG_BOOT_DIRECT_XIP", "CONFIG_BOOT_RAM_LOAD")
+
+
+def check_key_use(config: Dict[str, str]) -> None:
+    """The right key in the bootloader is worth nothing if the bootloader does not use it."""
+    needed = {"CONFIG_BOOT_SIGNATURE_TYPE_ECDSA_P256": "does not check a signature with the key of signing-public-key"}
+    if not any(config.get(mode) == "y" for mode in MODES_THAT_ALWAYS_CHECK):
+        needed["CONFIG_BOOT_VALIDATE_SLOT0"] = "does not check the signature of the application at each start"
+    for option, problem in needed.items():
+        if config.get(option) != "y":
+            raise Failure(f"The bootloader {problem}. Set {option}=y in sysbuild/mcuboot.conf of the application.",
+                          "Bootloader")
 
 
 def check_bootloader(args: argparse.Namespace) -> None:
@@ -238,6 +252,7 @@ def check_bootloader(args: argparse.Namespace) -> None:
     wrong = [f"{name}: {expected.get(name, 'not set')} became {built.get(name, 'not set')}"
              for name in sorted(expected.keys() | built.keys())
              if name != KEY_OPTION and expected.get(name) != built.get(name)]
+    check_key_use(built)
     if built.get(KEY_OPTION) != args.public_key:
         raise Failure(f"The bootloader must trust only the key of signing-public-key, but the project sets {KEY_OPTION}="
                       f"{built.get(KEY_OPTION, '')}. Remove this line, for example from sysbuild/mcuboot.conf.", "Bootloader")
@@ -280,6 +295,7 @@ def signing_state(build: Path, wanted: bool, public_key: Optional[Path], mcuboot
     if public:
         raise Failure(f"signing-public-key is the development key {public} of MCUboot. Everybody has its private key.",
                       "Signing")
+    check_key_use(firmware.read_config(build / "mcuboot" / "zephyr" / ".config"))
     if compiled_key(build / "mcuboot") != key:
         raise Failure("The bootloader contains another key than signing-public-key.", "Signing")
     return "unsigned"

@@ -198,7 +198,9 @@ def sdk_refused(place):
 
 # --- Bootloader and signing ---------------------------------------------------------------------------
 
-CONFIG = 'CONFIG_BOOT_SWAP_USING_SCRATCH=y\nCONFIG_BOOT_SIGNATURE_KEY_FILE="{}"\n# CONFIG_BOOT_BANNER is not set\n'
+# Which images the bootloader accepts, and when it looks
+KEY_USE = "CONFIG_BOOT_SIGNATURE_TYPE_ECDSA_P256=y\nCONFIG_BOOT_VALIDATE_SLOT0=y\n"
+CONFIG = KEY_USE + 'CONFIG_BOOT_SWAP_USING_SCRATCH=y\nCONFIG_BOOT_SIGNATURE_KEY_FILE="{}"\n# CONFIG_BOOT_BANNER is not set\n'
 
 
 @case("zephyr-bootloader: only the key file may differ, and it is the one of signing-public-key")
@@ -222,8 +224,11 @@ def bootloader(place):
     for keys in ("public.pem,other.pem", "other.pem,public.pem", "other.pem"):
         write("b", CONFIG.format(keys))
         run(1, f"the project sets CONFIG_BOOT_SIGNATURE_KEY_FILE={keys}. Remove")
-    write("b", CONFIG.format("public.pem").replace("CONFIG_BOOT_SIGNATURE", "# CONFIG_BOOT_SIGNATURE"))
+    write("b", CONFIG.format("public.pem").replace("CONFIG_BOOT_SIGNATURE_KEY", "# CONFIG_BOOT_SIGNATURE_KEY"))
     run(1, "must trust only the key of signing-public-key")
+    # Without a signature type MCUboot has no option for a key file at all, so the first message must be this one
+    write("b", "CONFIG_BOOT_SIGNATURE_TYPE_NONE=y\n")
+    run(1, "Set CONFIG_BOOT_SIGNATURE_TYPE_ECDSA_P256=y in sysbuild/mcuboot.conf")
 
 
 NINJA = """build x: CUSTOM_COMMAND
@@ -248,13 +253,14 @@ def public(pem):
     return subprocess.run(["openssl", "pkey", "-pubout"], input=pem, check=True, capture_output=True, text=True).stdout
 
 
-def sysbuild(place, images=("app",), config="", key="", ninja=NINJA, development=""):
+def sysbuild(place, images=("app",), config="", key="", ninja=NINJA, development="", bootloader=KEY_USE):
     build = "firmware-build"
     entries = "".join(f"  - name: {name}\n    build_dir: /w/{name}\n" for name in images)
     place.write(f"{build}/main/domains.yaml", f"default: app\nbuild_dir: /w\ndomains:\n{entries}flash_order:\n  - app\n")
     place.write(f"{build}/main/app/zephyr/.config", config)
     place.write(f"{build}/main/app/build.ninja", ninja)
     if key:
+        place.write(f"{build}/mcuboot/zephyr/.config", bootloader)
         lines = ", ".join(f"0x{value:02x}" for value in der(key))
         place.write(f"{build}/mcuboot/zephyr/autogen-pubkey.c", f"const unsigned char ecdsa_pub_key[] = {{\n {lines},\n}};\n"
                     f"const unsigned int ecdsa_pub_key_len = {len(der(key))};\n")
@@ -342,6 +348,30 @@ def signing_second_key(place):
     sysbuild(place, ("mcuboot", "app"), "CONFIG_BOOTLOADER_MCUBOOT=y\n", key)
     place.write("firmware-build/mcuboot/zephyr/autogen-pubkey-1.c", "const unsigned char ecdsa_pub_key_1[] = {};\n")
     signing(place, "true", key, code=1, match="The bootloader trusts 2 keys")
+
+
+@case("zephyr-signing: a bootloader that does not use the key is refused")
+@in_workspace
+def signing_key_use(place):
+    key = key_text("ecdsa-p256")
+
+    def run(bootloader, code=0, match=""):
+        sysbuild(place, ("mcuboot", "app"), "CONFIG_BOOTLOADER_MCUBOOT=y\n", key, bootloader=bootloader)
+        return signing(place, "true", key, code=code, match=match)
+
+    kind, start = KEY_USE.splitlines()
+    off = "# {} is not set".format
+    run(f"{off(kind[:-2])}\nCONFIG_BOOT_SIGNATURE_TYPE_NONE=y\n{start}\n", 1,
+        "does not check a signature with the key of signing-public-key. Set CONFIG_BOOT_SIGNATURE_TYPE_ECDSA_P256=y in "
+        "sysbuild/mcuboot.conf")
+    unchecked = f"{kind}\n{off(start[:-2])}\n"
+    # "Once" stores the result in the flash, where it can be changed like the application
+    for mode in ("CONFIG_BOOT_SWAP_USING_OFFSET", "CONFIG_BOOT_UPGRADE_ONLY", "CONFIG_BOOT_FIRMWARE_LOADER",
+                 "CONFIG_SINGLE_APPLICATION_SLOT_RAM_LOAD", "CONFIG_SINGLE_APPLICATION_SLOT=y\nCONFIG_BOOT_VALIDATE_SLOT0_ONCE"):
+        run(f"{unchecked}{mode}=y\n", 1, "at each start. Set CONFIG_BOOT_VALIDATE_SLOT0=y in sysbuild/mcuboot.conf")
+    # These modes always check, and the option changes nothing there. Zephyr 4.4 turns it off for the ESP32
+    for mode in ("CONFIG_BOOT_DIRECT_XIP", "CONFIG_BOOT_RAM_LOAD"):
+        equal((mode, run(f"{unchecked}{mode}=y\n")), (mode, "unsigned"))
 
 
 @case("zephyr-signing: signing parameters that the signing job cannot repeat are refused")
