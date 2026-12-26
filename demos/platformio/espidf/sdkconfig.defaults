@@ -1,0 +1,2 @@
+# The board has 4 MB, the default of ESP-IDF is 2 MB
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y

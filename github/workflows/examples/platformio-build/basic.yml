@@ -1,0 +1,19 @@
+# Builds the environments in default_envs of platformio.ini, and runs the unit tests of the environment "native".
+name: 🧩 Firmware
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  firmware:
+    name: "🧩 Firmware"
+    permissions:
+      contents: read
+    uses: bauer-group/automation-templates/.github/workflows/platformio-build.yml@main
+    with:
+      host-tests: '["native"]'         # leave this line out if you have no tests
+      size-budget: |
+        Flash=90%
+        RAM=80%
