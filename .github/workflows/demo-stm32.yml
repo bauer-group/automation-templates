@@ -230,17 +230,17 @@ jobs:
           git checkout --quiet -- demos/stm32
 
       # The caches of GitHub are written only on the default branch. This shows that ccache itself works:
-      # the second build of the same files has to come from it.
+      # the next commit, so another version, compiles only the file that contains the version.
       - name: "🔍 Compiler Cache"
         shell: bash
         run: |
           ccache --zero-stats > /dev/null
           rm -rf firmware-build
           mkdir firmware-build
-          template-step build build
+          FW=1.4.1 template-step build build
           ccache --print-stats | tee "$RUNNER_TEMP/ccache.txt"
-          grep -qP '^cache_miss\t0$' "$RUNNER_TEMP/ccache.txt"
-          grep -qP '^direct_cache_hit\t[1-9]' "$RUNNER_TEMP/ccache.txt"
+          grep -qP '^cache_miss\t1$' "$RUNNER_TEMP/ccache.txt"
+          grep -qP '^direct_cache_hit\t8$' "$RUNNER_TEMP/ccache.txt"
 
       # In the file that includes the HAL. cppcheck gives up on CMSIS if it does not know the compiler
       - name: "❌ Defect Found by cppcheck"
