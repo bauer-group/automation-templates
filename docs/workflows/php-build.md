@@ -147,7 +147,7 @@ jobs:
 | Parameter | Description | Default | Options |
 |-----------|-------------|---------|---------|
 | `run-security-check` | Check `composer.lock` with `composer audit`; accepted advisories go into the audit settings of `composer.json` | `true` | `true`, `false` |
-| `fail-on-security-issues` | Fail on vulnerabilities | `true` | `true`, `false` |
+| `fail-on-security-issues` | Fail on vulnerabilities, and when the check cannot run: no `composer.lock`, or Composer older than 2.4 (`composer-version: '1'`, PHP older than 7.2.5) | `true` | `true`, `false` |
 
 #### Framework Specific
 

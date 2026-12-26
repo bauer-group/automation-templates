@@ -615,10 +615,13 @@ jobs:
           COMPOSER_AUDIT_ABANDONED: report
         run: |
           # Composer has had an audit command since 2.4. An older one cannot check
-          # anything: say so instead of failing the build or reporting it as clean.
+          # anything, and a gate must not pass without a check.
           if ! composer audit --help >/dev/null 2>&1; then
-            echo "::warning title=Security check did not run::$(composer --version 2>/dev/null | grep -m1 "^Composer") has no audit command. Set composer-version to 2.4 or later."
+            LEVEL=warning
+            [ "${{ inputs.fail-on-security-issues }}" != "true" ] || LEVEL=error
+            echo "::$LEVEL title=Security check did not run::$(composer --version 2>/dev/null | grep -m1 "^Composer") has no audit command. It needs Composer 2.4 or later, and that PHP 7.2.5 or later. To build without the check, set run-security-check or fail-on-security-issues to false."
             echo "result=⚠️ Not run (Composer older than 2.4)" >> "$GITHUB_OUTPUT"
+            [ "$LEVEL" = warning ] || exit 1
             exit 0
           fi
 
