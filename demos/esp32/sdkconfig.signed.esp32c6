@@ -1,0 +1,3 @@
+# ESP-IDF reads this file after sdkconfig.signed when the chip is an ESP32-C6.
+# It shows the second type of key: ECDSA P-256 instead of RSA-3072.
+CONFIG_SECURE_SIGNED_APPS_ECDSA_V2_SCHEME=y

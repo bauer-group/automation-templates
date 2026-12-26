@@ -1,0 +1,61 @@
+# Two chips, two configurations, tests, a size limit and signed releases.
+#
+# Files of this project:
+#   firmware/sdkconfig.defaults     used by both configurations
+#   firmware/sdkconfig.release      added for the configuration "release". It turns on signed apps:
+#                                     CONFIG_SECURE_SIGNED_APPS_NO_SECURE_BOOT=y
+#                                     CONFIG_SECURE_BOOT_BUILD_SIGNED_BINARIES=n
+#   firmware/host_test/             tests that run on the PC (ESP-IDF target linux)
+#   firmware/test_boot.py           test that runs in the simulator (pytest-embedded)
+#   firmware/keys/firmware.pub.pem  public key, committed. The private key is a secret
+#
+# A push to main and a pull request build, test and measure. Only a tag such as v1.4.0 signs.
+name: "📟 Firmware"
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  # For development, without a signature: such a device accepts every update
+  development:
+    if: github.ref_type != 'tag'
+    permissions:
+      contents: read
+    uses: bauer-group/automation-templates/.github/workflows/esp32-build.yml@main
+    with:
+      idf-version: v6.1.1
+      targets: '["esp32c3", "esp32s3"]'
+      project-path: firmware
+      project-name: gateway
+      host-tests: host_test
+      simulation-tests: test_boot.py
+      # The build fails above these limits
+      size-budget: |
+        APP=90%
+        esp32c3-*/DRAM=80%
+        esp32s3-*/DIRAM=80%
+
+  release:
+    permissions:
+      contents: read
+    uses: bauer-group/automation-templates/.github/workflows/esp32-build.yml@main
+    with:
+      idf-version: v6.1.1
+      targets: '["esp32c3", "esp32s3"]'
+      configs: '["release"]'
+      project-path: firmware
+      project-name: gateway
+      simulation-tests: test_boot.py
+      size-budget: APP=90%
+      signing-public-key: keys/firmware.pub.pem
+      # Create and protect this environment before the first run: GitHub creates a missing one
+      # without any protection
+      signing-environment: firmware-release
+    secrets:
+      FIRMWARE_SIGNING_KEY_PEM: ${{ secrets.FIRMWARE_SIGNING_KEY_PEM }}
