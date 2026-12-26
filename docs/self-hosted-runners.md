@@ -160,7 +160,7 @@ All reusable workflows support the `runs-on` parameter:
 | `docker-build.yml` | `ubuntu-latest` | Docker required; `free-disk-space` is skipped on self-hosted runners |
 | `shopware5-build.yml` | `ubuntu-latest` | PHP environment |
 | `makefile-build.yml` | `ubuntu-latest` | Make required |
-| `esp32-build.yml` | `ubuntu-24.04` | Linux x86_64 with Docker: the build runs in the ESP-IDF image |
+| [`esp32-build.yml`](workflows/esp32-build.md) | `ubuntu-24.04` | Linux x86_64 with Docker: the build runs in the ESP-IDF image. `sudo` for missing packages of the simulator |
 | `stm32-build.yml` | `ubuntu-24.04` | Linux x86_64, `sudo` for missing packages |
 | `platformio-build.yml` | `ubuntu-24.04` | Linux x86_64, `sudo` for missing packages |
 | `zephyr-build.yml` | `ubuntu-24.04` | Linux x86_64, `sudo` for missing packages |

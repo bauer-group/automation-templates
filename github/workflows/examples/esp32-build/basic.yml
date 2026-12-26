@@ -1,0 +1,23 @@
+# The smallest useful build: one chip, one configuration.
+#
+# The project is in the root of the repository, with a file sdkconfig.defaults.
+# The run ends with an artifact firmware-<repository>@esp32c3-default. It contains the image for
+# a new device, the parts of it, and firmware.json with offsets and checksums.
+name: "📟 Firmware"
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  firmware:
+    permissions:
+      contents: read
+    uses: bauer-group/automation-templates/.github/workflows/esp32-build.yml@main
+    with:
+      idf-version: v6.1.1
+      targets: '["esp32c3"]'

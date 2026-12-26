@@ -63,6 +63,8 @@ github/workflows/examples/
 │   ├── dockerhub-with-readme-sync.yml
 │   └── ...
 ├── esp32-build/             # Firmware for ESP32 (ESP-IDF)
+│   ├── basic.yml
+│   └── full.yml
 ├── stm32-build/             # Firmware for STM32 (CMake presets)
 ├── platformio-build/        # Firmware with PlatformIO
 ├── zephyr-build/            # Firmware with Zephyr (west)
@@ -205,6 +207,10 @@ Base image digests and dependency updates (npm, pip, .NET, Go) in one scheduled 
 
 ### Embedded Firmware (`esp32-build.yml`, `stm32-build.yml`, `platformio-build.yml`, `zephyr-build.yml`)
 Build, test, simulate, sign and release firmware. Every directory has a README with a table of its files.
+
+**Examples:**
+- `esp32-build/basic.yml` - One ESP32 chip, one configuration
+- `esp32-build/full.yml` - Two chips, host tests, simulator, size limit and signed releases
 
 The projects in `demos/` run with the same templates on each change, so the workflows `demo-*.yml` in
 `.github/workflows/` show each input in use.

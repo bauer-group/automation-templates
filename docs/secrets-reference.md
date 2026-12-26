@@ -47,6 +47,8 @@ Für die meisten Projekte werden folgende **Organization Secrets** benötigt:
 > **Schutz über ein Environment:** Mit dem Input `signing-environment` läuft nur der Signier-Job in diesem GitHub-Environment; dort gelten Freigaben und eigene Secrets. Das Environment **vor** dem ersten Lauf anlegen und schützen, denn GitHub legt ein fehlendes ohne jeden Schutz an. Der Caller muss das Secret trotzdem übergeben. Der Schlüssel ist nur in dem einen Schritt sichtbar, der signiert, und nie in Pull Requests.
 >
 > **Mehrere Schlüssel in einem Repository:** zuordnen mit `FIRMWARE_SIGNING_KEY_PEM: ${{ secrets.GATEWAY_SIGNING_KEY_PEM }}`.
+>
+> **Schritt für Schritt für ESP32:** [Signing](workflows/esp32-build.md#signing).
 
 ### Code Quality (SonarQube)
 
