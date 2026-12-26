@@ -1,0 +1,6 @@
+# Added to sdkconfig.defaults for the configuration "signed":
+# the firmware accepts an update only with a valid signature.
+CONFIG_COMPILER_OPTIMIZATION_SIZE=y
+CONFIG_SECURE_SIGNED_APPS_NO_SECURE_BOOT=y
+# The build has no key. The job Sign of the workflow signs the finished app.
+CONFIG_SECURE_BOOT_BUILD_SIGNED_BINARIES=n

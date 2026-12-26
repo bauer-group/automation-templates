@@ -1,0 +1,5 @@
+# Created by idf.py. The configuration is in sdkconfig.defaults and the sdkconfig.<name> files
+build/
+managed_components/
+sdkconfig
+sdkconfig.old
