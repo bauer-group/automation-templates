@@ -158,9 +158,14 @@ runs:
       id: result
       if: always() && steps.guard.outputs.executed == 'true'
       shell: bash
+      env:
+        INPUT_FAIL_ON_QUALITY_GATE: ${{ inputs.fail-on-quality-gate }}
+        INPUT_SONAR_EDITION: ${{ inputs.sonar-edition }}
+        HOST_LABEL: ${{ inputs.sonar-host-url != '' && inputs.sonar-host-url || 'SonarQube Cloud' }}
+        INPUT_PROJECT_BASE_DIR: ${{ inputs.project-base-dir }}
       run: |
         QG="unknown"
-        if [ "${{ inputs.fail-on-quality-gate }}" = "true" ]; then
+        if [ "$INPUT_FAIL_ON_QUALITY_GATE" = "true" ]; then
           QG="${{ steps.scan.outcome == 'success' && 'PASSED' || 'FAILED' }}"
         fi
         echo "quality-gate=$QG" >> "$GITHUB_OUTPUT"
@@ -170,10 +175,10 @@ runs:
           echo ""
           echo "| Field | Value |"
           echo "|-------|-------|"
-          echo "| **Edition** | ${{ inputs.sonar-edition }} |"
-          echo "| **Host** | ${{ inputs.sonar-host-url != '' && inputs.sonar-host-url || 'SonarQube Cloud' }} |"
-          echo "| **Base dir** | \`${{ inputs.project-base-dir }}\` |"
-          echo "| **Quality Gate wait** | ${{ inputs.fail-on-quality-gate }} |"
+          echo "| **Edition** | $INPUT_SONAR_EDITION |"
+          echo "| **Host** | $HOST_LABEL |"
+          echo "| **Base dir** | \`$INPUT_PROJECT_BASE_DIR\` |"
+          echo "| **Quality Gate wait** | $INPUT_FAIL_ON_QUALITY_GATE |"
           echo "| **Quality Gate** | $QG |"
         } >> "$GITHUB_STEP_SUMMARY"
 

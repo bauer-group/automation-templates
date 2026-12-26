@@ -63,8 +63,10 @@ jobs:
       - name: 📋 Parse Languages
         id: parse
         shell: bash
+        env:
+          INPUT_LANGUAGES: ${{ inputs.languages }}
         run: |
-          LANGS='${{ inputs.languages }}'
+          LANGS="$INPUT_LANGUAGES"
           JSON_ARRAY=$(echo "$LANGS" \
             | tr ',' '\n' \
             | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' \
@@ -131,6 +133,10 @@ jobs:
       - name: 📊 Evaluate
         id: evaluate
         shell: bash
+        env:
+          INPUT_LANGUAGES: ${{ inputs.languages }}
+          INPUT_QUERIES: ${{ inputs.queries }}
+          INPUT_BUILD_MODE: ${{ inputs.build-mode }}
         run: |
           RESULT="${{ needs.analyze.result }}"
           COMPLETE="false"
@@ -142,9 +148,9 @@ jobs:
             echo ""
             echo "| Item | Value |"
             echo "|------|-------|"
-            echo "| **Languages** | ${{ inputs.languages }} |"
-            echo "| **Query Suite** | ${{ inputs.queries }} |"
-            echo "| **Build Mode** | ${{ inputs.build-mode }} |"
+            echo "| **Languages** | $INPUT_LANGUAGES |"
+            echo "| **Query Suite** | $INPUT_QUERIES |"
+            echo "| **Build Mode** | $INPUT_BUILD_MODE |"
             echo "| **Analysis Result** | $RESULT |"
             echo ""
             echo "Findings are published to the **Security tab → Code scanning**."
