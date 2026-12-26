@@ -60,7 +60,7 @@ jobs:
         APP=${{ inputs.break == 'size-budget' && '1%' || '80%' }}
         esp32c3-*/DRAM=80%
         esp32s3-*/DIRAM=80%
-      pre-build-command: ${{ true && 'bash break.sh' || '' }}
+      pre-build-command: ${{ inputs.break == 'host-tests' && 'bash break.sh' || '' }}
 
   # An older version, an image named by its digest, and a chip that only esp-emu knows
   other-chip:
