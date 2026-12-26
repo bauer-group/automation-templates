@@ -101,13 +101,23 @@ runs:
       working-directory: ${{ inputs.working-directory }}
       env:
         RPBRIDGE_IMAGE_TAG: ${{ inputs.image-tag }}
+        INPUT_COMPONENT: ${{ inputs.component }}
+        INPUT_BUILD_ARGS: ${{ inputs.build-args }}
+        INPUT_BUILD_COMMAND: ${{ inputs.build-command }}
       run: |
         set -euo pipefail
+        # Split as the shell would (quotes group words), but run and expand nothing.
+        # xargs instead of python3: the toolchain lives in the image, so the runner
+        # may have no Python.
+        ARGS="$INPUT_COMPONENT $INPUT_BUILD_ARGS"
+        BUILD_WORDS=()
+        mapfile -d '' -t BUILD_WORDS < <(xargs -r printf '%s\0' <<< "${ARGS//$'\\\n'/}")
+        wait "$!"  # unbalanced quotes fail the step
         START=$(date +%s)
         # The build script auto-detects the pre-built image via the
         # RPBRIDGE_IMAGE_TAG env-var (or its own default) and skips its
         # internal docker build because the layer cache is hot.
-        if ! "${{ inputs.build-command }}" ${{ inputs.component }} ${{ inputs.build-args }}; then
+        if ! "$INPUT_BUILD_COMMAND" "${BUILD_WORDS[@]}"; then
           echo "status=failure" >> "$GITHUB_OUTPUT"
           echo "duration=$(( $(date +%s) - START ))" >> "$GITHUB_OUTPUT"
           exit 1
@@ -119,6 +129,8 @@ runs:
     - name: 🧹 Remove local image
       if: always() && inputs.cleanup-image == 'true'
       shell: bash
+      env:
+        INPUT_IMAGE_TAG: ${{ inputs.image-tag }}
       run: |
         # GHA cache survives — only the local materialised tag is dropped.
-        docker image rm --force "${{ inputs.image-tag }}" 2>/dev/null || true
+        docker image rm --force "$INPUT_IMAGE_TAG" 2>/dev/null || true

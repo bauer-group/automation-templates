@@ -281,18 +281,26 @@ jobs:
       - name: 📊 Per-job summary
         if: always()
         shell: bash
+        env:
+          VARIANT_LABEL: ${{ matrix.variant.label || matrix.variant.id }}
+          INPUT_COMPONENT: ${{ inputs.component }}
+          VARIANT_ARGS: ${{ matrix.variant.args }}
+          VARIANT_ID: ${{ matrix.variant.id }}
+          STEP_BUILD_STATUS: ${{ steps.build.outputs.build-status || 'unknown' }}
+          STEP_BUILD_DURATION: ${{ steps.build.outputs.build-duration || 'n/a' }}
+          STEP_IMAGE_DIGEST: ${{ steps.build.outputs.image-digest || 'n/a' }}
         run: |
           {
-            echo "### ${{ matrix.variant.label || matrix.variant.id }}"
+            echo "### $VARIANT_LABEL"
             echo ""
             echo "| Field | Value |"
             echo "| ----- | ----- |"
-            echo "| Component | \`${{ inputs.component }}\` |"
-            echo "| Variant args | \`${{ matrix.variant.args }}\` |"
-            echo "| Variant id | \`${{ matrix.variant.id }}\` |"
-            echo "| Build status | ${{ steps.build.outputs.build-status || 'unknown' }} |"
-            echo "| Build duration | ${{ steps.build.outputs.build-duration || 'n/a' }} s |"
-            echo "| Image digest | \`${{ steps.build.outputs.image-digest || 'n/a' }}\` |"
+            echo "| Component | \`$INPUT_COMPONENT\` |"
+            echo "| Variant args | \`$VARIANT_ARGS\` |"
+            echo "| Variant id | \`$VARIANT_ID\` |"
+            echo "| Build status | $STEP_BUILD_STATUS |"
+            echo "| Build duration | $STEP_BUILD_DURATION s |"
+            echo "| Image digest | \`$STEP_IMAGE_DIGEST\` |"
             echo ""
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -312,23 +320,28 @@ jobs:
 
       - name: 📊 Aggregate summary
         shell: bash
+        env:
+          INPUT_COMPONENT: ${{ inputs.component }}
+          INPUT_IMAGE_TAG: ${{ inputs.image-tag }}
         run: |
           {
             echo "## 🐳 Containerised Embedded Build"
             echo ""
             echo "| Component | Result |"
             echo "|-----------|--------|"
-            echo "| ${{ inputs.component }} | ${{ needs.build.result }} |"
+            echo "| $INPUT_COMPONENT | ${{ needs.build.result }} |"
             echo ""
-            echo "_Toolchain image: \`${{ inputs.image-tag }}\`_"
+            echo "_Toolchain image: \`$INPUT_IMAGE_TAG\`_"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: 🧬 Render driver compatibility matrix
         if: inputs.emit-driver-compat-matrix && inputs.component == 'driver'
         shell: bash
+        env:
+          INPUT_DRIVER_COMPAT_FILE: ${{ inputs.driver-compat-file }}
         run: |
           set -euo pipefail
-          file='${{ inputs.driver-compat-file }}'
+          file="$INPUT_DRIVER_COMPAT_FILE"
           if [ ! -f "$file" ]; then
             echo "::warning title=compat-matrix::file '$file' not found — skipping render"
             exit 0
@@ -352,6 +365,8 @@ jobs:
       - name: ❌ Fail summary if build failed
         if: needs.build.result != 'success'
         shell: bash
+        env:
+          INPUT_COMPONENT: ${{ inputs.component }}
         run: |
-          echo "::error title=Containerised build::component '${{ inputs.component }}' did not succeed (result: ${{ needs.build.result }})"
+          echo "::error title=Containerised build::component '$INPUT_COMPONENT' did not succeed (result: ${{ needs.build.result }})"
           exit 1
