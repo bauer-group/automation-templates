@@ -36,6 +36,18 @@ Für die meisten Projekte werden folgende **Organization Secrets** benötigt:
 
 > **Tipp:** Verwende den **Global Upload Token** auf Organization-Ebene, damit der gleiche Token für alle Repositories funktioniert.
 
+### Firmware-Signierung
+
+| Secret | Workflows | Beschreibung | Einrichtung |
+|--------|-----------|--------------|-------------|
+| `FIRMWARE_SIGNING_KEY_PEM` | esp32-build, zephyr-build | Privater Schlüssel im PEM-Format, mit dem Release-Builds signiert werden. Nur nötig, wenn der Input `signing-public-key` gesetzt ist. ESP32: RSA-3072, ECDSA P-256 oder P-384, passend zur `sdkconfig`. Zephyr: ECDSA P-256 | `openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out key.pem` (RSA: `-algorithm RSA -pkeyopt rsa_keygen_bits:3072`). Den öffentlichen Teil einchecken: `openssl pkey -in key.pem -pubout -out key.pub.pem` |
+
+> **Ein verlorener Schlüssel lässt sich nicht ersetzen:** Geräte im Feld nehmen danach keine Updates mehr an. Den Schlüssel offline sichern, bevor das erste Gerät ausgeliefert wird, und je Produktlinie einen eigenen verwenden.
+>
+> **Schutz über ein Environment:** Mit dem Input `signing-environment` läuft nur der Signier-Job in diesem GitHub-Environment; dort gelten Freigaben und eigene Secrets. Das Environment **vor** dem ersten Lauf anlegen und schützen, denn GitHub legt ein fehlendes ohne jeden Schutz an. Der Caller muss das Secret trotzdem übergeben. Der Schlüssel ist nur in dem einen Schritt sichtbar, der signiert, und nie in Pull Requests.
+>
+> **Mehrere Schlüssel in einem Repository:** zuordnen mit `FIRMWARE_SIGNING_KEY_PEM: ${{ secrets.GATEWAY_SIGNING_KEY_PEM }}`.
+
 ### Code Quality (SonarQube)
 
 | Secret | Workflows | Beschreibung | Einrichtung |

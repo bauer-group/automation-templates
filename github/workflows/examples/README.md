@@ -62,6 +62,11 @@ github/workflows/examples/
 │   ├── simple-docker-build.yml
 │   ├── dockerhub-with-readme-sync.yml
 │   └── ...
+├── esp32-build/             # Firmware for ESP32 (ESP-IDF)
+├── stm32-build/             # Firmware for STM32 (CMake presets)
+├── platformio-build/        # Firmware with PlatformIO
+├── zephyr-build/            # Firmware with Zephyr (west)
+├── firmware-release/        # Attach firmware to a release, test it on a real board
 ├── fork-docker-build/       # Image build for forked repositories
 │   ├── README.md
 │   └── fork-docker-build.yml
@@ -197,6 +202,12 @@ Base image digests and dependency updates (npm, pip, .NET, Go) in one scheduled 
 - `auto-maintenance/maintenance-config.json` - Three floating base images and a release dispatch, as the container stacks run it
 - `auto-maintenance/maintenance-config-npm.json` - npm dependency updates, committed after the repository's build and tests passed
 - `auto-maintenance/README.md` - Setup, what gets committed per ecosystem, and when to use the base image monitor or Dependabot instead
+
+### Embedded Firmware (`esp32-build.yml`, `stm32-build.yml`, `platformio-build.yml`, `zephyr-build.yml`)
+Build, test, simulate, sign and release firmware. Every directory has a README with a table of its files.
+
+The projects in `demos/` run with the same templates on each change, so the workflows `demo-*.yml` in
+`.github/workflows/` show each input in use.
 
 ### CI/CD Pipelines
 Complete CI/CD pipeline configurations

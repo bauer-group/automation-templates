@@ -35,10 +35,12 @@ automation-templates/
 ├── .github/
 │   ├── workflows/          # Reusable workflows
 │   ├── actions/           # Composite actions
+│   ├── firmware/          # Shared tool of the firmware templates
 │   └── config/            # Configuration templates
 ├── github/
 │   ├── workflows/examples/  # Usage examples
 │   └── cleanup/            # Repository maintenance tools
+├── demos/                 # Firmware projects that test the firmware templates
 ├── docs/                  # Documentation
 └── README.MD             # Project overview
 ```

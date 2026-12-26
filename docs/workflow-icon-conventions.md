@@ -37,7 +37,7 @@ Apply at the start of step names: `- name: 📥 Checkout Repository`. Most-used 
 |------|---------|--------------------|
 | `🔧` | SDK/runtime setup, config loading, env preparation | `🔧 Setup .NET SDK`, `🔧 Configure Git`, `🔧 Load Configuration` |
 | `📥` | Code checkout, artifact/dep download | `📥 Checkout Repository`, `📥 Download Artifact` |
-| `🔐` | Credentials, auth setup, signing key handling | `🔐 Configure NuGet`, `🔐 Setup SNK Key` |
+| `🔐` | Credentials, auth setup, signing key handling, jobs that sign | `🔐 Configure NuGet`, `🔐 Setup SNK Key`, `🔐 Sign` |
 | `📚` | Dependency restore / install | `📚 Restore Dependencies`, `📚 Install npm Packages` |
 
 ### Build, test, analyze
@@ -101,7 +101,10 @@ Apply at the start of the workflow `name:` field. The icon signals workflow purp
 | `🖥️` | .NET desktop (WPF/WinForms/MAUI) | `🖥️ .NET Desktop Build` |
 | `🐍` | Python | `🐍 Python Build & Test` |
 | `🔨` | Makefile / generic | `🔨 Makefile Build & Test` |
-| `⚡` | Zephyr RTOS | `⚡ Zephyr RTOS Build & Test` |
+| `📟` | ESP32 firmware | `📟 ESP32 Build` |
+| `🔌` | STM32 firmware | `🔌 STM32 Build` |
+| `🧩` | PlatformIO firmware | `🧩 PlatformIO Build` |
+| `⚡` | Zephyr firmware | `⚡ Zephyr Build` |
 
 ### Containers & deployment
 

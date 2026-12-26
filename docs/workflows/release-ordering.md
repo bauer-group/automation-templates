@@ -169,6 +169,18 @@ the CHANGELOG commit `@semantic-release/git` already pushed to `main`, so the ne
 would compute the same version again and append a second entry for it — trading a wrong
 release record for a wrong *and duplicated* changelog.
 
+## Firmware
+
+The firmware templates follow the same order: `determine` → build with `next-version` → `publish`. The files are
+attached afterwards by `firmware-release.yml`, with the `tag-name` of `publish`. A failed build therefore leaves no
+release and uses no version number.
+
+The upload is the one step after publication. If it fails, run that job again: it is repeatable. It cannot work with
+immutable releases, because GitHub then accepts no file after publication.
+
+Without semantic-release, push a tag: build, then `firmware-release.yml` with `github.ref_name`. It creates the release
+as a draft, uploads the files and publishes it last.
+
 ## Migration
 
 For an existing repo using the naive chain:
