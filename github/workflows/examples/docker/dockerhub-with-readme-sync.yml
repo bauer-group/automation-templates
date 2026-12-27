@@ -28,8 +28,7 @@ on:
         type: boolean
         default: false
 
-permissions:
-  security-events: write
+permissions: {}
 
 jobs:
   docker-build:
@@ -88,6 +87,7 @@ jobs:
     needs: docker-build
     if: always()
     runs-on: ubuntu-latest
+    permissions: {}
 
     steps:
       - name: Build Results Summary

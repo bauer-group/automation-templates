@@ -44,10 +44,7 @@ on:
           - macos
         default: 'linux'
 
-# What the called workflows request; a called workflow can never hold more than its caller grants
-permissions:
-  contents: read
-  pull-requests: write
+permissions: {}
 
 jobs:
   # ============================================================================
@@ -57,6 +54,10 @@ jobs:
   # via workflow_dispatch input.
   build-dynamic:
     uses: bauer-group/automation-templates/.github/workflows/nodejs-build.yml@main
+    # What the template requests; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       node-version: '22.x'
       package-manager: 'npm'
@@ -74,6 +75,9 @@ jobs:
   # Ideal for CI/CD pipelines with dedicated build infrastructure.
   build-self-hosted-linux:
     uses: bauer-group/automation-templates/.github/workflows/nodejs-build.yml@main
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       node-version: '22.x'
       package-manager: 'npm'
@@ -93,6 +97,9 @@ jobs:
   # pnpm offers faster installs and disk space efficiency.
   build-self-hosted-pnpm:
     uses: bauer-group/automation-templates/.github/workflows/nodejs-build.yml@main
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       node-version: '22.x'
       package-manager: 'pnpm'
@@ -110,6 +117,9 @@ jobs:
   # or when you need Windows-specific Node.js behavior.
   build-self-hosted-windows:
     uses: bauer-group/automation-templates/.github/workflows/nodejs-build.yml@main
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       node-version: '22.x'
       package-manager: 'npm'
@@ -126,6 +136,9 @@ jobs:
   # The extra CPU/RAM helps with parallel builds and testing.
   build-monorepo:
     uses: bauer-group/automation-templates/.github/workflows/nodejs-build.yml@main
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       node-version: '22.x'
       package-manager: 'pnpm'
@@ -145,6 +158,9 @@ jobs:
   # Requires the self-hosted runner to have Docker installed.
   build-with-docker:
     uses: bauer-group/automation-templates/.github/workflows/nodejs-build.yml@main
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       node-version: '22.x'
       package-manager: 'npm'
@@ -163,6 +179,9 @@ jobs:
   # Set PREFER_SELF_HOSTED=true in repository variables for self-hosted.
   build-with-fallback:
     uses: bauer-group/automation-templates/.github/workflows/nodejs-build.yml@main
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       node-version: '22.x'
       package-manager: 'npm'

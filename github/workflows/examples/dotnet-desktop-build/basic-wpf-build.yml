@@ -16,9 +16,14 @@ on:
       - '*.csproj'
   workflow_dispatch:
 
+permissions: {}
+
 jobs:
   build:
     uses: bauer-group/automation-templates/.github/workflows/dotnet-desktop-build.yml@main
+    # What the template requests; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
     with:
       dotnet-version: '8.0.x'
       configurations: '["Release"]'

@@ -4,6 +4,59 @@ All notable changes to this project are documented here. This file is maintained
 automatically by [semantic-release](https://github.com/semantic-release/semantic-release)
 on every release to `main`.
 
+## [12.2.0](https://github.com/bauer-group/automation-templates/compare/v12.1.0...v12.2.0) (2026-12-27)
+
+### 🚀 Features
+
+* **security:** added a central scan for GitHub workflows ([23c551f](https://github.com/bauer-group/automation-templates/commit/23c551f219a76d78e13a4278659ad57475db1c12))
+
+### 🐛 Bug Fixes
+
+* **examples:** gave each job only the permissions it needs ([e3fe5cb](https://github.com/bauer-group/automation-templates/commit/e3fe5cba55cfbc386582479456531687ffec9084))
+* **security:** limited tokens and permissions in the templates ([d66e238](https://github.com/bauer-group/automation-templates/commit/d66e2386f053bfef19004890d080080ee880c955))
+* **security:** reported a scan without online checks as incomplete ([fde05bc](https://github.com/bauer-group/automation-templates/commit/fde05bc4708b25ece258dbc79273296e80f4d91a))
+* **security:** scanned the whole git history with TruffleHog ([250fd02](https://github.com/bauer-group/automation-templates/commit/250fd02a8af06eb619409640dad393ce25d68b0b))
+
+## [12.1.0](https://github.com/bauer-group/automation-templates/compare/v12.0.1...v12.1.0) (2026-12-27)
+
+### 🚀 Features
+
+* **examples:** added the release to the signed firmware examples ([cfd2220](https://github.com/bauer-group/automation-templates/commit/cfd2220fc8419e0b11fcffa8ade54699edb4d25d))
+
+## [12.0.1](https://github.com/bauer-group/automation-templates/compare/v12.0.0...v12.0.1) (2026-12-27)
+
+### 🐛 Bug Fixes
+
+* **examples:** ran the host tests before an esp32 release ([4512d4f](https://github.com/bauer-group/automation-templates/commit/4512d4fd5c47360ea11e6c3302a9110af493aca1))
+* **firmware:** corrected misleading words in the summaries ([e73697b](https://github.com/bauer-group/automation-templates/commit/e73697bfc574fb4547ce84b6ffdadb5d63e87b91))
+
+## [12.0.0](https://github.com/bauer-group/automation-templates/compare/v11.16.4...v12.0.0) (2026-12-27)
+
+### ⚠ BREAKING CHANGES
+
+* **embedded:** esp32-build.yml, stm32-build.yml, platformio-build.yml,
+  zephyr-build.yml and the actions of the same names are removed. The new
+  workflows use the same file names but other inputs.
+
+### 🚀 Features
+
+* **embedded:** removed the old firmware templates ([631925c](https://github.com/bauer-group/automation-templates/commit/631925c4908f92cf931bd410e587c2622235dbb2))
+* **esp32:** added the build template for ESP-IDF projects ([2a3d264](https://github.com/bauer-group/automation-templates/commit/2a3d26431976b27ff0f1f2753c565a53010c47ec))
+* **firmware:** added the release workflow ([c90d449](https://github.com/bauer-group/automation-templates/commit/c90d44983496f76af07a788f73c4ead1002596ef))
+* **firmware:** added the shared tool of the firmware templates ([f5cd35a](https://github.com/bauer-group/automation-templates/commit/f5cd35a1700f12a6ebcdd0b78430f78cb28740ca))
+* **platformio:** added the build template for PlatformIO projects ([bf30735](https://github.com/bauer-group/automation-templates/commit/bf30735fe592dcb6365f36d4f17b00d9848821a7))
+* **stm32:** added the build template for STM32 CMake projects ([e6a4db8](https://github.com/bauer-group/automation-templates/commit/e6a4db8ac87ca3dac9ca5adf470c2688a76470f5))
+* **zephyr:** added the build template for Zephyr applications ([452f2ee](https://github.com/bauer-group/automation-templates/commit/452f2ee6d22b62d951518b3636e3b64251cca349))
+
+### 🐛 Bug Fixes
+
+* **esp32:** stopped a release with flash encryption ([3b0cf55](https://github.com/bauer-group/automation-templates/commit/3b0cf5532ed0208c37dae349045cbd4eb4da4855))
+* **firmware:** explained a version joined to other text ([39fe977](https://github.com/bauer-group/automation-templates/commit/39fe97720def7a68558bdbd3a52790329be269a1))
+* **firmware:** signed only after tests that ended ([2e20cef](https://github.com/bauer-group/automation-templates/commit/2e20cef4948a42197b57a2cd420518f3de3a8f8b))
+* **tools:** ignored links README.MD is about to lose ([7adb3de](https://github.com/bauer-group/automation-templates/commit/7adb3de7440439e17849d3a8da1f05e8eeb2b8f9))
+* **zephyr:** checked that the bootloader uses the key ([ea1c255](https://github.com/bauer-group/automation-templates/commit/ea1c255866dad2dc462594648e7328990f0c9630))
+* **zephyr:** refused a bootloader with a key of the device ([a200570](https://github.com/bauer-group/automation-templates/commit/a200570aef11fb34cae9bde03d06b994c93e0a1b))
+
 ## [11.16.4](https://github.com/bauer-group/automation-templates/compare/v11.16.3...v11.16.4) (2026-12-26)
 
 ### 🐛 Bug Fixes

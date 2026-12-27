@@ -27,6 +27,8 @@ env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}/microservice
 
+permissions: {}
+
 jobs:
   build-microservice:
     # Pushing the built image to ghcr.io needs `packages: write`. Both repository
@@ -91,6 +93,8 @@ jobs:
   integration-tests:
     needs: build-microservice
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     services:
       postgres:
         image: postgres:15
@@ -113,6 +117,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       
       - name: Setup .NET
         uses: actions/setup-dotnet@v5
@@ -132,6 +138,11 @@ jobs:
   security-scan:
     needs: build-microservice
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+      security-events: write
+      actions: read
     
     steps:
       - name: Run Trivy vulnerability scanner
@@ -150,11 +161,15 @@ jobs:
     needs: [build-microservice, integration-tests, security-scan]
     if: github.ref == 'refs/heads/main' || github.event.inputs.deploy == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     environment: ${{ github.event.inputs.environment || 'staging' }}
     
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       
       - name: Setup kubectl
         uses: azure/setup-kubectl@v3

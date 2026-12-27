@@ -344,6 +344,9 @@ jobs:
     steps:
       - name: "📥 Checkout Repository"
         uses: actions/checkout@v7
+        with:
+          # The caller's scripts run in this checkout and may use git.
+          persist-credentials: true
 
       - name: "🧹 Free Disk Space"
         # Never on self-hosted runners: the rm -rf would hit a persistent host.

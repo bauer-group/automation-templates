@@ -259,6 +259,8 @@ jobs:
       - name: "📥 Checkout repository"
         uses: actions/checkout@v7
         with:
+          # Notes are fetched and the release commit is pushed from this checkout.
+          persist-credentials: true
           token: ${{ secrets.PAT_READWRITE_ORGANISATION }}
           fetch-depth: 0
 

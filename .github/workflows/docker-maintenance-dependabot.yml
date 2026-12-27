@@ -237,7 +237,8 @@ jobs:
     # merge. A re-run keeps github.actor of the first run (who re-ran it is
     # github.triggering_actor), its privileges and its event: it can only
     # merge that event's head commit, and only while it is still the head.
-    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.actor == 'dependabot[bot]'
+    # github.actor only narrows this further; the PR author is what decides.
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.actor == 'dependabot[bot]' # zizmor: ignore[bot-conditions]
     # ci-wait-minutes is at most 60 and the last poll can come up to 3 min
     # after it, the merge takes up to 1 min, the rest covers setup: 75. With
     # release-workflow, finding the release run takes up to 2 min more,
@@ -1093,7 +1094,7 @@ jobs:
       # before - nothing of an unmerged PR is checked out (rule 0) - and as
       # data only. The resolve action reads them with jq and its own resolver
       # (python3 -I, from the action); nothing of the checkout is executed.
-      # The default credential persistence stays: the note is pushed from
+      # The credentials stay available: the note is fetched and pushed from
       # this checkout with the job token after the release.
       - name: 📥 Base image handoff - check out the merge commit
         id: handoff-checkout
@@ -1102,6 +1103,7 @@ jobs:
         timeout-minutes: 2
         uses: actions/checkout@v7
         with:
+          persist-credentials: true
           ref: ${{ steps.merge.outputs.merge-commit }}
           fetch-depth: 1
 

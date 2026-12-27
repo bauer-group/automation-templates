@@ -90,7 +90,7 @@ runs:
         FAIL_ON_FINDINGS: ${{ inputs.fail-on-findings }}
         SCAN_HISTORY: ${{ inputs.scan-history }}
         EXCLUDE_PATHS: ${{ inputs.exclude-paths }}
-      run: |
+      run: | # zizmor: ignore[github-env] both values come from the fixed texts in the case below
         set -uo pipefail
 
         # Gitleaks is opt-in (2026-10): 'none' - the default - and an empty value

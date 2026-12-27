@@ -41,10 +41,15 @@ on:
         type: boolean
         default: false
 
+permissions: {}
+
 jobs:
   build:
     name: Build & Test
     uses: bauer-group/automation-templates/.github/workflows/shopware5-build.yml@main
+    # What the template requests; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: write
     with:
       # Plugin system auto-detection
       plugin-system: 'auto'
@@ -108,6 +113,8 @@ jobs:
   test-matrix:
     name: Test PHP ${{ matrix.php }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     if: github.event_name == 'pull_request'
 
     strategy:
@@ -118,6 +125,8 @@ jobs:
     steps:
       - name: 📥 Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: 🔧 Setup PHP
         uses: shivammathur/setup-php@v2

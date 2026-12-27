@@ -126,6 +126,8 @@ jobs:
       - name: 📥 Checkout Repository
         uses: actions/checkout@v7
         with:
+          # Package builds and tests of the caller may use git with this token
+          persist-credentials: true
           fetch-depth: 0
           
       - name: 🐍 Setup Python
@@ -324,6 +326,8 @@ jobs:
       - name: 📥 Checkout Repository
         uses: actions/checkout@v7
         with:
+          # The step Python Semantic Release fetches and pushes with this token
+          persist-credentials: true
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
           
@@ -517,6 +521,7 @@ jobs:
           path: dist/
           
       - name: 📤 Publish to PyPI
+        # zizmor: ignore[use-trusted-publishing] without PYPI_API_TOKEN this step uses Trusted Publishing
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
           # Uses Trusted Publishing by default (recommended)

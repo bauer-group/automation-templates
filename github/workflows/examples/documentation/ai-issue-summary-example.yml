@@ -24,11 +24,7 @@ on:
         required: true
         type: number
 
-permissions:
-  issues: write
-  pull-requests: write
-  copilot-requests: write   # Copilot CLI access; replaces the retired models: read
-  contents: read
+permissions: {}
 
 jobs:
   # Basic summary for all new issues/PRs
@@ -36,6 +32,12 @@ jobs:
     name: 📝 Basic Summary
     if: github.event.action == 'opened' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     uses: bauer-group/automation-templates/.github/workflows/modules-ai-issue-summary.yml@main
+    # What the template requests; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+      copilot-requests: write # Copilot CLI access; replaces the retired models: read
     with:
       summary-type: 'brief'
       add-labels: true
@@ -52,6 +54,11 @@ jobs:
        contains(github.event.issue.title, 'error') ||
        contains(github.event.issue.title, 'issue'))
     uses: bauer-group/automation-templates/.github/workflows/modules-ai-issue-summary.yml@main
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+      copilot-requests: write
     with:
       summary-type: 'technical'
       add-labels: true
@@ -84,6 +91,11 @@ jobs:
        contains(github.event.issue.title, 'enhancement') ||
        contains(github.event.issue.title, 'request'))
     uses: bauer-group/automation-templates/.github/workflows/modules-ai-issue-summary.yml@main
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+      copilot-requests: write
     with:
       summary-type: 'detailed'
       add-labels: true
@@ -120,6 +132,11 @@ jobs:
       github.event.action == 'opened' && 
       contains(github.event.issue.labels.*.name, 'international')
     uses: bauer-group/automation-templates/.github/workflows/modules-ai-issue-summary.yml@main
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+      copilot-requests: write
     with:
       summary-type: 'user-friendly'
       translate: 'German'  # Or Spanish, French, etc.
@@ -142,6 +159,11 @@ jobs:
       contains(github.event.issue.title, 'security') ||
       contains(github.event.issue.title, 'vulnerability')
     uses: bauer-group/automation-templates/.github/workflows/modules-ai-issue-summary.yml@main
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+      copilot-requests: write
     with:
       summary-type: 'technical'
       add-labels: true
@@ -175,6 +197,11 @@ jobs:
     name: 📋 PR Description
     if: github.event_name == 'pull_request' && github.event.action == 'opened' && github.event.pull_request.head.repo.full_name == github.repository
     uses: bauer-group/automation-templates/.github/workflows/modules-ai-issue-summary.yml@main
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+      copilot-requests: write
     with:
       summary-type: 'technical'
       add-labels: true
@@ -211,6 +238,8 @@ jobs:
     name: 📝 Manual Summary
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    permissions:
+      actions: write # start the other workflow
     steps:
       - name: Trigger AI Summary
         env:
@@ -227,8 +256,8 @@ jobs:
 # 
 # 1. Authentication - no secret is needed for the default path:
 #    - The Copilot provider authenticates with the built-in github.token. What it needs
-#      is the `copilot-requests: write` PERMISSION, declared in this workflow's
-#      permissions block. Note that a called workflow's permissions block is a ceiling,
+#      is the `copilot-requests: write` PERMISSION, declared in the permissions
+#      block of each job that calls the template. Note that a called workflow's permissions block is a ceiling,
 #      not a grant, so the caller must declare it too.
 #    - An organisation owner must have "Allow use of Copilot CLI billed to the
 #      organisation" enabled. It is on by default where Copilot CLI is enabled, and

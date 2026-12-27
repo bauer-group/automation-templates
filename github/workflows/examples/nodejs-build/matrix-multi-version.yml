@@ -9,6 +9,8 @@ on:
     - cron: '0 2 * * 1'  # Weekly on Monday
   workflow_dispatch:
 
+permissions: {}
+
 jobs:
   matrix-build:
     strategy:
@@ -59,6 +61,7 @@ jobs:
   compatibility-report:
     needs: matrix-build
     runs-on: ubuntu-latest
+    permissions: {}
     if: always()
     
     steps:

@@ -33,10 +33,16 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+permissions: {}
+
 jobs:
   firmware:
     name: 🔥 Firmware
     uses: bauer-group/automation-templates/.github/workflows/containerized-embedded-build.yml@main
+    # What the template requests; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      packages: read
     with:
       component: firmware
       matrix-variants: |
@@ -48,6 +54,9 @@ jobs:
   driver:
     name: 🐧 Driver
     uses: bauer-group/automation-templates/.github/workflows/containerized-embedded-build.yml@main
+    permissions:
+      contents: read
+      packages: read
     with:
       component: driver
       matrix-variants: '[{"args":"","id":"kmod","label":"kernel module"}]'
@@ -56,6 +65,9 @@ jobs:
   userspace:
     name: 💻 Userspace
     uses: bauer-group/automation-templates/.github/workflows/containerized-embedded-build.yml@main
+    permissions:
+      contents: read
+      packages: read
     with:
       component: userspace
       matrix-variants: |
@@ -67,6 +79,9 @@ jobs:
   workspace-tests:
     name: 🧪 Workspace tests
     uses: bauer-group/automation-templates/.github/workflows/containerized-embedded-build.yml@main
+    permissions:
+      contents: read
+      packages: read
     with:
       component: test
       matrix-variants: '[{"args":"","id":"all","label":"fmt + clippy + test"}]'

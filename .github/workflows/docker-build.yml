@@ -556,6 +556,8 @@ jobs:
       - name: 📥 Checkout Repository
         uses: actions/checkout@v7
         with:
+          # test-command and the pre-build tests of the caller may use git with this token
+          persist-credentials: true
           fetch-depth: ${{ inputs.checkout-fetch-depth }}
           lfs: ${{ inputs.checkout-lfs }}
 
@@ -657,11 +659,8 @@ jobs:
           # with it is out of the mask's reach: BuildKit's own logs, kept in the build
           # record verbose-build-summary uploads, are not masked - hence the input's
           # advice against set -x in the RUN that reads it.
-          build-secrets: >-
-            ${{ inputs.github-token-secret-id != '' &&
-            format('{0}={1}{2}{3}', inputs.github-token-secret-id, secrets.GITHUB_TOKEN,
-            secrets.DOCKER_BUILD_SECRETS != '' && fromJSON('"\n"') || '', secrets.DOCKER_BUILD_SECRETS) ||
-            secrets.DOCKER_BUILD_SECRETS }}
+          # One line, because zizmor reads an exemption only from the line of the expression.
+          build-secrets: ${{ inputs.github-token-secret-id != '' && format('{0}={1}{2}{3}', inputs.github-token-secret-id, secrets.GITHUB_TOKEN, secrets.DOCKER_BUILD_SECRETS != '' && fromJSON('"\n"') || '', secrets.DOCKER_BUILD_SECRETS) || secrets.DOCKER_BUILD_SECRETS }} # zizmor: ignore[obfuscation] fromJSON spells the line break
           target: ${{ inputs.build-target }}
           platforms: ${{ inputs.enable-matrix && matrix.platform || inputs.platforms }}
           multi-platform: ${{ inputs.enable-matrix && 'false' || inputs.multi-platform }}
@@ -763,6 +762,7 @@ jobs:
           # README sync only needs the working-tree README; skip full history + LFS blobs.
           fetch-depth: 1
           lfs: false
+          persist-credentials: false
 
       - name: 📄 Determine README File
         id: readme
@@ -914,6 +914,9 @@ jobs:
       - name: 📥 Checkout Repository
         if: inputs.deploy-enabled == true
         uses: actions/checkout@v7
+        with:
+          # deploy-command of the caller may use git with this token
+          persist-credentials: true
 
       - name: 🚀 Deploy Docker Image
         if: inputs.deploy-enabled == true

@@ -109,7 +109,10 @@ runs:
       shell: bash
       env:
         HOST: ${{ inputs.sonar-host-url }}
-      run: echo "SONAR_HOST_URL=$HOST" >> "$GITHUB_ENV"
+      run: | # zizmor: ignore[github-env] the URL is written without line breaks
+        # A line break, often the last character of a pasted secret, would end the value here
+        HOST=${HOST//[$'\r\n']/}
+        echo "SONAR_HOST_URL=$HOST" >> "$GITHUB_ENV"
 
     - name: 💾 Cache SonarQube data
       if: steps.guard.outputs.executed == 'true' && inputs.cache == 'true'
@@ -144,7 +147,8 @@ runs:
     - name: 🛡️ SonarQube Scan
       id: scan
       if: steps.guard.outputs.executed == 'true'
-      uses: SonarSource/sonarqube-scan-action@v8
+      # The full version: v9 is also the name of a branch there, so it is not clear what runs
+      uses: SonarSource/sonarqube-scan-action@v9.0.0
       env:
         # SONAR_HOST_URL is exported via GITHUB_ENV for server / explicit URL;
         # for cloud it stays unset so the scanner targets SonarQube Cloud.

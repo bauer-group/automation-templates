@@ -9,6 +9,8 @@ on:
     - cron: '0 2 * * 1'  # Weekly on Monday
   workflow_dispatch:
 
+permissions: {}
+
 jobs:
   matrix-build:
     strategy:
@@ -74,6 +76,10 @@ jobs:
     needs: matrix-build
     if: always()
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write
+      actions: read
     
     steps:
       - name: Download all test results
@@ -83,7 +89,7 @@ jobs:
           path: all-test-results
       
       - name: Publish Test Report
-        uses: dorny/test-reporter@v1
+        uses: dorny/test-reporter@v3
         with:
           name: 'Cross-Platform Test Summary'
           path: 'all-test-results/**/*.trx'
@@ -94,10 +100,14 @@ jobs:
   benchmark:
     needs: matrix-build
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       
       - name: Download Release Builds
         uses: actions/download-artifact@v8

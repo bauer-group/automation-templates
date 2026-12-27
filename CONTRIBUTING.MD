@@ -36,11 +36,12 @@ automation-templates/
 │   ├── workflows/          # Reusable workflows
 │   ├── actions/           # Composite actions
 │   ├── firmware/          # Shared tool of the firmware templates
+│   ├── zizmor/            # Rules, version and tool of the workflow security scan
 │   └── config/            # Configuration templates
 ├── github/
 │   ├── workflows/examples/  # Usage examples
 │   └── cleanup/            # Repository maintenance tools
-├── demos/                 # Firmware projects that test the firmware templates
+├── demos/                 # Projects and workflows that test the templates
 ├── docs/                  # Documentation
 └── README.MD             # Project overview
 ```
@@ -154,6 +155,13 @@ The Workflow Validation run fails on anything else. Check it before pushing:
 ```bash
 python tools/check_run_interpolation.py
 ```
+
+#### Workflow Security
+
+The Workflow Security run checks workflows, actions and examples with zizmor, and here every
+finding fails it. The summary of the run lists them. Fix a finding, or say at the end of the
+line why it is right: `# zizmor: ignore[rule] reason`. More in the
+[guide](docs/workflows/modules-zizmor-scan.md#dealing-with-a-finding).
 
 ## 🏗️ Architecture Standards
 

@@ -83,6 +83,7 @@ jobs:
       - name: 🚀 Checkout Repository
         uses: actions/checkout@v7
         with:
+          persist-credentials: false
           # Sonar needs full history for accurate new-code period & SCM blame
           fetch-depth: 0
 

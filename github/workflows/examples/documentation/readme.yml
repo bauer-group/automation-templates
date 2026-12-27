@@ -35,15 +35,15 @@ on:
         type: string
         default: 'README.MD'
 
-permissions:
-  contents: write
-  pull-requests: write
+permissions: {}
 
 jobs:
   # Basic README generation example
   generate-readme:
     name: Generate README
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     outputs:
       readme_updated: ${{ steps.generate.outputs.readme_updated }}
       changes_detected: ${{ steps.generate.outputs.changes_detected }}
@@ -52,6 +52,8 @@ jobs:
       - name: 🚀 Checkout Repository
         uses: actions/checkout@v7
         with:
+          # The README is pushed from this checkout.
+          persist-credentials: true
           token: ${{ secrets.GITHUB_TOKEN }}
           fetch-depth: 0
 
@@ -126,11 +128,15 @@ jobs:
     name: Validate Generated README
     needs: generate-readme
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     if: always()
     
     steps:
       - name: 🚀 Checkout Repository
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: 🔍 Validate README Structure
         env:

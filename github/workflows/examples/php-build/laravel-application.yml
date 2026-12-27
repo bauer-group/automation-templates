@@ -8,14 +8,15 @@ on:
   release:
     types: [published]
 
-# What the called workflows request; a called workflow can never hold more than its caller grants
-permissions:
-  contents: read
-  pull-requests: write
+permissions: {}
 
 jobs:
   test:
     uses: bauer-group/automation-templates/.github/workflows/php-build.yml@main
+    # What the template requests; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       # PHP Configuration
       php-version: '8.2'
@@ -49,6 +50,9 @@ jobs:
     if: github.event_name == 'release'
     needs: test
     uses: bauer-group/automation-templates/.github/workflows/php-build.yml@main
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       php-version: '8.2'
       framework: 'laravel'

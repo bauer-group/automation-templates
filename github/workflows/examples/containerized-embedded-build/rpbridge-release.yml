@@ -13,14 +13,16 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false   # never cancel a tagged release mid-flight
 
-permissions:
-  contents: write   # publish Release + attach artefacts
-  packages: read    # pull the toolchain base image (internal/private packages)
+permissions: {}
 
 jobs:
   firmware:
     name: 🔥 Firmware
     uses: bauer-group/automation-templates/.github/workflows/containerized-embedded-build.yml@main
+    # What the template requests; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      packages: read # pull the toolchain base image (internal/private packages)
     with:
       component: firmware
       matrix-variants: |
@@ -32,6 +34,9 @@ jobs:
   userspace:
     name: 💻 Userspace
     uses: bauer-group/automation-templates/.github/workflows/containerized-embedded-build.yml@main
+    permissions:
+      contents: read
+      packages: read
     with:
       component: userspace
       matrix-variants: |
@@ -56,11 +61,14 @@ jobs:
     name: 📦 Publish Release
     needs: [firmware, userspace]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # publish Release + attach artefacts
     timeout-minutes: 15
 
     steps:
       - uses: actions/checkout@v7
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - uses: actions/download-artifact@v8
@@ -105,7 +113,9 @@ jobs:
           } > release_notes.md
 
       - name: 🚀 Publish
-        uses: softprops/action-gh-release@v3
+        # The action also adds to a release that exists already, e.g. when the job runs again;
+        # `gh release create` would fail then.
+        uses: softprops/action-gh-release@v3 # zizmor: ignore[superfluous-actions]
         with:
           files: release/*
           body_path: release_notes.md

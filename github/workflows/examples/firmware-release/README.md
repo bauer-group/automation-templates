@@ -9,8 +9,12 @@
 Copy a file to `.github/workflows/` of your repository. The examples build an ESP-IDF or a PlatformIO project; for another
 one, call [its template](../../../../docs/workflows/embedded-overview.md) instead. The release job stays the same.
 
-No run of ours has used one of these files as it is, see
+We tried `tag-release.yml` and `semantic-release.yml` once in a private repository, on 2026-12-27. What nobody has tried:
 [What Is Not Proven](../../../../docs/workflows/embedded-overview.md#what-is-not-proven).
+
+These files do not sign. For signed firmware, take [`full.yml`](../esp32-build/full.yml) for ESP32 or
+[`mcuboot-signed.yml`](../zephyr-build/mcuboot-signed.yml) for Zephyr: they test, sign and make the release for a tag. With
+semantic-release, see [Signed Firmware in a Release](../../../../docs/workflows/firmware-release.md#signed-firmware-in-a-release).
 
 Inputs, attached files and error messages: [Firmware Release](../../../../docs/workflows/firmware-release.md)
 

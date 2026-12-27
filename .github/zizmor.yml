@@ -1,0 +1,9 @@
+# Exceptions of this repository only. The rules for all repositories are in
+# .github/zizmor/policy.yml. An exception for a single place belongs next to that place:
+# "# zizmor: ignore[rule] reason".
+rules:
+  # The reusable workflows use the actions of this repository as bauer-group/automation-templates/
+  # .github/actions/...@main. The short form ./ resolves in the checkout of the calling repository,
+  # where these actions do not exist.
+  self-repository:
+    disable: true

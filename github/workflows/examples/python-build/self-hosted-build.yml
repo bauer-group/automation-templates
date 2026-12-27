@@ -41,10 +41,7 @@ on:
         type: string
         default: '3.12'
 
-# What the called workflows request; a called workflow can never hold more than its caller grants
-permissions:
-  contents: read
-  pull-requests: write
+permissions: {}
 
 jobs:
   # ============================================================================
@@ -54,6 +51,10 @@ jobs:
   # via workflow_dispatch input.
   build-dynamic:
     uses: bauer-group/automation-templates/.github/workflows/python-build.yml@main
+    # What the template requests; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       python-version: ${{ github.event.inputs.python-version || '3.12' }}
       run-tests: true
@@ -70,6 +71,9 @@ jobs:
   # Ideal for CI/CD pipelines with dedicated build infrastructure.
   build-self-hosted-linux:
     uses: bauer-group/automation-templates/.github/workflows/python-build.yml@main
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       python-version: '3.12'
       package-manager: 'pip'
@@ -90,6 +94,9 @@ jobs:
   # Poetry provides better dependency management for Python projects.
   build-self-hosted-poetry:
     uses: bauer-group/automation-templates/.github/workflows/python-build.yml@main
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       python-version: '3.12'
       package-manager: 'poetry'
@@ -107,6 +114,9 @@ jobs:
   # Requires GPU-enabled self-hosted runner with CUDA drivers.
   build-data-science:
     uses: bauer-group/automation-templates/.github/workflows/python-build.yml@main
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       python-version: '3.11'
       project-type: 'data-science'
@@ -123,6 +133,9 @@ jobs:
   # Python packages or when you need Windows API access.
   build-self-hosted-windows:
     uses: bauer-group/automation-templates/.github/workflows/python-build.yml@main
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       python-version: '3.12'
       run-tests: true
@@ -137,6 +150,9 @@ jobs:
   # Can include database tests if runner has access to test databases.
   build-web-app:
     uses: bauer-group/automation-templates/.github/workflows/python-build.yml@main
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       python-version: '3.12'
       project-type: 'web-app'
@@ -155,6 +171,9 @@ jobs:
   # Can publish to private PyPI server accessible from self-hosted network.
   build-package:
     uses: bauer-group/automation-templates/.github/workflows/python-build.yml@main
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       python-version: '3.12'
       project-type: 'package'
@@ -172,6 +191,9 @@ jobs:
   # Set PREFER_SELF_HOSTED=true in repository variables for self-hosted.
   build-with-fallback:
     uses: bauer-group/automation-templates/.github/workflows/python-build.yml@main
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       python-version: '3.12'
       run-tests: true

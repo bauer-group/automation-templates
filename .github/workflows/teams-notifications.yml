@@ -77,6 +77,8 @@ jobs:
     steps:
       - name: 📥 Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: 📊 Get Workflow Logs
         id: get-logs
@@ -176,6 +178,8 @@ jobs:
     steps:
       - name: 📥 Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: 🔔 Send Issue Opened Notification
         if: github.event.action == 'opened' && env.NOTIFICATION_LEVEL == 'all'
@@ -229,6 +233,8 @@ jobs:
     steps:
       - name: 📥 Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: 🔔 Send PR Opened Notification
         if: github.event.action == 'opened' && env.NOTIFICATION_LEVEL == 'all'
@@ -320,6 +326,8 @@ jobs:
     steps:
       - name: 📥 Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: 🔔 Send Push Notification
         if: env.NOTIFICATION_LEVEL == 'all'
@@ -351,6 +359,8 @@ jobs:
     steps:
       - name: 📥 Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: 🔔 Send Release Notification
         if: github.event.action == 'published' && env.NOTIFICATION_LEVEL == 'all'
@@ -382,6 +392,8 @@ jobs:
     steps:
       - name: 📥 Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: 🔔 Send Test Notification
         uses: bauer-group/automation-templates/.github/actions/teams-notification@main

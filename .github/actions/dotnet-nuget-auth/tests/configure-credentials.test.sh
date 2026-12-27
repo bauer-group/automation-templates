@@ -35,7 +35,7 @@ fi
 # Extract the `run:` block of the step with id: $STEP_ID and strip its 8-space indent.
 STEP_BODY=$(awk -v step="      id: $STEP_ID" '
   $0 == step        { found = 1; next }
-  found && /^      run: \|$/ { collecting = 1; next }
+  found && /^      run: \|( #.*)?$/ { collecting = 1; next }
   collecting {
     if ($0 == "") { print ""; next }
     if ($0 ~ /^        /) { sub(/^        /, ""); print; next }
@@ -275,6 +275,11 @@ assert_auth "a semicolon in the credential fails instead of truncating" 1 \
 T_SOURCE_NAME=GITHUB T_CREDENTIAL=tok T_USERNAME='bad;user' \
 assert_auth "a semicolon in the username fails instead of truncating" 1 \
   "noenv=NuGetPackageSourceCredentials_GITHUB"
+
+# The lookup in the source list would otherwise take each line as a name of its own
+T_SOURCE_NAME=$'GITHUB\nOTHER' T_CREDENTIAL=tok \
+assert_auth "a line break in the source name fails" 1 \
+  "log=line break" "noenv=NuGetPackageSourceCredentials_GITHUB" "noenv=OTHER"
 
 # --- Auto-registration for repositories that ship no nuget.config ------------------
 T_SOURCE_NAME=CONTOSO T_CREDENTIAL=tok T_SOURCE_URL=https://nuget.contoso.com/v3/index.json \

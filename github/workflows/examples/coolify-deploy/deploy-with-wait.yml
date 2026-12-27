@@ -40,10 +40,13 @@ on:
         type: string
         default: ''
 
+permissions: {}
+
 jobs:
   deploy:
     name: Deploy to Coolify
     uses: bauer-group/automation-templates/.github/workflows/coolify-deploy.yml@main
+    permissions: {}
     with:
       coolify-url: 'https://coolify.example.com'
       app-uuid: 'your-app-uuid-here'
@@ -59,6 +62,7 @@ jobs:
     needs: deploy
     if: always()
     runs-on: ubuntu-latest
+    permissions: {}
 
     steps:
       - name: Deployment Succeeded

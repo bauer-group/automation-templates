@@ -254,7 +254,7 @@ runs:
       working-directory: ${{ inputs.working-directory }}
       env:
         INPUT_DOCKERFILE_PATH: ${{ inputs.dockerfile-path }}
-      run: |
+      run: | # zizmor: ignore[github-env] writes digits only (date +%s)
         echo "🔧 Setting up Docker build environment..."
         
         # Validate Dockerfile

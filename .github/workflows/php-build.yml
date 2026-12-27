@@ -350,7 +350,8 @@ on:
 # See docs/ghcr-internal-visibility.md for the full ceiling rule.
 
 jobs:
-  code-quality:
+  # No permissions here on purpose, see above: the caller's grant reaches the module unchanged
+  code-quality: # zizmor: ignore[excessive-permissions] inherited from the caller
     name: 🛡️ Code Quality (SonarQube)
     if: inputs.enable-sonar
     uses: bauer-group/automation-templates/.github/workflows/modules-code-quality.yml@main
@@ -391,6 +392,8 @@ jobs:
       - name: 📥 Checkout Repository
         uses: actions/checkout@v7
         with:
+          # Composer scripts and tests of the caller may use git with this token
+          persist-credentials: true
           fetch-depth: 0
       
       - name: 🔧 Setup PHP

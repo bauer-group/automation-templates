@@ -23,6 +23,8 @@ on:
           - next
           - canary
 
+permissions: {}
+
 jobs:
   test-and-build:
     permissions:
@@ -83,11 +85,15 @@ jobs:
   create-release:
     needs: [publish-npm, publish-github]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     if: startsWith(github.ref, 'refs/tags/v')
     
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       
       - name: Generate Release Notes
         id: notes
@@ -96,7 +102,9 @@ jobs:
           # Add your release note generation logic
       
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v3
+        # The action also adds to a release that exists already, e.g. when the job runs again;
+        # `gh release create` would fail then.
+        uses: softprops/action-gh-release@v3 # zizmor: ignore[superfluous-actions]
         with:
           generate_release_notes: true
           draft: false

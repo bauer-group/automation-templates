@@ -41,17 +41,19 @@ on:
       # Trigger when configuration changes
       - '.github/config/meta-repository/**'
 
-permissions:
-  contents: write
-  actions: read
+permissions: {}
 
 jobs:
   validate-config:
     name: Validate Configuration
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Validate JSON
         run: |
@@ -65,6 +67,10 @@ jobs:
     name: Sync All Projects
     needs: validate-config
     uses: bauer-group/automation-templates/.github/workflows/meta-repository-sync.yml@main
+    # What the template requests; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: write
+      actions: read
     secrets:
       GITHUB_PAT: ${{ secrets.PAT_READONLY_ORGANISATION }}  # Required for private repositories
     with:
@@ -100,6 +106,7 @@ jobs:
     needs: sync-portfolio
     if: always()
     runs-on: ubuntu-latest
+    permissions: {}
     steps:
       - name: Report Results
         env:

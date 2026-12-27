@@ -11,9 +11,14 @@ on:
         required: true
         default: '1.0.0'
 
+permissions: {}
+
 jobs:
   build-and-sign:
     uses: bauer-group/automation-templates/.github/workflows/dotnet-desktop-build.yml@main
+    # What the template requests; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
     with:
       # .NET Configuration
       dotnet-version: '8.0.x'

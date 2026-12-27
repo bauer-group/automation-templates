@@ -26,10 +26,13 @@ on:
 
   workflow_dispatch:
 
+permissions: {}
+
 jobs:
   trigger-meta-sync:
     name: Trigger Meta Repository Sync
     runs-on: ubuntu-latest
+    permissions: {}
 
     steps:
       - name: Send Repository Dispatch

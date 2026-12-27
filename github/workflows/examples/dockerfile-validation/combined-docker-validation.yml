@@ -21,11 +21,16 @@ on:
       - 'scripts/**/*.sh'
       - 'docker/**'
 
+permissions: {}
+
 jobs:
   # Dockerfile Linting mit Hadolint
   dockerfile-lint:
     name: 🐳 Hadolint
     uses: bauer-group/automation-templates/.github/workflows/modules-validate-dockerfile.yml@main
+    # What the template requests; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
     with:
       failure-threshold: 'warning'
       trusted-registries: '["docker.io", "ghcr.io"]'
@@ -35,6 +40,9 @@ jobs:
   compose-validate:
     name: 📋 Compose
     uses: bauer-group/automation-templates/.github/workflows/modules-validate-compose.yml@main
+    permissions:
+      contents: read
+      packages: read
     with:
       compose-files: '["docker-compose.yml", "docker-compose.override.yml"]'
       create-dummy-env: true
@@ -44,6 +52,8 @@ jobs:
   shellcheck:
     name: 🐚 ShellCheck
     uses: bauer-group/automation-templates/.github/workflows/modules-validate-shellscript.yml@main
+    permissions:
+      contents: read
     with:
       scan-paths: '["scripts/", "docker/"]'
       severity: 'warning'
@@ -54,6 +64,7 @@ jobs:
     name: 📊 Summary
     needs: [dockerfile-lint, compose-validate, shellcheck]
     runs-on: ubuntu-latest
+    permissions: {}
     if: always()
     steps:
       - name: 📊 Generate Summary

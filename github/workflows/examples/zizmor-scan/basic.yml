@@ -1,0 +1,23 @@
+# Checks the workflows, the actions and dependabot.yml of this repository. Copy this file to
+# .github/workflows/workflow-security.yml. Change the branch below if your main branch is not
+# called main, and nothing else.
+#
+# A finding with severity high fails the run. The rules and the version of the tool are
+# maintained centrally, in bauer-group/automation-templates.
+name: 🔒 Workflow Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # Finds what changes outside of this repository, such as a new advisory for an action
+  schedule:
+    - cron: '20 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  workflow-security:
+    uses: bauer-group/automation-templates/.github/workflows/modules-zizmor-scan.yml@main

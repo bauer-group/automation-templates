@@ -347,7 +347,7 @@ runs:
       working-directory: ${{ inputs.working-directory }}
       env:
         INPUT_SNK_BASE64: ${{ inputs.snk-base64 }}
-      run: |
+      run: | # zizmor: ignore[github-env] random delimiter, so the path stays one value
         if [ -n "$INPUT_SNK_BASE64" ]; then
           echo "Setting up SNK signing..."
 
@@ -362,7 +362,12 @@ runs:
           echo "signing-available=true" >> "$GITHUB_OUTPUT"
 
           echo "SNK file created at: $SNK_PATH"
-          echo "SNK_PATH=$SNK_PATH" >> "$GITHUB_ENV"
+          DELIMITER="EOF_$RANDOM$RANDOM"
+          {
+            echo "SNK_PATH<<$DELIMITER"
+            echo "$SNK_PATH"
+            echo "$DELIMITER"
+          } >> "$GITHUB_ENV"
         else
           echo "::warning title=Assembly Signing Skipped::DOTNET_SIGNKEY_BASE64 secret is not available. Assembly signing will be disabled for this build. This is expected for PR builds."
           echo "signing-available=false" >> "$GITHUB_OUTPUT"

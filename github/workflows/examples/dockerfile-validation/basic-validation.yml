@@ -13,8 +13,13 @@ on:
       - '**/Dockerfile*'
       - '**/*.Dockerfile'
 
+permissions: {}
+
 jobs:
   hadolint:
     uses: bauer-group/automation-templates/.github/workflows/modules-validate-dockerfile.yml@main
+    # What the template requests; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
     with:
       failure-threshold: 'warning'

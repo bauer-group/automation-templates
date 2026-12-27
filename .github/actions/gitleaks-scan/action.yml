@@ -88,7 +88,7 @@ runs:
       shell: bash
       env:
         INPUT_GITLEAKS_VERSION: ${{ inputs.gitleaks-version }}
-      run: |
+      run: | # zizmor: ignore[github-env] a fixed path below HOME
         # From the GitHub release, verified against its checksums file.
         bash "$GITHUB_ACTION_PATH/../docker-build/install-tool.sh" gitleaks "$HOME/.local/bin" "$INPUT_GITLEAKS_VERSION"
         echo "$HOME/.local/bin" >> "$GITHUB_PATH"

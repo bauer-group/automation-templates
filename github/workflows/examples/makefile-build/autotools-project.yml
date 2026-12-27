@@ -17,10 +17,15 @@ env:
   # Autotools environment
   ACLOCAL_PATH: "/usr/share/aclocal"
 
+permissions: {}
+
 jobs:
   build-and-test:
     name: 🔨 Build, Test & Distribution Check
     uses: bauer-group/automation-templates/.github/workflows/makefile-build.yml@main
+    # What the template requests; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
     with:
       # Use autotools-optimized configuration
       config-file: 'autotools'
@@ -58,10 +63,14 @@ jobs:
     name: 🔧 Installation Test
     needs: build-and-test
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     
     steps:
       - name: 🔍 Checkout Code
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       
       - name: 🔧 Test Installation
         uses: bauer-group/automation-templates/.github/actions/makefile-build@main
@@ -77,11 +86,15 @@ jobs:
     name: 📚 Build Documentation
     needs: build-and-test
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     if: github.ref == 'refs/heads/main'
     
     steps:
       - name: 🔍 Checkout Code
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       
       - name: 📚 Build Documentation
         uses: bauer-group/automation-templates/.github/actions/makefile-build@main

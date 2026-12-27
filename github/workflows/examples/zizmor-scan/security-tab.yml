@@ -1,0 +1,51 @@
+# Like basic.yml, and also shows the findings under Security > Code scanning.
+#
+# Needs code scanning: free for public repositories, others need GitHub Code Security.
+name: 🔒 Workflow Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # Finds what changes outside of this repository, such as a new advisory for an action
+  schedule:
+    - cron: '20 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  workflow-security:
+    uses: bauer-group/automation-templates/.github/workflows/modules-zizmor-scan.yml@main
+
+  # A job of its own, so that the scan needs no write access
+  security-tab:
+    name: "📤 Security Tab"
+    needs: workflow-security
+    # Also when the scan is red, because then there is something to show
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: write
+      actions: read    # only needed in a private repository
+    steps:
+      # The upload reads the files, to recognize a finding again when its line has moved
+      - name: "📥 Checkout Repository"
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: "📥 Download Report"
+        uses: actions/download-artifact@v8
+        with:
+          name: zizmor-report
+          path: zizmor-report
+
+      - name: "📤 Upload to Code Scanning"
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: zizmor-report/zizmor.sarif
+          category: zizmor

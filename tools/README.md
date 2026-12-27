@@ -124,7 +124,6 @@ jobs:
     name: 🚀 Execute via Automation Templates
     permissions:
       contents: write
-      pull-requests: write
     uses: bauer-group/automation-templates/.github/workflows/documentation.yml@main
     secrets: inherit
 ```

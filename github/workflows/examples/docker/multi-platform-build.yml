@@ -20,6 +20,8 @@ on:
       - 'src/**'
       - '.dockerignore'
 
+permissions: {}
+
 jobs:
   docker-build:
     name: Multi-Platform Docker Build
@@ -68,6 +70,7 @@ jobs:
     name: Verify Multi-Arch Manifest
     needs: docker-build
     runs-on: ubuntu-latest
+    permissions: {}
     if: github.event_name != 'pull_request'
     steps:
       - name: Verify Manifest

@@ -16,14 +16,16 @@ on:
   schedule:
     - cron: "45 23 * * 6"
 
-permissions:
-  contents: write
-  actions: read
+permissions: {}
 
 jobs:
   sync:
     name: Sync Repositories
     uses: bauer-group/automation-templates/.github/workflows/meta-repository-sync.yml@main
+    # What the template requests; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: write
+      actions: read
     with:
       config-file: '.github/config/meta-repository/topics.json'
       generate-readme: true

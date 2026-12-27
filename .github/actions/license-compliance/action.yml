@@ -73,7 +73,9 @@ runs:
 
     - name: 🔍 Install License Scanning Tools
       shell: bash
-      run: |
+      # The scanner is a tool of this action: no lockfile of the caller has it, and without it
+      # the step goes on with a warning. github-env: fixed paths below HOME and the gem folder.
+      run: | # zizmor: ignore[adhoc-packages,github-env] see above
         echo "🔧 Installing license scanning tools..."
         
         # Install licensee for license detection

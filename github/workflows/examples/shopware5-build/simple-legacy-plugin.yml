@@ -22,10 +22,15 @@ on:
       - main
   workflow_dispatch:
 
+permissions: {}
+
 jobs:
   build:
     name: Build & Release
     uses: bauer-group/automation-templates/.github/workflows/shopware5-build.yml@main
+    # What the template requests; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: write
     with:
       # Force legacy plugin system
       plugin-system: 'legacy'

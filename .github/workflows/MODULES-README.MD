@@ -120,6 +120,29 @@ with:
 - `security-score`: Sicherheitsbewertung (0-100)
 - `scan-status`: pass/warning/fail
 
+### 🔒 [Workflow Security Scan](./modules-zizmor-scan.yml)
+**Zweck:** Prüft die Workflows, Actions und die `dependabot.yml` des aufrufenden Repositories mit zizmor auf Sicherheitsprobleme
+
+Regeln, zizmor-Version und Logik liegen zentral in [`.github/zizmor/`](../zizmor/). Eine Änderung dort gilt ab dem nächsten Lauf für alle Aufrufer. Ein Repository braucht nur eine Datei und kein Secret; eigene Ausnahmen stehen in seiner `.github/zizmor.yml`, und die Zusammenfassung des Laufs listet sie auf.
+
+```yaml
+uses: bauer-group/automation-templates/.github/workflows/modules-zizmor-scan.yml@main
+# modules-zizmor-scan.yml requests this; a called workflow can never hold more than its caller grants
+permissions:
+  contents: read
+with:
+  fail-on: 'high'            # Default; 'never' berichtet nur
+  min-confidence: 'medium'   # Default; Funde darunter werden gezeigt, blockieren aber nie
+```
+
+**Ausgaben:**
+- `status`: passed/findings/blocked (leer, wenn die Prüfung nicht laufen konnte)
+- `findings`: Anzahl der Funde
+- `blocking`: Anzahl der Funde, die den Lauf scheitern lassen
+- `high`, `medium`, `low`, `informational`: Anzahl je Schweregrad
+
+**Docs:** [docs/workflows/modules-zizmor-scan.md](../../docs/workflows/modules-zizmor-scan.md) · **Beispiele:** [examples/zizmor-scan/](../../github/workflows/examples/zizmor-scan/README.md) · **Demo:** [demo-zizmor.yml](./demo-zizmor.yml)
+
 ### 🛡️ [CodeQL Analysis](./modules-codeql.yml)
 **Zweck:** Statische Code-Analyse (SAST) mit GitHub CodeQL — für Downstream-Produkt-Repos
 

@@ -7,7 +7,9 @@
 
 name: Simple Teams Notifications
 
-on:
+# workflow_run: the job only reports the run. It checks out the default branch, uses nothing
+# from that run and has read access only.
+on: # zizmor: ignore[dangerous-triggers]
   # Workflow completion events
   workflow_run:
     # The workflows to report on, by name. Not "*" and not this workflow: it would
@@ -42,6 +44,8 @@ jobs:
     steps:
       - name: 📥 Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: 🔔 Success Notification
         if: github.event.workflow_run.conclusion == 'success'
@@ -70,6 +74,8 @@ jobs:
     steps:
       - name: 📥 Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: 🔔 Issue Opened
         if: github.event.action == 'opened'
@@ -101,6 +107,8 @@ jobs:
     steps:
       - name: 📥 Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: 🔔 PR Opened
         if: github.event.action == 'opened'
@@ -132,6 +140,8 @@ jobs:
     steps:
       - name: 📥 Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: 🔔 Push Notification
         uses: bauer-group/automation-templates/.github/actions/teams-notification@main

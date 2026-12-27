@@ -1,0 +1,168 @@
+name: "🔒 Module | Workflow Security Scan"
+
+# =============================================================================
+# Audits the workflows, actions and the Dependabot configuration of a repository
+# with zizmor (https://docs.zizmor.sh).
+#
+# The rules, the zizmor version and the logic are in .github/zizmor of this
+# repository, and callers get them with @main. So a rule or a new release is
+# changed there, once, for everyone. There is no input for the version on purpose.
+#
+# Documentation: docs/workflows/modules-zizmor-scan.md
+#
+# Usage:
+#   jobs:
+#     workflow-security:
+#       permissions:
+#         contents: read
+#       uses: bauer-group/automation-templates/.github/workflows/modules-zizmor-scan.yml@main
+# =============================================================================
+
+on:
+  workflow_call:
+    inputs:
+      fail-on:
+        description: 'Lowest severity that fails the run: never, informational, low, medium or high'
+        required: false
+        type: string
+        default: 'high'
+      min-confidence:
+        description: 'Lowest confidence that fails the run: low, medium or high. Findings below it are shown, but never block'
+        required: false
+        type: string
+        default: 'medium'
+      paths:
+        description: 'Files, directories or globs to audit, one per line. A pattern that matches nothing is an error'
+        required: false
+        type: string
+        default: '.'
+      config:
+        description: 'File with the exceptions of the repository. Empty: .github/zizmor.yml, .github/zizmor.yaml, zizmor.yml or zizmor.yaml, if one exists'
+        required: false
+        type: string
+        default: ''
+      online-audits:
+        description: 'Also run the checks that need the GitHub API, such as actions with known vulnerabilities'
+        required: false
+        type: boolean
+        default: true
+      fail-on-incomplete:
+        description: 'Fail the run if the online checks could not be done for every file, because the GitHub API failed or an action is in a repository that the token cannot read. Otherwise that is a warning and the status incomplete'
+        required: false
+        type: boolean
+        default: false
+      persona:
+        description: 'How much zizmor reports: regular, pedantic or auditor'
+        required: false
+        type: string
+        default: 'regular'
+      artifact-name:
+        description: 'Name of the artifact with the report (JSON, SARIF, configuration). Two calls in one run need two names'
+        required: false
+        type: string
+        default: 'zizmor-report'
+      runs-on:
+        description: 'Runner to use, Linux. Use string for GitHub-hosted (e.g., "ubuntu-latest") or JSON array for self-hosted (e.g., ["self-hosted", "linux"])'
+        required: false
+        type: string
+        default: 'ubuntu-latest'
+    outputs:
+      status:
+        description: 'passed (no findings), findings (none of them blocks), incomplete (none of them blocks, but online checks are missing) or blocked. Empty if the audit could not run'
+        value: ${{ jobs.scan.outputs.status }}
+      findings:
+        description: 'Number of findings'
+        value: ${{ jobs.scan.outputs.findings }}
+      blocking:
+        description: 'Number of findings that fail the run'
+        value: ${{ jobs.scan.outputs.blocking }}
+      high:
+        description: 'Number of findings with severity high'
+        value: ${{ jobs.scan.outputs.high }}
+      medium:
+        description: 'Number of findings with severity medium'
+        value: ${{ jobs.scan.outputs.medium }}
+      low:
+        description: 'Number of findings with severity low'
+        value: ${{ jobs.scan.outputs.low }}
+      informational:
+        description: 'Number of findings with severity informational'
+        value: ${{ jobs.scan.outputs.informational }}
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    name: "🔒 Workflow Security"
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    outputs:
+      status: ${{ steps.scan.outputs.status }}
+      findings: ${{ steps.scan.outputs.findings }}
+      blocking: ${{ steps.scan.outputs.blocking }}
+      high: ${{ steps.scan.outputs.high }}
+      medium: ${{ steps.scan.outputs.medium }}
+      low: ${{ steps.scan.outputs.low }}
+      informational: ${{ steps.scan.outputs.informational }}
+
+    steps:
+      - name: "📥 Checkout Repository"
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # The next checkout empties this directory, or follows a link of that name and empties
+      # its target. Then files of the repository would be missing in the audit.
+      - name: "🚧 Check the Directory of the Tool"
+        shell: bash
+        run: |
+          if [ -e zizmor-gate-checkout ] || [ -L zizmor-gate-checkout ]; then
+            echo "::error title=zizmor::This scan needs the name zizmor-gate-checkout in the root of the repository for itself. Rename the file or directory."
+            exit 1
+          fi
+
+      # From the same commit as this workflow, so that both always fit together
+      - name: "📥 Checkout Rules and Tool"
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: zizmor-gate-checkout
+          sparse-checkout: .github/zizmor
+          persist-credentials: false
+
+      - name: "🔧 Install zizmor"
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Out of the repository, or it would be audited as a part of it
+          rm -rf "$RUNNER_TEMP/zizmor-tools"
+          mv zizmor-gate-checkout "$RUNNER_TEMP/zizmor-tools"
+          python3 -I "$RUNNER_TEMP/zizmor-tools/.github/zizmor/zizmor_gate.py" install
+
+      - name: "🔍 Audit Workflows"
+        id: scan
+        shell: bash
+        env:
+          INPUT_FAIL_ON: ${{ inputs.fail-on }}
+          INPUT_MIN_CONFIDENCE: ${{ inputs.min-confidence }}
+          INPUT_PATHS: ${{ inputs.paths }}
+          INPUT_CONFIG: ${{ inputs.config }}
+          INPUT_ONLINE_AUDITS: ${{ inputs.online-audits }}
+          INPUT_FAIL_ON_INCOMPLETE: ${{ inputs.fail-on-incomplete }}
+          INPUT_PERSONA: ${{ inputs.persona }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I "$RUNNER_TEMP/zizmor-tools/.github/zizmor/zizmor_gate.py" scan
+
+      # Also for a blocked run. Without a status there was no audit, and so no report.
+      - name: "📤 Upload Report"
+        if: always() && steps.scan.outputs.status != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ inputs.artifact-name }}
+          path: ${{ runner.temp }}/zizmor-gate/report/
+          if-no-files-found: error
+          retention-days: 30

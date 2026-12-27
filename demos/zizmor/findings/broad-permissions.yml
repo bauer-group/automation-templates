@@ -1,0 +1,29 @@
+# Finding: the release needs to write, but the test gets the same right. Better: contents: read
+# here, and contents: write only in the job release.
+# The file lies here and not in .github/workflows, so it never runs.
+name: Broad Permissions
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Test
+        run: echo "Testing"
+
+  release:
+    name: Release
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Release
+        run: echo "Releasing"

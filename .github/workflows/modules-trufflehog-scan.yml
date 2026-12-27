@@ -80,9 +80,12 @@ jobs:
       - name: 🚀 Checkout Repository
         uses: actions/checkout@v7
         with:
+          persist-credentials: false
           token: ${{ secrets.GITHUB_TOKEN }}
-          # Full history required only for git-history mode; filesystem mode ignores it
-          fetch-depth: ${{ inputs.scan-mode == 'git-history' && 0 || 1 }}
+          # Full history required only for git-history mode; filesystem mode ignores it.
+          # '1' stands in the middle because a bare 0 there would be falsy: the result
+          # would always be 1 and the history scan would see a single commit.
+          fetch-depth: ${{ inputs.scan-mode != 'git-history' && '1' || '0' }}
 
       - name: 🐷 Run TruffleHog Scan
         id: scan

@@ -8,6 +8,8 @@ on:
   schedule:
     - cron: '0 2 * * 1' # Weekly security check
 
+permissions: {}
+
 jobs:
   matrix-test:
     uses: bauer-group/automation-templates/.github/workflows/php-build.yml@main
@@ -122,6 +124,7 @@ jobs:
     # matrix-test), so needing matrix-test already gates on it.
     needs: [matrix-test, docker-build]
     runs-on: ubuntu-latest
+    permissions: {}
     environment:
       name: production
       url: https://your-app.com

@@ -369,6 +369,8 @@ jobs:
       - name: 📥 Checkout Repository
         uses: actions/checkout@v7
         with:
+          # MSBuild targets and tests of the caller may use git with this token
+          persist-credentials: true
           fetch-depth: 0
 
       # CRITICAL ordering: this download MUST happen before the composite
@@ -471,6 +473,8 @@ jobs:
       - name: 📥 Checkout Repository
         uses: actions/checkout@v7
         with:
+          # MSBuild targets and tests of the caller may use git with this token
+          persist-credentials: true
           fetch-depth: 0
 
       - name: 🏗️ .NET Build (Validation Only)
@@ -542,6 +546,9 @@ jobs:
           PACKAGE_NAME: ${{ needs.build.outputs.package-name }}
           PACKAGE_VERSION: ${{ needs.build.outputs.version }}
           INPUT_NUGET_AUTH_METHOD: ${{ inputs.nuget-auth-method }}
+        # nuget.org accepts Trusted Publishing only from a job of the package repository;
+        # .github/actions/nuget-trusted-publish does it there (see the message below).
+        # zizmor: ignore[use-trusted-publishing] not possible here, see above
         run: |
           echo "Pushing to NuGet.org..."
 
@@ -662,6 +669,7 @@ jobs:
         shell: bash
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # zizmor: ignore[use-trusted-publishing] GitHub Packages has none, the job token is short-lived already
         run: |
           echo "Pushing to GitHub Packages..."
 
@@ -736,6 +744,8 @@ jobs:
       - name: 📥 Checkout Repository
         uses: actions/checkout@v7
         with:
+          # Commit Version Changes pulls and pushes with this token
+          persist-credentials: true
           fetch-depth: 0
 
       - name: 💾 Commit Version Changes

@@ -65,6 +65,8 @@ concurrency:
   group: deploy-${{ github.ref }}
   cancel-in-progress: false  # Don't cancel ongoing deployments
 
+permissions: {}
+
 jobs:
   # ============================================
   # Build
@@ -99,6 +101,7 @@ jobs:
        inputs.environment != 'production' ||
        !inputs.skip-staging)
     uses: bauer-group/automation-templates/.github/workflows/coolify-deploy.yml@main
+    permissions: {}
     with:
       coolify-url: 'https://coolify.example.com'
       app-uuid: 'staging-app-uuid-here'
@@ -115,6 +118,7 @@ jobs:
     needs: deploy-staging
     if: needs.deploy-staging.outputs.deployment-status == 'success'
     runs-on: ubuntu-latest
+    permissions: {}
 
     steps:
       - name: Wait for Application
@@ -187,6 +191,7 @@ jobs:
          (inputs.skip-staging || needs.smoke-tests.result == 'success'))
       )
     uses: bauer-group/automation-templates/.github/workflows/coolify-deploy.yml@main
+    permissions: {}
     with:
       coolify-url: 'https://coolify.example.com'
       app-uuid: 'production-app-uuid-here'
@@ -206,6 +211,7 @@ jobs:
     needs: deploy-production
     if: needs.deploy-production.outputs.deployment-status == 'success'
     runs-on: ubuntu-latest
+    permissions: {}
 
     steps:
       - name: Wait for Application
@@ -240,6 +246,7 @@ jobs:
     needs: [build, deploy-staging, smoke-tests, deploy-production, verify-production]
     if: always()
     runs-on: ubuntu-latest
+    permissions: {}
 
     steps:
       - name: Generate Summary

@@ -17,7 +17,7 @@ This directory contains the documentation of the automation templates repository
 | [`self-hosted-runners.md`](self-hosted-runners.md) | Running the workflows on self-hosted runners |
 | [`ghcr-internal-visibility.md`](ghcr-internal-visibility.md) | Pulling `internal` GHCR images from workflows |
 | [`workflow-icon-conventions.md`](workflow-icon-conventions.md) | Icons in workflow, job and step names |
-| [`../demos/`](../demos/README.md) | Firmware projects that test the firmware templates, one per template |
+| [`../demos/`](../demos/README.md) | Projects that test the firmware templates, one per template, and workflows that test the [workflow security scan](workflows/modules-zizmor-scan.md) |
 | [`README.template.MD`](README.template.MD) | Source of the repository's `README.MD` |
 | [`SECURITY.template.MD`](SECURITY.template.MD) | Source of the repository's `SECURITY.MD` |
 
@@ -41,10 +41,9 @@ Master template for the repository README. `README.MD` is generated from it - ed
 jobs:
   docs:
     uses: bauer-group/automation-templates/.github/workflows/documentation.yml@main
-    # documentation.yml requests these; a called workflow can never hold more than its caller grants
+    # documentation.yml requests this; a called workflow can never hold more than its caller grants
     permissions:
       contents: write
-      pull-requests: write
     with:
       force-update: true
       custom-version: "1.0.0"

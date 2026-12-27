@@ -742,7 +742,7 @@ def budget_for(build: str, regions: List[Dict[str, Any]]) -> Dict[str, BudgetLin
     return chosen
 
 
-def size_table(size: Dict[str, Any], budget: Dict[str, BudgetLine], baseline: Optional[Path]) -> str:
+def size_table(size: Dict[str, Any], budget: Dict[str, BudgetLine], baseline: Optional[Path], checks: bool = True) -> str:
     before: Dict[str, int] = {}
     known = bool(baseline and baseline.exists())
     if known:
@@ -762,7 +762,10 @@ def size_table(size: Dict[str, Any], budget: Dict[str, BudgetLine], baseline: Op
             change = f"{used - before[name]:+,}" if name in before else "new"
         rows.append([md(name), f"{used:,}", f"{total:,}" if total else "", f"{100 * used / total:.1f}" if total else "",
                      limit, change])
-    return table(["Region", "Used", "Total", "%", "Budget", f"Change to {md(branch)}"], rows)
+    header = ["Region", "Used", "Total", "%", "Budget", f"Change to {md(branch)}"]
+    if not checks:   # the job Sign has no budget and no baseline; the job Build has shown both
+        header = header[:4]
+    return table(header, [row[:len(header)] for row in rows])
 
 
 def check_size(args: argparse.Namespace) -> None:
@@ -1155,7 +1158,7 @@ def print_file(args: argparse.Namespace) -> None:
 
 SIGNING_TEXT = {
     "none": "none",
-    "unsigned": "waits for the job Sign",
+    "unsigned": "not signed, the job Sign does it in a release build",
     "dev": "⚠️ development key, not secret",
     "signed": "✅ signed",
 }
@@ -1178,7 +1181,7 @@ def summary(args: argparse.Namespace) -> None:
     signing = package["signing"]
     rows.append(["Signing", SIGNING_TEXT[signing["state"]] + (f" ({code(signing['scheme'])})" if signing["scheme"] else "")])
     parts = [f"### 📦 {md(package['build'])} - {md(package['version'])}\n",
-             size_table(package["size"], budget, args.baseline), table(["Build", ""], rows)]
+             size_table(package["size"], budget, args.baseline, signing["state"] != "signed"), table(["Build", ""], rows)]
     print(parts[1] + "\n" + parts[2])   # also in the log: "gh run view --log" does not show summaries
     files = [[code(entry["name"]), md(entry["role"]), entry["offset"] or "", f"{entry['size']:,}", code(entry["sha256"])]
              for entry in package["files"]]
@@ -1487,7 +1490,7 @@ def gate(args: argparse.Namespace) -> None:
         if wanted and result == "success":
             text = "✅ Passed"
         elif not wanted and result == "skipped":
-            text = "⚪ Not configured"
+            text = "⚪ Not needed in this run"
         else:
             text = {"cancelled": "⏹️ Cancelled", "failure": "❌ Failed", "skipped": "❌ Did not run"}.get(
                 result, "❌ Ran, but was not requested" if result == "success" else "❌ Unknown result")

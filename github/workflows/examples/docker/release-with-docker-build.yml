@@ -31,12 +31,7 @@ on:
         type: boolean
         default: false
 
-permissions:
-  contents: write
-  issues: write
-  pull-requests: write
-  packages: write
-  security-events: write
+permissions: {}
 
 jobs:
   # ============================================
@@ -46,6 +41,10 @@ jobs:
   validate-compose:
     name: 🔍 Validate Docker Compose
     uses: bauer-group/automation-templates/.github/workflows/modules-validate-compose.yml@main
+    # What the template requests; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      packages: read
     with:
       compose-file: 'docker-compose.yml'
       # Optional: Provide environment variables for validation
@@ -58,6 +57,8 @@ jobs:
   validate-scripts:
     name: 🔍 Validate Shell Scripts
     uses: bauer-group/automation-templates/.github/workflows/modules-validate-shellscript.yml@main
+    permissions:
+      contents: read
     with:
       scan-directory: '.'
       severity: 'warning'
@@ -74,6 +75,10 @@ jobs:
       needs.validate-compose.result == 'success' &&
       needs.validate-scripts.result == 'success'
     uses: bauer-group/automation-templates/.github/workflows/modules-semantic-release.yml@main
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
     with:
       target-branch: 'main'
       dry-run: false
@@ -176,6 +181,7 @@ jobs:
     if: always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     needs: [release, docker-build-release]
     runs-on: ubuntu-latest
+    permissions: {}
     steps:
       - name: Generate Summary
         env:

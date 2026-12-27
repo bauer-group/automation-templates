@@ -37,10 +37,15 @@ on:
         type: boolean
         default: false
 
+permissions: {}
+
 jobs:
   build-and-release:
     name: Build, Test & Release to Store
     uses: bauer-group/automation-templates/.github/workflows/shopware5-build.yml@main
+    # What the template requests; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: write
     with:
       # Auto-detect plugin system (legacy or modern)
       plugin-system: 'auto'
@@ -95,6 +100,7 @@ jobs:
   notify:
     name: Notify Build Status
     runs-on: ubuntu-latest
+    permissions: {}
     needs: build-and-release
     if: always()
 

@@ -323,6 +323,8 @@ jobs:
       - name: 📥 Checkout Repository
         uses: actions/checkout@v7
         with:
+          # Claude fetches and pushes branches from this checkout.
+          persist-credentials: true
           fetch-depth: ${{ inputs.fetch-depth }}
 
       - name: 👀 Add Reaction

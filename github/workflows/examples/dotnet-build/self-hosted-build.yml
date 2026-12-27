@@ -38,10 +38,7 @@ on:
         type: string
         default: 'self-hosted,linux,dotnet'
 
-# What the called workflows request; a called workflow can never hold more than its caller grants
-permissions:
-  contents: read
-  pull-requests: write
+permissions: {}
 
 jobs:
   # ============================================================================
@@ -51,6 +48,10 @@ jobs:
   # via workflow_dispatch input.
   build-dynamic:
     uses: bauer-group/automation-templates/.github/workflows/dotnet-build.yml@main
+    # What the template requests; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       project-path: 'src/MyApp.csproj'
       dotnet-version: '8.0.x'
@@ -69,6 +70,9 @@ jobs:
   # Use this when you have dedicated .NET build runners.
   build-self-hosted-linux:
     uses: bauer-group/automation-templates/.github/workflows/dotnet-build.yml@main
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       project-path: 'src/MyApp.csproj'
       dotnet-version: '8.0.x'
@@ -86,6 +90,9 @@ jobs:
   # or when you need access to Windows-only tools.
   build-self-hosted-windows:
     uses: bauer-group/automation-templates/.github/workflows/dotnet-build.yml@main
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       project-path: 'src/MyApp.csproj'
       dotnet-version: '8.0.x'
@@ -102,6 +109,9 @@ jobs:
   # resource-intensive builds (e.g., large solutions, parallel testing).
   build-high-performance:
     uses: bauer-group/automation-templates/.github/workflows/dotnet-build.yml@main
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       project-path: 'src/MyApp.sln'
       dotnet-version: '8.0.x'
@@ -119,6 +129,9 @@ jobs:
   # This pattern provides resilience when self-hosted runners may be offline.
   build-with-fallback:
     uses: bauer-group/automation-templates/.github/workflows/dotnet-build.yml@main
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       project-path: 'src/MyApp.csproj'
       dotnet-version: '8.0.x'

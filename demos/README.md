@@ -1,5 +1,8 @@
 # 📟 Firmware Demos
 
+> [`zizmor/`](zizmor/README.md) is not about firmware: it holds small workflows that test the
+> [workflow security scan](../docs/workflows/modules-zizmor-scan.md).
+
 One small project per firmware template. They do two jobs:
 
 - **Tests:** each change of a template builds and tests its demo, and proves that every check really fails when it

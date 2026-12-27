@@ -15,9 +15,14 @@ on:
       - '**/Dockerfile*'
       - '**/*.Dockerfile'
 
+permissions: {}
+
 jobs:
   strict-validation:
     uses: bauer-group/automation-templates/.github/workflows/modules-validate-dockerfile.yml@main
+    # What the template requests; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
     with:
       # Strenger Threshold - auch Info-Meldungen führen zum Fail
       failure-threshold: 'info'
@@ -38,8 +43,14 @@ jobs:
   trivy-scan:
     needs: strict-validation
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: 🔍 Trivy Dockerfile Scan
         uses: aquasecurity/trivy-action@v0.36.0
