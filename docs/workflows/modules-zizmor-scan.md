@@ -50,7 +50,9 @@ zizmor gives each finding a severity (how bad) and a confidence (how sure). With
 | Stricter | `fail-on: medium` |
 | Every finding blocks, as in this repository | `fail-on: informational` and `min-confidence: low` |
 
-A scan that could not do its work always fails the run, also with `fail-on: never`: a workflow with invalid YAML, a pattern in `paths` without a match, a mistake in your own exceptions. Otherwise it would look like a clean result.
+If only the online checks fail, for example because GitHub does not answer, the run stays green with a warning and the status `incomplete`. With `fail-on-incomplete: true` it fails.
+
+Every other scan that could not do its work fails the run, also with `fail-on: never`: a workflow with invalid YAML, a pattern in `paths` without a match, a mistake in your own exceptions. Otherwise it would look like a clean result.
 
 A repository without anything to check is no error. The run is green and says that nothing was audited.
 
@@ -65,6 +67,7 @@ All of them are optional.
 | `paths` | Files, directories or globs to check, one per line. See [Other Files](#other-files) | `.` |
 | `config` | File with your [exceptions](#exceptions-of-a-repository). Empty: the first one that exists of `.github/zizmor.yml`, `.github/zizmor.yaml`, `zizmor.yml` and `zizmor.yaml` | `''` |
 | `online-audits` | Also run the checks that ask the GitHub API, such as `known-vulnerable-actions` | `true` |
+| `fail-on-incomplete` | Fail the run if the online checks are missing for a file. Otherwise that is a warning and the status `incomplete`. See [Limits](#limits) | `false` |
 | `persona` | How much zizmor reports: `regular`, `pedantic` or `auditor` ([meaning](https://docs.zizmor.sh/usage/#using-personas)) | `regular` |
 | `artifact-name` | Name of the artifact. Two calls in one run need two names | `zizmor-report` |
 | `runs-on` | Runner: a string, or a JSON array for your own runners | `ubuntu-latest` |
@@ -77,7 +80,7 @@ A runner of your own needs Linux on x86_64 or aarch64, `python3`, and access to 
 
 | Output | Description |
 | --- | --- |
-| `status` | `passed` (no findings), `findings` (none of them blocks) or `blocked`. Empty if the scan could not do its work |
+| `status` | `passed` (no findings), `findings` (none of them blocks), `incomplete` (none of them blocks, but online checks are missing) or `blocked`. Empty if the scan could not do its work |
 | `findings` | Number of findings |
 | `blocking` | Number of findings that fail the run |
 | `high`, `medium`, `low`, `informational` | Number of findings with this severity |

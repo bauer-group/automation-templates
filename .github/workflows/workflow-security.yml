@@ -30,6 +30,7 @@ jobs:
     with:
       fail-on: informational
       min-confidence: low
+      fail-on-incomplete: true
       # zizmor finds .github by itself. The examples lie elsewhere and are copied by others
       paths: |
         .

@@ -9,10 +9,12 @@ repository to audit:
             writes annotations, the step summary, the outputs and the report files.
 
 Settings of scan, all from the environment: INPUT_FAIL_ON, INPUT_MIN_CONFIDENCE,
-INPUT_PATHS, INPUT_CONFIG, INPUT_ONLINE_AUDITS, INPUT_PERSONA, GH_TOKEN.
+INPUT_PATHS, INPUT_CONFIG, INPUT_ONLINE_AUDITS, INPUT_FAIL_ON_INCOMPLETE, INPUT_PERSONA, GH_TOKEN.
 
 A run that could not audit everything it was asked to must never look like a clean one:
-every such case ends with exit code 1, also with INPUT_FAIL_ON=never.
+every such case ends with exit code 1, also with INPUT_FAIL_ON=never. The one exception are
+the online checks, because they depend on GitHub's API and on what the token may read: if they
+fail, the status is "incomplete" and not "passed", and INPUT_FAIL_ON_INCOMPLETE decides.
 
 What a finding says comes in part from the audited repository: file names, action names,
 pieces of a script. In a pull request that is text of a stranger. It is escaped before it
@@ -350,7 +352,8 @@ def one_by_one(files: List[str], offline: str, config: Path, persona: str, token
     return json.dumps(list({json.dumps(entry, sort_keys=True): entry for entry in entries}.values())), failed
 
 
-def run_with_fallback(paths: List[str], config: Path, persona: str, token: str) -> Tuple[Optional[str], List[str]]:
+def run_with_fallback(paths: List[str], config: Path, persona: str, token: str,
+                      is_strict: bool = False) -> Tuple[Optional[str], List[str]]:
     """(zizmor's JSON or None, the files that the online checks are missing for; "all files" if for every one)"""
     try:
         return run_zizmor(paths, config, persona, token), []
@@ -376,7 +379,7 @@ def run_with_fallback(paths: List[str], config: Path, persona: str, token: str) 
             except ZizmorFailed as error:
                 online_error = error
     if missing:
-        annotate("warning", "The checks that need the GitHub API failed and are missing in this result for "
+        annotate("error" if is_strict else "warning", "The checks that need the GitHub API failed and are missing in this result for "
                             f"{', '.join(missing)}. All others ran.\n{online_error}", title="zizmor")
     return offline, missing
 
@@ -476,6 +479,7 @@ def scan() -> int:
     min_confidence = setting("INPUT_MIN_CONFIDENCE", "medium", CONFIDENCES)
     persona = setting("INPUT_PERSONA", "regular", PERSONAS)
     is_online = setting("INPUT_ONLINE_AUDITS", "true", ("true", "false")) == "true"
+    is_strict = setting("INPUT_FAIL_ON_INCOMPLETE", "false", ("true", "false")) == "true"
     token = os.environ.get("GH_TOKEN", "") if is_online else ""
     if is_online and not token:
         raise GateError("online-audits needs a token in GH_TOKEN")
@@ -486,7 +490,7 @@ def scan() -> int:
     config = REPORT / "config.yml"
     differences = write_config(own_path, config)
 
-    output, missing = run_with_fallback(paths, config, persona, token)
+    output, missing = run_with_fallback(paths, config, persona, token, is_strict)
     is_empty = output is None
     if output is None:
         if paths != ["."]:
@@ -498,7 +502,8 @@ def scan() -> int:
         output = "[]"
     findings = parse(output)
     blocking = [one for one in findings if is_blocking(one, fail_on, min_confidence)]
-    status = "blocked" if blocking else "findings" if findings else "passed"
+    is_stopped = bool(missing) and is_strict
+    status = "blocked" if blocking else "incomplete" if missing else "findings" if findings else "passed"
 
     # GitHub shows ten annotations of each level per step, so what blocks comes first.
     levels = {"high": "warning", "medium": "warning", "low": "notice", "informational": "notice"}
@@ -519,7 +524,7 @@ def scan() -> int:
     outputs = {"status": status, "findings": len(findings), "blocking": len(blocking), **counts}
     append("GITHUB_OUTPUT", "".join(f"{name}={value}\n" for name, value in outputs.items()))
     print(", ".join(f"{name}: {value}" for name, value in outputs.items()))
-    return 1 if blocking else 0
+    return 1 if blocking or is_stopped else 0
 
 
 COMMANDS = {"install": install, "scan": scan}

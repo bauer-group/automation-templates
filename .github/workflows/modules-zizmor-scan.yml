@@ -46,6 +46,11 @@ on:
         required: false
         type: boolean
         default: true
+      fail-on-incomplete:
+        description: 'Fail the run if the online checks could not be done for every file, because the GitHub API failed or an action is in a repository that the token cannot read. Otherwise that is a warning and the status incomplete'
+        required: false
+        type: boolean
+        default: false
       persona:
         description: 'How much zizmor reports: regular, pedantic or auditor'
         required: false
@@ -63,7 +68,7 @@ on:
         default: 'ubuntu-latest'
     outputs:
       status:
-        description: 'passed (no findings), findings (none of them blocks) or blocked. Empty if the audit could not run'
+        description: 'passed (no findings), findings (none of them blocks), incomplete (none of them blocks, but online checks are missing) or blocked. Empty if the audit could not run'
         value: ${{ jobs.scan.outputs.status }}
       findings:
         description: 'Number of findings'
@@ -147,6 +152,7 @@ jobs:
           INPUT_PATHS: ${{ inputs.paths }}
           INPUT_CONFIG: ${{ inputs.config }}
           INPUT_ONLINE_AUDITS: ${{ inputs.online-audits }}
+          INPUT_FAIL_ON_INCOMPLETE: ${{ inputs.fail-on-incomplete }}
           INPUT_PERSONA: ${{ inputs.persona }}
           GH_TOKEN: ${{ github.token }}
         run: python3 -I "$RUNNER_TEMP/zizmor-tools/.github/zizmor/zizmor_gate.py" scan

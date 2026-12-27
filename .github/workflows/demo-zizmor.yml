@@ -126,7 +126,7 @@ jobs:
           # scan <fail-on> <paths> <config> <message>
           exec python3 -I tools/run_workflow_step.py .github/workflows/modules-zizmor-scan.yml scan scan \
             --env "INPUT_FAIL_ON=$1" --env "INPUT_PATHS=$2" --env "INPUT_CONFIG=$3" --env INPUT_MIN_CONFIDENCE=medium \
-            --env INPUT_ONLINE_AUDITS=false --env INPUT_PERSONA=regular --env GH_TOKEN= --expect-failure "$4"
+            --env INPUT_ONLINE_AUDITS=false --env INPUT_FAIL_ON_INCOMPLETE=false --env INPUT_PERSONA=regular --env GH_TOKEN= --expect-failure "$4"
           SHELL
           chmod +x "$RUNNER_TEMP/bin/scan"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"

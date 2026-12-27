@@ -345,10 +345,20 @@ class Scan(unittest.TestCase):
         self.answer(rc=1, err="can't access o/r: missing or you have no access")
         self.answer(call="2.")
         code, log, outputs, summary = self.scan()
-        self.assertEqual((code, outputs["status"], self.calls(), self.sleeps), (0, "passed", 2, []))
+        self.assertEqual((code, outputs["status"], self.calls(), self.sleeps), (0, "incomplete", 2, []))
         self.assertIn("::warning title=zizmor::", log)
         self.assertIn("No findings, but the scan is not complete", summary)
         self.assertNotIn("✅", summary)
+
+    def test_incomplete_fails_on_request(self):
+        self.answer(rc=1, err="can't access o/r: missing or you have no access")
+        self.answer(call="2.")
+        code, log, outputs, _ = self.scan(fail_on_incomplete="true", fail_on="never")
+        self.assertEqual((code, outputs["status"], outputs["blocking"]), (1, "incomplete", "0"))
+        self.assertIn("::error title=zizmor::", log)
+        self.answer()
+        (self.bin / "2.out").unlink()
+        self.assertEqual(self.scan(fail_on_incomplete="true")[0], 0)
 
     def test_one_unreadable_repository_costs_no_other_file_its_online_checks(self):
         done = "".join(f" INFO audit: zizmor: 🌈 completed ./{name}.yml\n" for name in ("a", "b"))
