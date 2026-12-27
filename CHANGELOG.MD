@@ -4,6 +4,12 @@ All notable changes to this project are documented here. This file is maintained
 automatically by [semantic-release](https://github.com/semantic-release/semantic-release)
 on every release to `main`.
 
+## [12.1.0](https://github.com/bauer-group/automation-templates/compare/v12.0.1...v12.1.0) (2026-12-27)
+
+### 🚀 Features
+
+* **examples:** added the release to the signed firmware examples ([cfd2220](https://github.com/bauer-group/automation-templates/commit/cfd2220fc8419e0b11fcffa8ade54699edb4d25d))
+
 ## [12.0.1](https://github.com/bauer-group/automation-templates/compare/v12.0.0...v12.0.1) (2026-12-27)
 
 ### 🐛 Bug Fixes
