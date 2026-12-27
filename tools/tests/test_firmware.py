@@ -971,7 +971,7 @@ def summary(place):
     assert "| Compiler cache | 1 of 2 hits |" in got.out and "| APP | 100 |" in got.out, got.out
     text = got.summary
     for part in ("### 📦 esp32c3-release - 1.4.0", "| APP | 100 | 1,048,576 | 0.0 | ✅ 90% | no baseline yet |",
-                 "| Compiler cache | 1 of 2 hits |", "| Signing | waits for the job Sign (<code>esp-v2-rsa3072</code>) |",
+                 "| Compiler cache | 1 of 2 hits |", "| Signing | not signed, the job Sign does it in a release build (<code>esp-v2-rsa3072</code>) |",
                  "| <code>demo-esp32-1.4.0-esp32c3-release.bin</code> | app | 0x10000 |",
                  "| 256 | b | <code>buffer</code> |"):
         assert part in text, f"{part!r} is not in\n{text}"
@@ -981,6 +981,7 @@ def summary(place):
     place.run("resign", "--dir", out, "--out", place.workspace / "final", "--file", f"app={app}", "--file", f"factory={app}@0")
     text = place.run("summary", "--dir", place.workspace / "final", "--flash",
                      "esptool write-flash 0x0 <file>").summary
+    assert "| Region | Used | Total | % |\n" in text and "no baseline yet" not in text, text
     assert "✅ signed" in text and "esptool write-flash 0x0 &lt;file&gt;" in text and "erases the settings on the device (NVS)" in text, text
 
 
@@ -1216,7 +1217,7 @@ def gate(place):
     good = {"prepare": "success", "build": "success", "sign": "skipped"}
     expected = {"prepare": True, "build": True, "sign": False}
     text = check(good, expected).summary
-    assert "| 🏗️ Build | ✅ Passed |" in text and "| 🔐 Sign | ⚪ Not configured |" in text, text
+    assert "| 🏗️ Build | ✅ Passed |" in text and "| 🔐 Sign | ⚪ Not needed in this run |" in text, text
     for job, result, icon in (("build", "failure", "❌ Failed"), ("build", "cancelled", "⏹️ Cancelled"),
                               ("build", "skipped", "❌ Did not run"), ("build", "strange", "❌ Unknown result"),
                               ("sign", "success", "❌ Ran, but was not requested"), ("sign", "failure", "❌ Failed")):
