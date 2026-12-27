@@ -67,6 +67,18 @@ billed to the organization".
 **Step-Tests:** führen die echten Step-Bodies aus, u. a. docker-build (Plattformen, Token-Secret, Dockerfile-Write-back, Primary Tag), docker-maintenance-dependabot (Merge nach grüner CI), nodejs-build (Audit auf Dependabot-PRs unterhalb von critical nur berichtend), security-scan, docker-base-image-monitor (Digest erst nach erfolgreichem Release, Tag aus dem Dockerfile) und semantic-release; dazu der workflow-audit (Script-Injection, nicht deklarierte Variablen) und die Linkprüfung (relative Links und Anker aller Markdown-Dateien, offline)  
 **Trigger:** PR/Push mit Änderungen unter `.github/workflows/`, `.github/actions/`, `github/workflows/examples/`, an den Prüfwerkzeugen unter `tools/` oder an Markdown-Dateien
 
+#### 🔒 [workflow-security.yml](./workflow-security.yml) - Workflow Security
+**Zweck:** Prüft die Workflows, Actions und ausgelieferten Beispiele dieses Repositories mit zizmor auf Sicherheitsprobleme. Strenger als bei den Aufrufern: jeder Fund blockiert, unabhängig vom Schweregrad  
+**Module verwendet:** modules-zizmor-scan (Regeln und Version in [`.github/zizmor/`](../zizmor/), Ausnahmen dieses Repositories in [`.github/zizmor.yml`](../zizmor.yml))  
+**Trigger:** Push auf `main` und `embedded/**`, jeder PR, wöchentlich, Workflow Dispatch  
+**Demo:** [demo-zizmor.yml](./demo-zizmor.yml) prüft das Modul selbst mit den Workflows aus [demos/zizmor/](../../demos/zizmor/README.md)  
+**Doku:** [docs/workflows/modules-zizmor-scan.md](../../docs/workflows/modules-zizmor-scan.md)
+
+#### 🔄 [linter-update.yml](./linter-update.yml) - Linter Update
+**Zweck:** Sucht wöchentlich nach neueren Releases von actionlint und zizmor und meldet jedes in einem Issue, mit Prüfsummen und der Anzahl der Funde in diesem Repository. Ändert selbst nichts: die Version hebt ein Commit, der bei allen Aufrufern ankommt  
+**Tool:** [tools/linter_update.py](../../tools/linter_update.py)  
+**Trigger:** Wöchentlich, Workflow Dispatch
+
 ### Reusable Workflows (Neu)
 
 #### 🔷 [dotnet-build.yml](./dotnet-build.yml) - .NET Build & Test
@@ -196,7 +208,9 @@ jobs:
 | **issue-automation.yml** | Issue/PR Events | modules-issue-automation | Issue Management |
 | **backup-roundtrip-selftest.yml** | PR/Push (Modul + Fixture) | modules-backup-roundtrip-test | Self-Test des Backup-Round-Trip-Moduls |
 | **workflow-validation.yml** | PR/Push (Workflows, Actions, Beispiele, Markdown) | modules-validate-workflows | actionlint, Step-Tests, workflow-audit, Markdown-Links |
-| **actionlint-update.yml** | Wöchentlich, Workflow Dispatch | tools/actionlint_update.py | Meldet ein neueres actionlint-Release als den Default von modules-validate-workflows in einem Issue |
+| **workflow-security.yml** | PR/Push, Wöchentlich, Workflow Dispatch | modules-zizmor-scan | Sicherheitsprüfung der eigenen Workflows, Actions und Beispiele |
+| **demo-zizmor.yml** | PR/Push (Modul, Regeln, Demo), Wöchentlich, Workflow Dispatch | modules-zizmor-scan | Test des Moduls mit bekannten Funden und erwarteten Fehlern |
+| **linter-update.yml** | Wöchentlich, Workflow Dispatch | tools/linter_update.py | Meldet neuere Releases von actionlint und zizmor als die verwendeten in je einem Issue |
 
 ### Reusable Workflows
 | Workflow | Type | Hauptfunktionen | Plattformen |
@@ -210,6 +224,7 @@ jobs:
 | **fork-docker-build.yml** | workflow_call | Multi-Image Build, Trivy-Scan, GHCR (Fork-CI) | Linux |
 | **modules-auto-maintenance.yml** | workflow_call (Caller: `schedule`) | Base Images + Dependency-Updates mit Validierung und Rollback | Linux |
 | **modules-backup-roundtrip-test.yml** | workflow_call (Caller: `pull_request`, `push`, `workflow_dispatch`) | Backup → Löschen → Restore → Prüfen eines Compose-Stacks als Release-Gate | Linux |
+| **modules-zizmor-scan.yml** | workflow_call (Caller: `pull_request`, `push`, `schedule`) | Sicherheitsprüfung von Workflows, Actions und `dependabot.yml` mit zentralen Regeln | Linux |
 | **docker-maintenance-dependabot.yml** | workflow_call (Caller: `pull_request`) | Dependabot-PRs nach grüner PR-CI mergen | Linux |
 | **modules-docker-base-image-monitor.yml** | workflow_call (Caller: `schedule`) | Digest-Überwachung, Release-Dispatch mit Bestätigung und Retries | Linux |
 | **sync-upstream.yml** | workflow_call | Fork-Sync (merge-upstream API) + Workspace-Merge | Linux |

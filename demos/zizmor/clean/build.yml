@@ -1,0 +1,32 @@
+# A workflow without a finding. It lies here and not in .github/workflows, so it never runs.
+name: Build
+
+on:
+  push:
+    branches: [main]
+
+# Everything a job does not name is off
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # The token is not left in .git/config, where later steps and artifacts could pick it up
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # A value goes through env, so the shell sees text and not a part of the script
+      - name: Build
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: echo "Building $BRANCH"

@@ -1,0 +1,21 @@
+# Finding: the image has no tag, so it can be another one tomorrow. Better: alpine:3.
+# The file lies here and not in .github/workflows, so it never runs.
+name: Image Without Tag
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Test
+        uses: docker://alpine
+        with:
+          args: echo "Testing"

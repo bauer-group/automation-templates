@@ -1,0 +1,24 @@
+# Finding: the title becomes a part of the script, so a quote in it changes what runs. Better:
+# pass it through env, as in ../clean/build.yml.
+# The file lies here and not in .github/workflows, so it never runs.
+name: Pasted Value
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: read
+
+jobs:
+  greet:
+    name: Greet
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Finding: the token stays in .git/config. Better: persist-credentials: false
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+
+      - name: Greet
+        run: echo "New issue ${{ github.event.issue.title }}"

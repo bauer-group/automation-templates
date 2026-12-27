@@ -1,0 +1,16 @@
+# The own exceptions of a repository. There this file is .github/zizmor.yml, and the scan finds
+# it without any input. Each entry says why; the summary of the run lists all of them.
+rules:
+  # One line of a file. After the file name: the line, and if needed the column
+  template-injection:
+    ignore:
+      - pasted-value.yml:24
+
+  # A whole file
+  excessive-permissions:
+    ignore:
+      - broad-permissions.yml
+
+  # A rule for the whole repository. The last resort: it also hides what comes later
+  unpinned-images:
+    disable: true

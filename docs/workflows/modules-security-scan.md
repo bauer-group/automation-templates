@@ -165,6 +165,7 @@ Callers whose token can list the commits keep running gitleaks-action exactly as
 
 - [Gitleaks is opt-in](../security/native-secret-scanning.md#gitleaks-is-opt-in) - when to enable it
 - [TruffleHog Secret Scan Module](./modules-trufflehog-scan.md) - verified-first secret scanning
+- [Workflow Security Scan](./modules-zizmor-scan.md) - security problems in the workflows themselves
 - [Secrets Reference](../secrets-reference.md#security-scanning)
 - [gitleaks-action](https://github.com/gitleaks/gitleaks-action) and the [gitleaks CLI](https://github.com/gitleaks/gitleaks)
 - [Reusable workflows: GITHUB_TOKEN permissions can only be downgraded](https://docs.github.com/en/actions/reference/workflows-and-actions/reusable-workflows)

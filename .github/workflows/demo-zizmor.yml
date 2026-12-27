@@ -1,0 +1,150 @@
+# Runs modules-zizmor-scan.yml with the files in demos/zizmor: once without a finding, once with
+# findings, and once with exceptions for them. Then it looks at the results from outside, and
+# shows that the check really fails when it should.
+#
+# As an example for an own workflow, take github/workflows/examples/zizmor-scan.
+name: "🔒 Demo zizmor"
+
+on:
+  push:
+    branches: [main, 'embedded/**']
+    paths: &paths
+      - '.github/workflows/demo-zizmor.yml'
+      - '.github/workflows/modules-zizmor-scan.yml'
+      - '.github/zizmor/**'
+      - 'demos/zizmor/**'
+      - 'tools/run_workflow_step.py'
+  pull_request:
+    paths: *paths
+  # Finds what changes outside of this repository: the download, runner images
+  schedule:
+    - cron: '30 3 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo-zizmor-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # As strict as possible, and still nothing to report
+  clean:
+    name: "✅ Clean"
+    permissions:
+      contents: read
+    uses: ./.github/workflows/modules-zizmor-scan.yml
+    with:
+      paths: demos/zizmor/clean/*.yml
+      fail-on: informational
+      min-confidence: low
+      artifact-name: demo-zizmor-clean
+
+  # Reports only. To see it red, remove fail-on
+  findings:
+    name: "⚠️ Findings"
+    permissions:
+      contents: read
+    uses: ./.github/workflows/modules-zizmor-scan.yml
+    with:
+      paths: demos/zizmor/findings/*.yml
+      fail-on: never
+      artifact-name: demo-zizmor-findings
+
+  # The same files with the default settings. Only the exceptions keep this job green
+  exceptions:
+    name: "📝 Exceptions"
+    permissions:
+      contents: read
+    uses: ./.github/workflows/modules-zizmor-scan.yml
+    with:
+      paths: demos/zizmor/findings/*.yml
+      config: demos/zizmor/exceptions.yml
+      artifact-name: demo-zizmor-exceptions
+
+  verify:
+    name: "🔍 Verify Results"
+    needs: [clean, findings, exceptions]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: "📥 Download Reports"
+        uses: actions/download-artifact@v8
+        with:
+          pattern: demo-zizmor-*
+          path: reports
+
+      - name: "🔍 Outputs and Reports"
+        shell: bash
+        env:
+          CLEAN: ${{ toJSON(needs.clean.outputs) }}
+          FINDINGS: ${{ toJSON(needs.findings.outputs) }}
+          EXCEPTIONS: ${{ toJSON(needs.exceptions.outputs) }}
+        run: |
+          set -euo pipefail
+          # check <name> <outputs> <expected outputs>
+          check() {
+            jq -e --argjson expected "$3" '. == $expected' <<< "$2" ||
+              { echo "::error title=Verify::outputs of $1: $(jq -c . <<< "$2")"; exit 1; }
+            # The report for code scanning has the same findings
+            jq -e --arg findings "$(jq -r .findings <<< "$2")" '.runs[0].results | length == ($findings | tonumber)' \
+              "reports/demo-zizmor-$1/zizmor.sarif" || { echo "::error title=Verify::SARIF file of $1"; exit 1; }
+          }
+          check clean "$CLEAN" '{"status": "passed", "findings": "0", "blocking": "0",
+            "high": "0", "medium": "0", "low": "0", "informational": "0"}'
+          check findings "$FINDINGS" '{"status": "findings", "findings": "4", "blocking": "0",
+            "high": "3", "medium": "0", "low": "1", "informational": "0"}'
+          check exceptions "$EXCEPTIONS" '{"status": "findings", "findings": "1", "blocking": "0",
+            "high": "0", "medium": "0", "low": "1", "informational": "0"}'
+
+  # The real step of the template, taken from its file. A step that does not fail, or fails for
+  # another reason, makes this job red.
+  expected-failures:
+    name: "❌ Expected Failures"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: "📥 Checkout Repository"
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: "🔧 Install zizmor and Define the Command scan"
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/zizmor-tools/.github" "$RUNNER_TEMP/bin"
+          cp -R .github/zizmor "$RUNNER_TEMP/zizmor-tools/.github/"
+          python3 -I "$RUNNER_TEMP/zizmor-tools/.github/zizmor/zizmor_gate.py" install
+          cat > "$RUNNER_TEMP/bin/scan" <<'SHELL'
+          #!/usr/bin/env bash
+          # scan <fail-on> <paths> <config> <message>
+          exec python3 -I tools/run_workflow_step.py .github/workflows/modules-zizmor-scan.yml scan scan \
+            --env "INPUT_FAIL_ON=$1" --env "INPUT_PATHS=$2" --env "INPUT_CONFIG=$3" --env INPUT_MIN_CONFIDENCE=medium \
+            --env INPUT_ONLINE_AUDITS=false --env INPUT_PERSONA=regular --env GH_TOKEN= --expect-failure "$4"
+          SHELL
+          chmod +x "$RUNNER_TEMP/bin/scan"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: "❌ Findings Block"
+        shell: bash
+        run: |
+          scan high 'demos/zizmor/findings/*.yml' '' 'status: blocked, findings: 4, blocking: 3,'
+
+      - name: "❌ A File That Cannot Be Read, Although Nothing May Block"
+        shell: bash
+        run: |
+          mkdir -p broken/.github/workflows
+          echo 'jobs: [' > broken/.github/workflows/build.yml
+          scan never $'demos/zizmor/clean/*.yml\nbroken' '' 'title=zizmor::.*invalid YAML syntax'
+
+      - name: "❌ Paths or Exceptions That Do Not Exist"
+        shell: bash
+        run: |
+          scan never 'demos/zizmor/typo/*.yml' '' 'title=zizmor::.*nothing matches it'
+          scan never 'demos/zizmor/clean/*.yml' typo.yml 'title=zizmor::.*this file does not exist'

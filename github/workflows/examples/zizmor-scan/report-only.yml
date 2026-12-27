@@ -1,0 +1,24 @@
+# To start with: shows every finding in the summary of the run, but none of them fails it.
+#
+# When nothing is listed as high any more, remove "with:" and "fail-on:". Then this file is
+# the same as basic.yml, and a new finding with severity high fails the run.
+name: 🔒 Workflow Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # Finds what changes outside of this repository, such as a new advisory for an action
+  schedule:
+    - cron: '20 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  workflow-security:
+    uses: bauer-group/automation-templates/.github/workflows/modules-zizmor-scan.yml@main
+    with:
+      # A file that cannot be read still fails the run: then nobody knows what is in it
+      fail-on: never

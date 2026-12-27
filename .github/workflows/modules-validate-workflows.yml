@@ -27,7 +27,7 @@ on:
           .github/workflows/*.yml
           .github/workflows/*.yaml
       # This repository lints itself with this default (workflow-validation.yml passes
-      # no version), so callers get exactly what was tested here. actionlint-update.yml
+      # no version), so callers get exactly what was tested here. linter-update.yml
       # opens an issue when a newer release exists; raise the default together with its
       # checksum in the install step, after fixing what the new release reports.
       # 1.7.12 does not know yet that macos-14 was retired on 2026-11-02, so retired
@@ -90,6 +90,8 @@ jobs:
     steps:
       - name: "📥 Checkout repository"
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: "🔧 Install actionlint"
         env:

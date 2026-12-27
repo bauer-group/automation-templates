@@ -56,6 +56,12 @@ github/workflows/examples/
 ├── security/               # Security workflow examples
 │   ├── automatic-release.yml
 │   └── manual-release.yml
+├── zizmor-scan/            # Security check of a repository's own workflows
+│   ├── README.md
+│   ├── basic.yml
+│   ├── report-only.yml
+│   ├── security-tab.yml
+│   └── config/zizmor.yml
 ├── project-templates/      # Complete project workflow templates
 │   └── nodejs-project.yml
 ├── docker/                 # Docker build examples
@@ -265,6 +271,16 @@ Security scanning and compliance workflows
 - `security/automatic-release.yml` - Secure automated releases
 - `security/manual-release.yml` - Manual release with security checks
 
+### Workflow Security Scan (`modules-zizmor-scan.yml`)
+Checks the workflows, actions and `dependabot.yml` of a repository with zizmor. The rules and the version are maintained in this repository, for all callers
+
+**Examples:**
+- `zizmor-scan/basic.yml` - The whole integration in one file. Only change the branch if yours is not `main`
+- `zizmor-scan/report-only.yml` - Shows the findings and fails nothing, to start with
+- `zizmor-scan/security-tab.yml` - Shows the findings under *Security > Code scanning* as well
+- `zizmor-scan/config/zizmor.yml` - Sample for the exceptions of a repository, `.github/zizmor.yml`
+- `zizmor-scan/README.md` - One command to add it to a repository
+
 ### Project Templates
 Complete workflow templates for specific project types
 
@@ -318,6 +334,9 @@ Most workflows support configuration through:
 - [.NET Desktop Build Documentation](../../../docs/workflows/dotnet-desktop-build.md)
 - [.NET Build Documentation](../../../docs/workflows/dotnet-build.md)
 - [Node.js Build Documentation](../../../docs/workflows/nodejs-build.md)
+
+### Security Documentation
+- [Workflow Security Scan Documentation](../../../docs/workflows/modules-zizmor-scan.md)
 
 ### Management & Notification Workflows
 - [Teams Notifications Documentation](../../../docs/workflows/teams-notifications.md)

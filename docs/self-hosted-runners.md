@@ -171,6 +171,7 @@ All reusable workflows support the `runs-on` parameter:
 | Workflow | Default Runner | Notes |
 |----------|----------------|-------|
 | `modules-security-scan.yml` | `ubuntu-latest` | Security tools |
+| [`modules-zizmor-scan.yml`](workflows/modules-zizmor-scan.md) | `ubuntu-latest` | Linux x86_64 or aarch64, `python3` |
 | `modules-license-compliance.yml` | `ubuntu-latest` | License scanning |
 | `modules-pr-validation.yml` | `ubuntu-latest` | PR checks |
 | `modules-semantic-release.yml` | `ubuntu-latest` | Release automation |

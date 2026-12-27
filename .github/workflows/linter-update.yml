@@ -1,0 +1,109 @@
+name: "🔄 Linter Update"
+
+# modules-validate-workflows.yml pins the actionlint release its callers get, and
+# .github/zizmor/release.json the zizmor release of modules-zizmor-scan.yml. This looks
+# for newer ones once a week and reports each in a single issue; see
+# tools/linter_update.py. It changes nothing itself: the new release may have findings,
+# and raising the version reaches every caller at once.
+#
+# Two jobs for each linter, because nobody has reviewed a new release yet: the first
+# runs it with a token that can only read, and the second, which may write issues, never
+# runs it and takes nothing from the first but a version and a number, which it validates.
+
+on:
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linter-update
+  cancel-in-progress: false
+
+jobs:
+  actionlint:
+    name: "🔍 Lint with a newer actionlint"
+    if: github.repository == 'bauer-group/automation-templates'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs: &lint-outputs
+      version: ${{ steps.fetch.outputs.version }}
+      findings: ${{ steps.lint.outputs.findings }}
+    env:
+      LINTER: actionlint
+    steps: &lint-steps
+      - name: "📥 Checkout Repository"
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: "🔄 Compare the version in use with the latest release"
+        id: fetch
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I tools/linter_update.py "$LINTER" fetch "$RUNNER_TEMP/linter-update"
+
+      # Runs the new release: no token here, and nothing may follow in this job.
+      - name: "🔍 Lint this repository"
+        id: lint
+        if: steps.fetch.outputs.version != ''
+        shell: bash
+        run: python3 -I tools/linter_update.py "$LINTER" lint "$RUNNER_TEMP/linter-update"
+
+  actionlint-report:
+    name: "📝 Open or update the actionlint issue"
+    needs: actionlint
+    if: needs.actionlint.outputs.version != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    env:
+      LINTER: actionlint
+      VERSION: ${{ needs.actionlint.outputs.version }}
+      FINDINGS: ${{ needs.actionlint.outputs.findings }}
+    steps: &report-steps
+      - name: "📥 Checkout Repository"
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: "📝 Report the release"
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: python3 -I tools/linter_update.py "$LINTER" report
+
+  zizmor:
+    name: "🔍 Lint with a newer zizmor"
+    if: github.repository == 'bauer-group/automation-templates'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs: *lint-outputs
+    env:
+      LINTER: zizmor
+    steps: *lint-steps
+
+  zizmor-report:
+    name: "📝 Open or update the zizmor issue"
+    needs: zizmor
+    if: needs.zizmor.outputs.version != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    env:
+      LINTER: zizmor
+      VERSION: ${{ needs.zizmor.outputs.version }}
+      FINDINGS: ${{ needs.zizmor.outputs.findings }}
+    steps: *report-steps

@@ -185,7 +185,7 @@ Nur nötig, wenn Dependabot **interne oder private** Base-Images aktualisieren s
 > nicht gemeldet werden). Die Workflows nehmen das Secret noch an, damit kein Aufrufer bricht,
 > lesen es aber nicht. Das Organization Secret kann gelöscht werden.
 
-> **Kein Secret nötig:** `modules-trufflehog-scan`, `modules-codeql` und `modules-dependency-review` benötigen **kein** zusätzliches Secret — sie laufen mit dem automatischen `GITHUB_TOKEN`. (TruffleHog verifiziert nur die *gefundenen* Credentials, es gibt keinen TruffleHog-Service-Key.)
+> **Kein Secret nötig:** `modules-trufflehog-scan`, `modules-zizmor-scan`, `modules-codeql` und `modules-dependency-review` benötigen **kein** zusätzliches Secret — sie laufen mit dem automatischen `GITHUB_TOKEN`. (TruffleHog verifiziert nur die *gefundenen* Credentials, es gibt keinen TruffleHog-Service-Key.)
 
 ### Notifications
 

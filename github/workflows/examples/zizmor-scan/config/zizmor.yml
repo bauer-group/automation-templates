@@ -1,0 +1,27 @@
+# Exceptions of this repository from the central rules. Copy this file to .github/zizmor.yml.
+# The scan finds it there without any input, and lists every entry in the summary of the run.
+#
+# Everything here is commented out: activate what you need, and say why. For a single place, a
+# comment next to it is better: "# zizmor: ignore[rule] reason".
+# Format: https://docs.zizmor.sh/configuration/
+rules:
+#   # One line of a file. Only the name of the file, no directory. After it the line, which has to
+#   # be corrected here when the file changes
+#   template-injection:
+#     ignore:
+#       - build.yml:24
+#
+#   # A whole file
+#   excessive-permissions:
+#     ignore:
+#       - release.yml
+#
+#   # A setting of a rule. The central one stays for everything that is not named here
+#   unpinned-uses:
+#     config:
+#       policies:
+#         "some-owner/*": hash-pin
+#
+#   # A rule for the whole repository. The last resort: it also hides what comes later
+#   dependabot-cooldown:
+#     disable: true

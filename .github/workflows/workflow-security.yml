@@ -1,0 +1,36 @@
+name: "🔒 Workflow Security"
+
+# The same check that other repositories copy from github/workflows/examples/zizmor-scan,
+# but strict: this repository runs in all of them, so every finding blocks, whatever its
+# severity. Fix it, or justify it where it is: "# zizmor: ignore[rule] reason".
+# Exceptions for the whole repository are in .github/zizmor.yml.
+
+on:
+  push:
+    branches: [main, 'embedded/**']
+  pull_request:
+  # Finds what changes outside of this repository, such as a new advisory for an action
+  schedule:
+    - cron: '40 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: workflow-security-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  workflow-security:
+    name: "🔒 Workflow Security"
+    permissions:
+      contents: read
+    uses: ./.github/workflows/modules-zizmor-scan.yml
+    with:
+      fail-on: informational
+      min-confidence: low
+      # zizmor finds .github by itself. The examples lie elsewhere and are copied by others
+      paths: |
+        .
+        github/workflows/examples/*/*.yml

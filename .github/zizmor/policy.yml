@@ -1,0 +1,21 @@
+# The rules of this organisation for zizmor, for every repository that calls
+# modules-zizmor-scan.yml with @main. A change here reaches all of them at once.
+# A repository adds its own exceptions in its .github/zizmor.yml; zizmor_gate.py
+# puts those over this file and lists them in the summary of the run.
+# Format: https://docs.zizmor.sh/configuration/
+rules:
+  # We pin actions of others to a version tag, not to a commit. ref-pin asks for any tag
+  # or branch: zizmor has no setting for "a tag, but no branch", so it does not report
+  # an action on @main or @master.
+  unpinned-uses:
+    config:
+      policies:
+        # Called with @main on purpose, so that a fix reaches every repository at once.
+        # The entry keeps that so if the one below ever becomes stricter.
+        "bauer-group/*": any
+        "*": ref-pin
+
+  # The templates are documented with "secrets: inherit". A called template only gets
+  # what it declares, and it lives in this organisation.
+  secrets-inherit:
+    disable: true
