@@ -147,7 +147,8 @@ runs:
     - name: 🛡️ SonarQube Scan
       id: scan
       if: steps.guard.outputs.executed == 'true'
-      uses: SonarSource/sonarqube-scan-action@v8
+      # The full version: v9 is also the name of a branch there, so it is not clear what runs
+      uses: SonarSource/sonarqube-scan-action@v9.0.0
       env:
         # SONAR_HOST_URL is exported via GITHUB_ENV for server / explicit URL;
         # for cloud it stays unset so the scanner targets SonarQube Cloud.
