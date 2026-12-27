@@ -16,6 +16,11 @@ on:
   schedule:
     - cron: '0 4 * * 0'
   workflow_dispatch:
+    inputs:
+      attest:
+        description: 'Create attestations as well. They stay in a public log for ever'
+        type: boolean
+        default: false
 
 concurrency:
   group: demo-firmware-release-${{ github.ref }}
@@ -95,9 +100,8 @@ jobs:
     uses: ./.github/workflows/firmware-release.yml
     with:
       tag: ${{ needs.draft.outputs.tag }}
-      # An attestation of a public repository stays in a public log for ever. To rehearse it once a week as well:
-      # attest: ${{ github.event_name == 'schedule' }}
-      attest: false
+      # An attestation of a public repository stays in a public log for ever. So not at each push, but once a week
+      attest: ${{ github.event_name == 'schedule' || inputs.attest == true }}
 
   # What a developer does after a failed upload: run the job again
   repeat:

@@ -139,8 +139,9 @@ The summary of the job shows the command with the right names.
 * A private repository needs GitHub Enterprise Cloud for it.
 * It says nothing to the device. That a device takes only your updates is the job of the signature of the firmware.
 
-**Not proven yet:** no firmware has such a statement, our rehearsal does not create one. We tried the command with a program
-of another project whose statement also comes from a shared workflow: it fails without `--signer-repo` and passes with it.
+Our rehearsal creates and checks such a statement once a week. **Not proven yet:** the command above for another repository.
+We tried it with a program of another project whose statement also comes from a shared workflow: it fails without
+`--signer-repo` and passes with it.
 
 ## Read a Crash Report
 

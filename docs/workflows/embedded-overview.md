@@ -268,7 +268,7 @@ from the code, from unit tests, or from the documentation of the makers.
 | Examples | The files in `github/workflows/examples/` as they are. A tool compares their inputs and permissions with the templates |
 | Default branch | What happens only there: writing the caches and the numbers for *Change to main* (measured on a branch that was allowed to write them), the weekly runs |
 | Release | A public release, an immutable release, and semantic-release from the commit to the attached files. An upload that GitHub interrupted. The rehearsal uses drafts, the rest ran against a stand-in for `gh`. Signed firmware got only as far as a `dry-run` |
-| Proof of origin | No firmware has one. The command that checks it was tried with a program of another project |
+| Proof of origin | One for the firmware of another repository. The rehearsal creates its own once a week. The command that checks it was tried with a program of another project |
 | Signing | A key from the secret of an environment, and an environment with approvals or other rules. The demos make a new key in each run and pass it on. Signing for a public key that is a file: the ESP32 demo only builds with one, Zephyr was not tried |
 | Runners | A self-hosted runner |
 | Boards | Every command that flashes, the example `hardware-test.yml` and its variants, a device that refuses a wrong signature, an update over the air. For ESP32 also the [test on your desk](esp32-build.md#simulation) |
