@@ -9,8 +9,11 @@
 Copy a file to `.github/workflows/` of your repository. The examples build an ESP-IDF or a PlatformIO project; for another
 one, call [its template](../../../../docs/workflows/embedded-overview.md) instead. The release job stays the same.
 
-No run of ours has used one of these files as it is, see
+We tried `tag-release.yml` and `semantic-release.yml` once in a private repository, on 2026-12-27. What nobody has tried:
 [What Is Not Proven](../../../../docs/workflows/embedded-overview.md#what-is-not-proven).
+
+These files do not sign. How to combine them with a signed build:
+[Signed Firmware in a Release](../../../../docs/workflows/firmware-release.md#signed-firmware-in-a-release).
 
 Inputs, attached files and error messages: [Firmware Release](../../../../docs/workflows/firmware-release.md)
 

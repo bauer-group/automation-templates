@@ -208,6 +208,10 @@ Commit `firmware.pub.pem`. Never commit `firmware.pem`: keep a copy offline, in 
 
 Create an environment, for example `firmware-release`, under *Settings → Environments* **before the first run**. GitHub creates a missing one without any protection. Limit it to your release branch and your tags, add a reviewer if you want to approve each release, and store the content of `firmware.pem` in it as the secret `FIRMWARE_SIGNING_KEY_PEM`.
 
+> **A limit to tags alone does not protect the key.** Everybody with write access can push a tag such as `v9.9.9` with a changed workflow, and that workflow gets the secret. So also add a rule under *Settings → Rules* that limits who may create the tags `v*`, or add a reviewer to the environment. A release branch needs its protection for the same reason.
+
+Each key needs its own environment, for example `firmware-release-esp32` and `firmware-release-zephyr`, because the secret has the same name for both.
+
 ### 3. Call the Template
 
 ```yaml
@@ -220,7 +224,7 @@ Create an environment, for example `firmware-release`, under *Settings → Envir
       FIRMWARE_SIGNING_KEY_PEM: ${{ secrets.FIRMWARE_SIGNING_KEY_PEM }}
 ```
 
-The line under `secrets:` is needed although the key is in the environment: without it, the key is empty in the template. If you pass it this way, GitHub takes the value of the environment ([documentation](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows#using-inputs-and-secrets-in-a-reusable-workflow)). **Not proven by us**, see [below](#what-is-proven).
+The line under `secrets:` is needed although the key is in the environment: without it, the key is empty in the template. If you pass it this way, GitHub takes the value of the environment ([documentation](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows#using-inputs-and-secrets-in-a-reusable-workflow)). `secrets: inherit` works as well, but hands over all your secrets.
 
 Only a **release build** is signed: a run on a tag, or with the input `version`. A pull request never is. Its artifact has another name, `unsigned-firmware-…`, so that no release can contain it by accident. The bootloader in it already has your public key.
 
@@ -258,7 +262,7 @@ A new key needs a new bootloader, and an update does not replace the bootloader.
 | MCUboot starts the signed image for a new device | Checked in Renode in every run of the demo |
 | MCUboot does not start an application with another signature | Checked in Renode in every run of the demo |
 | An update that arrives over the air | **Not proven by us.** It depends on your application |
-| A key from the secret of an environment | **Not proven by us.** The demo makes a new key in each run and passes it on. The way above is the one that GitHub documents |
+| A key from the secret of an environment that allows only certain tags or branches | Tried on 2026-12-27 in a private repository: a tag is signed, a pull request does not get the key, a wrong or empty key stops the run. Our CI does not repeat it: the demo makes a new key in each run. **Not proven by us:** an environment with a reviewer |
 
 What else nobody has tried: [What Is Not Proven](embedded-overview.md#what-is-not-proven).
 

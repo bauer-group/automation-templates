@@ -27,6 +27,8 @@ page. In the tables, **E** is ESP32, **S** STM32, **P** PlatformIO, **Z** Zephyr
 | 🔐 Sign | Signs release builds, if the build and all tests you asked for are green. Only with `signing-public-key`; ESP32 and Zephyr |
 | ✅ Firmware Gate | Green only if everything you asked for was done and is fine |
 
+A job that is not needed is skipped. GitHub then shows its name as `🔐 Sign (${{ matrix.id }})`, which is no error.
+
 A run needs `permissions: contents: read` and, without signing, no secret.
 
 The version of the compiler or framework is always in **your** repository, never in the template. An update of the template
@@ -164,8 +166,8 @@ into a release by mistake. How to make a key: [ESP32](esp32-build.md#signing), [
 ```
 
 Search a file by its `role`, not by its name. `offset` is the flash address; it is `null` if the file has its own addresses
-or is not flashed. `signing.state` is `none` (the device checks no signature), `unsigned` (waits for the job Sign), `dev`
-(the device accepts a key that is not secret) or `signed`. The release workflow refuses `unsigned` and `dev`.
+or is not flashed. `signing.state` is `none` (the device checks no signature), `unsigned` (the job Sign signs
+it in a release build), `dev` (the device accepts a key that is not secret) or `signed`. The release workflow refuses `unsigned` and `dev`.
 
 ## Size Budget
 
@@ -202,6 +204,9 @@ In the rules of your branch, require only the check of the gate:
 <your job id or name> / ✅ Firmware Gate
 ```
 
+Give each firmware workflow in the repository its own job id, for example `stm32` and `zephyr`. Otherwise their checks have the
+same name. A file with two calls has two gates; require both.
+
 The names of the build jobs change with your chips and presets, the name of the gate does not. The gate also fails if a job
 you asked for did not run.
 
@@ -210,9 +215,12 @@ the check stays pending for ever.
 
 ## Pull Requests and Forks
 
-Pull requests, also from forks, run completely: they need no secret, never sign, and read the caches without writing to
-them. [Not tried yet.](#what-is-not-proven) Use `pull_request`, **never** `pull_request_target`: that would run foreign code
-with the rights of your repository.
+Pull requests run completely: they need no secret, never sign, and read the caches without writing to them. That holds for
+forks, too, but [we have not tried one](#what-is-not-proven). In a private repository, GitHub starts no workflow for a fork
+until you allow it in the settings. Use `pull_request`, **never** `pull_request_target`: that would run foreign code with the
+rights of your repository.
+
+With a merge queue, add `merge_group:` under `on:`. Without it, the required check never reports and the queue waits.
 
 `pre-build-command`, CMake files and tests are code of the pull request. On GitHub's runners this is harmless.
 
@@ -258,18 +266,20 @@ template, on a runner with the board connected: [`hardware-test.yml`](../../gith
 ## What Is Not Proven
 
 *Tested* and *proven* on these pages mean: a [demo](../../demos/README.md) showed it on a runner of GitHub, in this
-repository, after a push. Everything in this list has **not** been tried, as of 2026-12-26. What the pages say about it comes
-from the code, from unit tests, or from the documentation of the makers.
+repository, after a push. On 2026-12-27 we also called the templates once from a private repository: with the files of
+`github/workflows/examples/`, adapted to its folders and environments and with the release jobs from
+[Signed Firmware in a Release](firmware-release.md#signed-firmware-in-a-release), on `main`, for pull requests and on tags, up
+to published releases. Our CI does not repeat that. Everything in this list has **not** been tried, as of 2026-12-27.
+What the pages say about it comes from the code, from unit tests, or from the documentation of the makers.
 
 | Topic | Not tried |
 | --- | --- |
-| Events | A run for a pull request, also from a fork, or in a merge queue. A run on a tag: the demos pass the `version` instead |
-| Callers | A call from another repository, public or private |
-| Examples | The files in `github/workflows/examples/` as they are. A tool compares their inputs and permissions with the templates |
-| Default branch | What happens only there: writing the caches and the numbers for *Change to main* (measured on a branch that was allowed to write them), the weekly runs |
-| Release | A public release, an immutable release, and semantic-release from the commit to the attached files. An upload that GitHub interrupted. The rehearsal uses drafts, the rest ran against a stand-in for `gh`. Signed firmware got only as far as a `dry-run` |
-| Proof of origin | One for the firmware of another repository. The rehearsal creates its own once a week. The command that checks it was tried with a program of another project |
-| Signing | A key from the secret of an environment, and an environment with approvals or other rules. The demos make a new key in each run and pass it on. Signing for a public key that is a file: the ESP32 demo only builds with one, Zephyr was not tried |
+| Events | A pull request from a fork, and a merge queue |
+| Callers | A call from another public repository |
+| Weekly runs | Those of the four build demos. The one of the release rehearsal ran |
+| Release | An upload that GitHub interrupted, and a tag that moved after the release. Both only ran against a stand-in for `gh` |
+| Proof of origin | One for the firmware of another public repository |
+| Signing | An environment with a reviewer or a waiting time |
 | Runners | A self-hosted runner |
 | Boards | Every command that flashes, the example `hardware-test.yml` and its variants, a device that refuses a wrong signature, an update over the air. For ESP32 also the [test on your desk](esp32-build.md#simulation) |
 | ESP32 | Other chips than ESP32-C3, S3 and C6 (C5: once), ESP-IDF v5.4 and v6.0, the start of a factory image with a P-384 key |

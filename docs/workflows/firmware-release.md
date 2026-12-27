@@ -41,7 +41,8 @@ jobs:
       tag: ${{ github.ref_name }}
 ```
 
-GitHub needs all three permissions even with `attest: false`, because the workflow declares them.
+GitHub needs all three permissions even with `attest: false`, because the workflow declares them. If one is missing, the run
+ends at once with *Startup failure*: no job, no log, no check. Only the page of the run in the browser names the reason.
 
 ## Which Way Fits?
 
@@ -54,6 +55,35 @@ GitHub needs all three permissions even with `attest: false`, because the workfl
 | Immutable releases | Not possible: the files come after the publication | Possible: the files come before it |
 
 Why the build comes before the publication: [Release Ordering](release-ordering.md#firmware).
+
+## Signed Firmware in a Release
+
+**With a tag:** add this job to the workflow that signs, for example
+[`full.yml`](../../github/workflows/examples/esp32-build/full.yml) for ESP32 or
+[`mcuboot-signed.yml`](../../github/workflows/examples/zephyr-build/mcuboot-signed.yml) for Zephyr. These also run on `main` and
+for pull requests, so the job needs its `if:`.
+
+```yaml
+  publish:
+    needs: release                 # the job that signs: "release" for ESP32, "firmware" for Zephyr
+    if: github.ref_type == 'tag'
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    uses: bauer-group/automation-templates/.github/workflows/firmware-release.yml@main
+    with:
+      tag: ${{ github.ref_name }}
+```
+
+**With semantic-release:** give the job `firmware` of
+[`semantic-release.yml`](../../github/workflows/examples/firmware-release/semantic-release.yml) the inputs of the signed build
+(`configs`, `signing-public-key`, `signing-environment`), the line under `secrets:`, **and your tests** (`host-tests`,
+`simulation-tests`). Allow the branch `main` in the environment, because this run is not on a tag.
+
+> **The tag of semantic-release starts no other workflow.** GitHub does not do that for a tag that a workflow pushed with its
+> own token. A signed build in another file that waits for `tags: ['v*']` never runs, and the release has only the files of
+> its own run. It does not wait for tests in another workflow either.
 
 ## Inputs
 
@@ -139,9 +169,11 @@ The summary of the job shows the command with the right names.
 * A private repository needs GitHub Enterprise Cloud for it.
 * It says nothing to the device. That a device takes only your updates is the job of the signature of the firmware.
 
-Our rehearsal creates and checks such a statement once a week. **Not proven yet:** the command above for another repository.
-We tried it with a program of another project whose statement also comes from a shared workflow: it fails without
-`--signer-repo` and passes with it.
+For a changed file the command ends with `HTTP 404: Not Found`: there is no statement for this content. `SHA256SUMS` has none
+either; check the files themselves. Each repetition of the job adds one more statement for the same files, which does no harm.
+
+Our rehearsal creates and checks such a statement once a week. On 2026-12-27 we checked the files of five releases of a private
+repository: each passes with `--signer-repo` and fails without it. **Not proven yet:** another public repository.
 
 ## Read a Crash Report
 
@@ -167,6 +199,7 @@ public already.
 
 | Message | Cause | What to do |
 | --- | --- | --- |
+| *Startup failure*, no job at all. The page of the run says `… is requesting …, but is only allowed …` | The calling job does not grant all three permissions | Copy the block `permissions:` from the [Quick Start](#quick-start) |
 | `No artifact of this run matches …` | The build is in another run, the job does not wait for it, or the firmware is not signed yet | Build in the same workflow and add `needs:` |
 | `… has no firmware.json` | The pattern also matches an artifact of something else | Set `artifact-pattern` to the output of the build |
 | `… has the version 1.3.0, the release 1.4.0` | The build got another version | Pass the same version to both |
@@ -189,5 +222,8 @@ public already.
 * [`firmware-release.test.sh`](../../.github/workflows/tests/firmware-release.test.sh) runs the steps that check and publish
   the release against a stand-in for `gh`, with all states of the table above and an upload that breaks off.
 
-**Not proven yet:** a public release, a run on a tag, and the way with semantic-release. The rehearsal uses drafts, and the
-public states only ran against the stand-in. The complete list: [What Is Not Proven](embedded-overview.md#what-is-not-proven).
+The rehearsal uses drafts. Tried once by hand, on 2026-12-27 in a private repository: published releases from a tag and with
+semantic-release, signed and unsigned, an immutable release from a tag, and the repetition of the job on a published release,
+with the same files and with others. **Not proven yet:** an upload that GitHub interrupts, and a tag that moved after the
+release; both only ran against the stand-in. The complete list:
+[What Is Not Proven](embedded-overview.md#what-is-not-proven).
