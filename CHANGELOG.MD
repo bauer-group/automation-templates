@@ -4,6 +4,13 @@ All notable changes to this project are documented here. This file is maintained
 automatically by [semantic-release](https://github.com/semantic-release/semantic-release)
 on every release to `main`.
 
+## [12.0.1](https://github.com/bauer-group/automation-templates/compare/v12.0.0...v12.0.1) (2026-12-27)
+
+### 🐛 Bug Fixes
+
+* **examples:** ran the host tests before an esp32 release ([4512d4f](https://github.com/bauer-group/automation-templates/commit/4512d4fd5c47360ea11e6c3302a9110af493aca1))
+* **firmware:** corrected misleading words in the summaries ([e73697b](https://github.com/bauer-group/automation-templates/commit/e73697bfc574fb4547ce84b6ffdadb5d63e87b91))
+
 ## [12.0.0](https://github.com/bauer-group/automation-templates/compare/v11.16.4...v12.0.0) (2026-12-27)
 
 ### ⚠ BREAKING CHANGES
