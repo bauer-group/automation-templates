@@ -4,6 +4,19 @@ All notable changes to this project are documented here. This file is maintained
 automatically by [semantic-release](https://github.com/semantic-release/semantic-release)
 on every release to `main`.
 
+## [12.2.0](https://github.com/bauer-group/automation-templates/compare/v12.1.0...v12.2.0) (2026-12-27)
+
+### 🚀 Features
+
+* **security:** added a central scan for GitHub workflows ([23c551f](https://github.com/bauer-group/automation-templates/commit/23c551f219a76d78e13a4278659ad57475db1c12))
+
+### 🐛 Bug Fixes
+
+* **examples:** gave each job only the permissions it needs ([e3fe5cb](https://github.com/bauer-group/automation-templates/commit/e3fe5cba55cfbc386582479456531687ffec9084))
+* **security:** limited tokens and permissions in the templates ([d66e238](https://github.com/bauer-group/automation-templates/commit/d66e2386f053bfef19004890d080080ee880c955))
+* **security:** reported a scan without online checks as incomplete ([fde05bc](https://github.com/bauer-group/automation-templates/commit/fde05bc4708b25ece258dbc79273296e80f4d91a))
+* **security:** scanned the whole git history with TruffleHog ([250fd02](https://github.com/bauer-group/automation-templates/commit/250fd02a8af06eb619409640dad393ce25d68b0b))
+
 ## [12.1.0](https://github.com/bauer-group/automation-templates/compare/v12.0.1...v12.1.0) (2026-12-27)
 
 ### 🚀 Features
