@@ -233,10 +233,16 @@ KEY_OPTION = "CONFIG_BOOT_SIGNATURE_KEY_FILE"
 # With these modes MCUboot always checks the image that it starts, and does not read CONFIG_BOOT_VALIDATE_SLOT0
 # (loader.c of MCUboot in Zephyr 4.4.3 and 4.5.1). In all others that option decides.
 MODES_THAT_ALWAYS_CHECK = ("CONFIG_BOOT_DIRECT_XIP", "CONFIG_BOOT_RAM_LOAD")
+# With these options MCUboot trusts what the device stores, also when the image still contains a compiled key
+KEYS_OF_THE_DEVICE = ("CONFIG_BOOT_HW_KEY", "CONFIG_BOOT_BUILTIN_KEY")
 
 
 def check_key_use(config: Dict[str, str]) -> None:
     """The right key in the bootloader is worth nothing if the bootloader does not use it."""
+    for option in KEYS_OF_THE_DEVICE:
+        if config.get(option) == "y":
+            raise Failure("The bootloader takes its key from the device and not from signing-public-key. "
+                          f"Remove {option} from sysbuild/mcuboot.conf of the application.", "Bootloader")
     needed = {"CONFIG_BOOT_SIGNATURE_TYPE_ECDSA_P256": "does not check a signature with the key of signing-public-key"}
     if not any(config.get(mode) == "y" for mode in MODES_THAT_ALWAYS_CHECK):
         needed["CONFIG_BOOT_VALIDATE_SLOT0"] = "does not check the signature of the application at each start"

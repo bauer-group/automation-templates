@@ -372,6 +372,8 @@ def signing_key_use(place):
     # These modes always check, and the option changes nothing there. Zephyr 4.4 turns it off for the ESP32
     for mode in ("CONFIG_BOOT_DIRECT_XIP", "CONFIG_BOOT_RAM_LOAD"):
         equal((mode, run(f"{unchecked}{mode}=y\n")), (mode, "unsigned"))
+    for option in ("CONFIG_BOOT_HW_KEY", "CONFIG_BOOT_BUILTIN_KEY"):
+        run(f"{KEY_USE}{option}=y\n", 1, f"takes its key from the device and not from signing-public-key. Remove {option} from")
 
 
 @case("zephyr-signing: signing parameters that the signing job cannot repeat are refused")
