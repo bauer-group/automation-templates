@@ -1,5 +1,5 @@
 <!-- AUTO-GENERATED FILE. DO NOT EDIT. Edit docs/README.template.MD instead. -->
-<!-- Generated on 2026-12-27 11:24:16 UTC -->
+<!-- Generated on 2026-12-27 19:26:40 UTC -->
 
 # BAUER GROUP - Automation Templates
 
@@ -142,6 +142,7 @@ jobs:
 │   │   ├── teams-notification/   # Teams notification configurations
 │   │   └── commitlint.config.mjs  # Commit linting rules
 │   ├── firmware/              # 📟 Shared tool of the firmware templates
+│   ├── zizmor/                # 🔒 Rules, version and tool of the workflow security scan
 │   └── workflows/             # 🚀 Reusable Workflows
 │       ├── automatic-release.yml      # Automated release management
 │       ├── claude-code.yml            # Claude Code AI assistant
@@ -178,6 +179,7 @@ jobs:
 │       ├── modules-auto-maintenance.yml # Base images + dependency updates with rollback
 │       ├── modules-backup-roundtrip-test.yml # Backup round trip of a compose stack
 │       ├── modules-docker-base-image-monitor.yml # Rebuild when a floating base image tag moves
+│       ├── modules-zizmor-scan.yml    # Security scan of workflows and actions (zizmor)
 │       └── modules-*.yml              # Additional module workflows
 ├── github/                    # 🛠️ Repository Management Tools
 │   ├── branch-protect/           # Branch protection automation
@@ -218,8 +220,9 @@ jobs:
 │           ├── shopware5-build/      # Shopware 5 plugin examples
 │           ├── stm32-build/          # STM32 firmware examples
 │           ├── teams-notification/   # Teams notification examples
-│           └── zephyr-build/         # Zephyr firmware examples
-├── demos/                     # 📟 Firmware projects that test the firmware templates
+│           ├── zephyr-build/         # Zephyr firmware examples
+│           └── zizmor-scan/          # Workflow security scan callers
+├── demos/                     # 📟 Projects that test the firmware templates and the workflow security scan
 ├── docs/                      # 📚 Comprehensive Documentation
 │   ├── workflows/                # Workflow documentation
 │   │   ├── claude-code.md            # Claude Code AI assistant
@@ -237,6 +240,7 @@ jobs:
 │   │   ├── modules-validate-compose.md # Compose validation
 │   │   ├── modules-validate-dockerfile.md # Dockerfile validation (Hadolint)
 │   │   ├── modules-validate-shellscript.md # Shell validation
+│   │   ├── modules-zizmor-scan.md    # Workflow security scan (zizmor)
 │   │   ├── nodejs-build.md           # Node.js build system
 │   │   ├── php-build.md              # PHP build system
 │   │   ├── python-build.md           # Python build system
@@ -1007,6 +1011,7 @@ gh auth status --show-token
 
 #### 🔍 Validation Modules
 
+- [🔒 **Workflow Security Scan**](docs/workflows/modules-zizmor-scan.md) - Security check of workflows, actions and `dependabot.yml` with zizmor: one file per repository, rules and version maintained here for all
 - [🧪 **Backup Round-Trip Test**](docs/workflows/modules-backup-roundtrip-test.md) - Backup, delete, restore and verify real data of a compose stack before release, per compose variant (local, Traefik, Coolify), after an upgrade from the previous release, from an off-site S3 copy on a new host and for every job of a multi-job configuration
 - [🔍 **Docker Base Image Monitor**](docs/workflows/modules-docker-base-image-monitor.md) - Base image digest drift detection; digests stored once the release succeeded, failed releases retried, [operator recovery](docs/workflows/modules-docker-base-image-monitor.md#operator-recovery)
 - [🐳 **Dockerfile Validation**](docs/workflows/modules-validate-dockerfile.md) - Dockerfile linting with Hadolint
@@ -1096,6 +1101,7 @@ gh auth status --show-token
 - [🔔 **Teams Examples**](github/workflows/examples/teams-notification/) - Teams notification examples
 - [🧹 **Cleanup Examples**](github/workflows/examples/repository-cleanup/) - Repository maintenance examples
 - [🔒 **Security Examples**](github/workflows/examples/security/) - Security workflow examples
+- [🔒 **Workflow Security Scan Examples**](github/workflows/examples/zizmor-scan/) - One file to copy, report only, Security tab, exceptions
 - [🚀 **Release Examples**](github/workflows/examples/release/) - Release workflow examples
 
 ## 📞 Support & Community
@@ -1131,5 +1137,5 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ---
 
-*Generated on 2026-12-27 11:24:16 UTC from [docs/README.template.MD](docs/README.template.MD)*
+*Generated on 2026-12-27 19:26:40 UTC from [docs/README.template.MD](docs/README.template.MD)*
 
