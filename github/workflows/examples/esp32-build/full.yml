@@ -51,6 +51,9 @@ jobs:
       configs: '["release"]'
       project-path: firmware
       project-name: gateway
+      # On a tag the job "development" does not run, so the tests have to run here. Elsewhere they run there, and
+      # only one of the two calls may have them
+      host-tests: ${{ github.ref_type == 'tag' && 'host_test' || '' }}
       simulation-tests: test_boot.py
       size-budget: APP=90%
       signing-public-key: keys/firmware.pub.pem
