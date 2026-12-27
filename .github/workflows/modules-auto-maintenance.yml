@@ -121,6 +121,8 @@ jobs:
       - name: "📥 Checkout repository"
         uses: actions/checkout@v7
         with:
+          # The update commit is pushed from this checkout.
+          persist-credentials: true
           token: ${{ secrets.MAINTENANCE_TOKEN || secrets.PAT_READWRITE_ORGANISATION || github.token }}
           fetch-depth: 0
 

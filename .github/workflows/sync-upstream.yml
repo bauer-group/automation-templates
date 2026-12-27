@@ -310,6 +310,8 @@ jobs:
       - name: "📥 Checkout ${{ inputs.integrate-into }}"
         uses: actions/checkout@v7
         with:
+          # The mirror branch is fetched and the merge is pushed from this checkout.
+          persist-credentials: true
           ref: ${{ inputs.integrate-into }}
           fetch-depth: 0
           token: ${{ secrets.PAT_READWRITE_ORGANISATION || github.token }}

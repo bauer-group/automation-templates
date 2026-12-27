@@ -99,6 +99,9 @@ jobs:
     steps:
       - name: 🚀 Checkout Repository
         uses: actions/checkout@v7
+        with:
+          # Autobuild runs the caller's build, which may use git, e.g. for submodules.
+          persist-credentials: true
 
       - name: 🔧 Initialize CodeQL
         uses: github/codeql-action/init@v4

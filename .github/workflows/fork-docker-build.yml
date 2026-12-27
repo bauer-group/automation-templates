@@ -158,6 +158,8 @@ jobs:
     steps:
       - name: "📥 Checkout Repository"
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       # Same step, same list and same reasoning as docker-build.yml. It has to run
       # here because a caller cannot inject a step into this job, and everything

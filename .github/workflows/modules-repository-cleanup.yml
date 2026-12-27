@@ -187,6 +187,8 @@ jobs:
     steps:
       - name: 🔄 Checkout Repository
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       
       - name: 🔍 Validate Configuration
         id: validation
@@ -358,6 +360,8 @@ jobs:
     steps:
       - name: 🔄 Checkout Repository
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       
       - name: 🧹 Execute Repository Cleanup
         id: cleanup-action

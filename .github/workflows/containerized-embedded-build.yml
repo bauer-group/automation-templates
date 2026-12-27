@@ -223,6 +223,8 @@ jobs:
       - name: 📥 Checkout
         uses: actions/checkout@v7
         with:
+          # build-command of the caller runs on the host and may use git with this token
+          persist-credentials: true
           fetch-depth: ${{ inputs.checkout-fetch-depth }}
           submodules: ${{ inputs.checkout-submodules }}
 
@@ -317,6 +319,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 1
+          persist-credentials: false
 
       - name: 📊 Aggregate summary
         shell: bash

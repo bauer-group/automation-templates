@@ -34,8 +34,9 @@ version: 2
 #     password: ${{secrets.DEPENDABOT_GHCR_TOKEN}}
 
 updates:
-  # Docker base image updates
-  - package-ecosystem: "docker"
+  # Docker base image updates. Without a cooldown on purpose: a new base image often brings
+  # security fixes, and Dependabot does not recognise it as a security update.
+  - package-ecosystem: "docker"  # zizmor: ignore[dependabot-cooldown] fixes in base images must not wait
     directory: "/"
     # Uncomment together with the `registries:` block above when the base image
     # is an internal or private package.

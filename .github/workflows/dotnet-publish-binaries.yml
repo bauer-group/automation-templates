@@ -354,6 +354,8 @@ jobs:
       - name: 📥 Checkout
         uses: actions/checkout@v7
         with:
+          # MSBuild targets of the caller may use git with this token
+          persist-credentials: true
           ref: ${{ steps.resolve.outputs.checkout-ref }}
           fetch-depth: 1
           lfs: true

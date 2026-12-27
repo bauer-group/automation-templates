@@ -389,7 +389,7 @@ runs:
         ACCEPT_EULA: ${{ inputs.accept-eula }}
         WIX_EXTENSIONS: ${{ inputs.wix-extensions }}
         MODE: ${{ steps.authoring.outputs.mode }}
-      run: |
+      run: | # zizmor: ignore[github-env] a fixed path below HOME
         set -euo pipefail
 
         MAJOR="${WIX_VERSION%%.*}"

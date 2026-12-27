@@ -104,6 +104,8 @@ jobs:
     steps:
       - name: 🚀 Checkout Repository
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: 📋 Prepare Environment File
         id: env-prep

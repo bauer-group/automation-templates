@@ -58,9 +58,7 @@ on:
         type: string
         default: 'ubuntu-latest'
 
-permissions:
-  contents: write
-  pull-requests: write
+permissions: {}
 
 jobs:
   # Generate SECURITY.MD using the security-generate action
@@ -71,6 +69,8 @@ jobs:
     # inputs.runs-on is empty on push, pull_request and workflow_dispatch,
     # which then fall back to ubuntu-latest.
     runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on || 'ubuntu-latest' }}
+    permissions:
+      contents: write # Push the generated security policy
     outputs:
       should_run: ${{ steps.should-run.outputs.should_run }}
       template_found: ${{ steps.prerequisites.outputs.template_found }}
@@ -85,6 +85,8 @@ jobs:
       - name: 🚀 Checkout Repository
         uses: actions/checkout@v7
         with:
+          # SECURITY.MD is pushed from this checkout.
+          persist-credentials: true
           token: ${{ secrets.GITHUB_TOKEN }}
           fetch-depth: 0
           fetch-tags: true
@@ -309,10 +311,14 @@ jobs:
     # validate.
     if: needs.generate-security-policy.outputs.should_run == 'true' && needs.generate-security-policy.outputs.template_found == 'true'
     runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on || 'ubuntu-latest' }}
+    permissions:
+      contents: read
     
     steps:
       - name: 🚀 Checkout Repository
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: 🔍 Validate Security Policy Structure
         run: |

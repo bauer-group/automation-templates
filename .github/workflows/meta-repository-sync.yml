@@ -134,6 +134,8 @@ jobs:
       - name: 📥 Checkout Repository
         uses: actions/checkout@v7
         with:
+          # Submodules are fetched and the result is pushed from this checkout.
+          persist-credentials: true
           # SECURITY: Always use github.token for write operations (checkout, commit, push)
           # GITHUB_PAT is only used for reading private repos from organization
           token: ${{ github.token }}

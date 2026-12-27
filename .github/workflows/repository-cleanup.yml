@@ -75,18 +75,15 @@ on:
         required: false
         default: false
 
-# Required permissions for repository cleanup
-permissions:
-  contents: write
-  issues: write
-  pull-requests: write
-  actions: write
+permissions: {}
 
 jobs:
   # Input validation and safety checks
   validate-inputs:
     name: 🔍 Validate Cleanup Configuration
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     
     outputs:
       proceed-with-cleanup: ${{ steps.validation.outputs.proceed }}
@@ -104,6 +101,8 @@ jobs:
     steps:
       - name: 🔄 Checkout Repository
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       
       - name: 🔍 Validate User Confirmation
         id: validation
@@ -419,6 +418,12 @@ jobs:
     name: 🧹 Execute Repository Cleanup
     needs: validate-inputs
     if: needs.validate-inputs.outputs.proceed-with-cleanup == 'true'
+    # The called jobs set no permissions of their own and run with exactly these.
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+      actions: write
     uses: ./.github/workflows/modules-repository-cleanup.yml
     
     with:
@@ -492,6 +497,7 @@ jobs:
     needs: [validate-inputs, execute-repository-cleanup]
     if: always() && needs.validate-inputs.outputs.proceed-with-cleanup == 'true'
     runs-on: ubuntu-latest
+    permissions: {}
     
     steps:
       - name: 📊 Generate Comprehensive Summary

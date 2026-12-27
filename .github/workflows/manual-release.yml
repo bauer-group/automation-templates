@@ -54,19 +54,15 @@ on:
         default: false
         type: boolean
 
-permissions:
-  contents: write
-  pull-requests: write
-  issues: write
-  actions: read
-  security-events: write
-  packages: write
+permissions: {}
 
 jobs:
   # Input validation and preparation
   validate-inputs:
     name: Validate Release Inputs
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     outputs:
       calculated-version: ${{ steps.version.outputs.calculated-version }}
       current-version: ${{ steps.version.outputs.current-version }}
@@ -75,6 +71,7 @@ jobs:
       - name: 🚀 Checkout Repository
         uses: actions/checkout@v7
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: 🏷️ Calculate Target Version
@@ -154,6 +151,10 @@ jobs:
     name: Security Analysis
     if: inputs.skip-security-scan != true
     needs: validate-inputs
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
     uses: ./.github/workflows/modules-security-scan.yml
     with:
       scan-engine: 'gitleaks'
@@ -166,6 +167,9 @@ jobs:
     name: License Compliance
     if: inputs.skip-license-check != true
     needs: validate-inputs
+    permissions:
+      contents: read
+      actions: read
     uses: ./.github/workflows/modules-license-compliance.yml
     with:
       fail-on-forbidden: false
@@ -180,6 +184,8 @@ jobs:
     needs: [validate-inputs, security-scan, license-compliance]
     if: always() && needs.validate-inputs.result == 'success' && (needs.security-scan.result == 'success' || needs.security-scan.result == 'skipped') && (needs.license-compliance.result == 'success' || needs.license-compliance.result == 'skipped')
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # Push the release commit and tag, create the release
     outputs:
       release-created: 'true'
       version: ${{ needs.validate-inputs.outputs.calculated-version }}
@@ -190,6 +196,8 @@ jobs:
       - name: 🚀 Checkout Repository
         uses: actions/checkout@v7
         with:
+          # The release commit and its tag are pushed from this checkout.
+          persist-credentials: true
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
 
@@ -292,6 +300,10 @@ jobs:
     name: Generate Release Artifacts
     if: needs.create-release.result == 'success'
     needs: [validate-inputs, create-release]
+    permissions:
+      contents: write
+      packages: write
+      actions: read
     uses: ./.github/workflows/modules-artifact-generation.yml
     with:
       artifact-types: ${{ inputs.artifact-types }}
@@ -305,6 +317,7 @@ jobs:
     if: always()
     needs: [validate-inputs, security-scan, license-compliance, create-release, generate-artifacts]
     runs-on: ubuntu-latest
+    permissions: {}
     
     steps:
       - name: 📊 Generate Release Summary

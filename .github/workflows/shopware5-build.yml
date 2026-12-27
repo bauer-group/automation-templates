@@ -220,6 +220,8 @@ jobs:
       - name: 📥 Checkout Repository
         uses: actions/checkout@v7
         with:
+          # Create Git Tag and Commit pushes the tag; the commands of the caller may use git too
+          persist-credentials: true
           fetch-depth: 0
 
       - name: 🔍 Detect Plugin System & Structure
@@ -938,6 +940,7 @@ jobs:
       - name: 🚀 Create GitHub Release
         id: release
         if: inputs.create-github-release && steps.check-tag.outputs.exists != 'true'
+        # zizmor: ignore[superfluous-actions] its output id is what the output release-created is made of
         uses: ncipollo/release-action@v1
         with:
           artifacts: /tmp/${{ steps.zip.outputs.filename }}

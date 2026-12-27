@@ -87,7 +87,7 @@ runs:
       shell: bash
       env:
         INPUT_TRUFFLEHOG_VERSION: ${{ inputs.trufflehog-version }}
-      run: |
+      run: | # zizmor: ignore[github-env] a fixed path below HOME
         # From the GitHub release, verified against its checksums file.
         bash "$GITHUB_ACTION_PATH/../docker-build/install-tool.sh" trufflehog "$HOME/.local/bin" "$INPUT_TRUFFLEHOG_VERSION"
         echo "$HOME/.local/bin" >> "$GITHUB_PATH"

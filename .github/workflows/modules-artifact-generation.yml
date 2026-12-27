@@ -76,6 +76,8 @@ jobs:
       - name: 🚀 Checkout Repository
         uses: actions/checkout@v7
         with:
+          # build-command is the caller's and may use git, e.g. for submodules.
+          persist-credentials: true
           token: ${{ secrets.GITHUB_TOKEN }}
           fetch-depth: 0
 

@@ -119,6 +119,8 @@ jobs:
     steps:
       - name: 🚀 Checkout Repository
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       # A list input is a JSON array of strings, or plain text separated by newlines
       # or commas. It is passed on with one entry per line. Anything else stops the

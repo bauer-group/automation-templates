@@ -120,7 +120,7 @@ runs:
       env:
         INPUT_INSTALL_DEPENDENCIES: ${{ inputs.install-dependencies }}
         INPUT_PARALLEL_JOBS: ${{ inputs.parallel-jobs }}
-      run: |
+      run: | # zizmor: ignore[github-env] random delimiter, so the input stays one value
         echo "🔧 Setting up build environment..."
         
         # Install basic build tools

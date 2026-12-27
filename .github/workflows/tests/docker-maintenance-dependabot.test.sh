@@ -298,7 +298,7 @@ static_has   "self filter matches the job name"  'SELF_JOB_NAME: Docker Maintena
 static_has   "job name is what the filter uses"  '    name: Docker Maintenance'
 static_has   "module filter matches this file"   "contains(\"/.github/workflows/$(basename "$WORKFLOW_FILE")@\")"
 # Only Dependabot's PRs, and only events Dependabot raised.
-static_line  "job runs for Dependabot's PRs and events only" "    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.actor == 'dependabot[bot]'"
+static_line  "job runs for Dependabot's PRs and events only" "    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.actor == 'dependabot[bot]' # zizmor: ignore[bot-conditions]"
 # fetch-metadata's own author and signature checks stay on.
 static_lacks "fetch-metadata verification is not skipped" 'skip-verification|skip-commit-verification'
 # The job runs with a write token: nothing from the PR is checked out or run.
@@ -316,7 +316,7 @@ static_line  "the checkout runs only after a merge into the default branch" "   
 # shellcheck disable=SC2016 # literal workflow text
 static_line  "the checkout is the merge commit"  '          ref: ${{ steps.merge.outputs.merge-commit }}'
 static_line  "the checkout is shallow"           "          fetch-depth: 1"
-static_lacks "the checkout keeps its credentials for the notes push" 'persist-credentials'
+static_line  "the checkout keeps its credentials for the notes push" '          persist-credentials: true'
 static_lacks "nothing is cloned or switched to"  'git (clone|checkout|switch)|submodules:|lfs:'
 # shellcheck disable=SC2016 # literal workflow text
 if [ "$(grep -c 'git fetch' "$WORKFLOW_FILE")" -eq 1 ] && grep -qF 'git fetch --quiet --no-tags origin "+$NOTES_REF:$NOTES_REF"' "$WORKFLOW_FILE"; then

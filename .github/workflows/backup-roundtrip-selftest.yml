@@ -63,6 +63,8 @@ jobs:
     steps:
       - name: "📥 Checkout Repository"
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: "🧪 Create Backup and Pull Images"
         shell: bash
@@ -80,6 +82,8 @@ jobs:
     steps:
       - name: "📥 Checkout Repository"
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: "🧪 Upgrade Checks Against the Real Compose"
         shell: bash

@@ -75,7 +75,7 @@ jobs:
       static-analysis-exclude: |
         Core/**
       # As an expression, because actionlint takes 'false' for a boolean
-      submodules: ${{ 'false' }}
+      submodules: ${{ 'false' }} # zizmor: ignore[obfuscation] see above
       artifact-retention-days: 1
       runs-on: '["ubuntu-24.04"]'
       timeout-minutes: 20

@@ -96,6 +96,7 @@ jobs:
       - name: 🚀 Checkout Repository
         uses: actions/checkout@v7
         with:
+          persist-credentials: false
           token: ${{ secrets.token || secrets.GITHUB_TOKEN }}
       
       - name: 📋 Get Issue/PR Details
@@ -319,7 +320,8 @@ jobs:
 
       - name: 🤖 Install Copilot CLI
         if: env.HAS_EXTERNAL_AI_KEY != 'true'
-        run: npm install -g @github/copilot
+        # A tool for the runner, not a dependency: there is no lockfile to install from.
+        run: npm install -g @github/copilot # zizmor: ignore[adhoc-packages]
 
       # Runs unless an external OpenAI key is configured, in which case the step below
       # handles it. The previous condition - `!custom-prompt || !contains(model, 'gpt')` -

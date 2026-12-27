@@ -127,6 +127,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: 🛡️ Run Security Scan
         uses: bauer-group/automation-templates/.github/actions/gitleaks-scan@main
@@ -150,6 +151,8 @@ jobs:
       - name: 🔍 Checkout Code
         uses: actions/checkout@v7
         with:
+          # Makefile, configure and tests of the caller may use git with this token
+          persist-credentials: true
           fetch-depth: 0
 
       - name: 📋 Workflow Information
@@ -292,6 +295,8 @@ jobs:
       - name: 🔍 Checkout Code
         uses: actions/checkout@v7
         with:
+          # Makefile, configure and tests of the caller may use git with this token
+          persist-credentials: true
           fetch-depth: 0
 
       - name: 📦 Install Dependencies
