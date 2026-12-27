@@ -28,15 +28,17 @@ on:
         required: false
         type: string
 
-permissions:
-  contents: write
-  packages: write
-  security-events: write
+permissions: {}
 
 jobs:
   publish:
     name: Build, Sign & Publish
     uses: bauer-group/automation-templates/.github/workflows/dotnet-publish-library.yml@main
+    # What the template requests; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: write
+      packages: write
+      security-events: write
     with:
       project-path: 'src/MyLibrary/MyLibrary.csproj'
       dotnet-version: '10.0.x'

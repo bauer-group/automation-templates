@@ -44,15 +44,7 @@ on:
         type: boolean
         default: false
 
-permissions:
-  contents: write
-  issues: write
-  pull-requests: write
-  packages: write
-  security-events: write
-  attestations: write
-  id-token: write
-  actions: read
+permissions: {}
 
 jobs:
   # ============================================
@@ -62,6 +54,10 @@ jobs:
   validate-compose:
     name: 🔍 Validate Docker Compose
     uses: bauer-group/automation-templates/.github/workflows/modules-validate-compose.yml@main
+    # What the template requests; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      packages: read
     with:
       compose-file: 'docker-compose.local.yml'
       env-file: '.env.example'
@@ -69,6 +65,8 @@ jobs:
   validate-scripts:
     name: 🔍 Validate Shell Scripts
     uses: bauer-group/automation-templates/.github/workflows/modules-validate-shellscript.yml@main
+    permissions:
+      contents: read
     with:
       scan-directory: '.'
       severity: 'error'
@@ -130,6 +128,10 @@ jobs:
       needs.validate-scripts.result == 'success' &&
       needs.backup-roundtrip.result == 'success'
     uses: bauer-group/automation-templates/.github/workflows/modules-semantic-release.yml@main
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
     with:
       target-branch: 'main'
       # Release the commit this run validated and round-tripped - the image
@@ -153,6 +155,13 @@ jobs:
     needs: release
     if: needs.release.outputs.release-created == 'true'
     uses: bauer-group/automation-templates/.github/workflows/docker-build.yml@main
+    permissions:
+      contents: write
+      packages: write
+      security-events: write
+      attestations: write
+      id-token: write
+      actions: read
     with:
       publish-to: 'ghcr'
       ghcr-image-name: 'acme/cs-app/app'
@@ -170,6 +179,13 @@ jobs:
     needs: release
     if: needs.release.outputs.release-created == 'true'
     uses: bauer-group/automation-templates/.github/workflows/docker-build.yml@main
+    permissions:
+      contents: write
+      packages: write
+      security-events: write
+      attestations: write
+      id-token: write
+      actions: read
     with:
       publish-to: 'ghcr'
       ghcr-image-name: 'acme/cs-app/app-backup'

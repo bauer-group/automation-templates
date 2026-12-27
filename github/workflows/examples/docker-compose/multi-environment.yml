@@ -23,11 +23,7 @@ on:
         type: boolean
         default: false
 
-permissions:
-  contents: write
-  issues: write
-  pull-requests: write
-  packages: read # Required by modules-validate-compose to check internal/private images
+permissions: {}
 
 jobs:
   # ---------------------------------------------------------------------------
@@ -35,6 +31,10 @@ jobs:
   # ---------------------------------------------------------------------------
   validate-base:
     uses: bauer-group/automation-templates/.github/workflows/modules-validate-compose.yml@main
+    # What the template requests; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      packages: read # Check internal/private images
     with:
       compose-file: 'docker-compose.yml'
       env-template: |
@@ -49,6 +49,9 @@ jobs:
   # ---------------------------------------------------------------------------
   validate-dev:
     uses: bauer-group/automation-templates/.github/workflows/modules-validate-compose.yml@main
+    permissions:
+      contents: read
+      packages: read
     with:
       compose-files: '["docker-compose.yml", "docker-compose.dev.yml"]'
       env-template: |
@@ -64,6 +67,9 @@ jobs:
   # ---------------------------------------------------------------------------
   validate-prod:
     uses: bauer-group/automation-templates/.github/workflows/modules-validate-compose.yml@main
+    permissions:
+      contents: read
+      packages: read
     with:
       compose-files: '["docker-compose.yml", "docker-compose.prod.yml"]'
       validate-services: '["app", "db", "redis", "nginx"]'
@@ -83,6 +89,8 @@ jobs:
   # ---------------------------------------------------------------------------
   validate-scripts:
     uses: bauer-group/automation-templates/.github/workflows/modules-validate-shellscript.yml@main
+    permissions:
+      contents: read
     with:
       scan-paths: '["scripts/", "bin/", "docker/"]'
       severity: 'warning'
@@ -99,6 +107,10 @@ jobs:
       needs.validate-prod.result == 'success' &&
       needs.validate-scripts.result == 'success'
     uses: bauer-group/automation-templates/.github/workflows/modules-semantic-release.yml@main
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
     with:
       target-branch: 'main'
       force-release: ${{ inputs.force-release || false }}

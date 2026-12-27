@@ -10,10 +10,15 @@ on:
   pull_request:
     branches: [ main ]
 
+permissions: {}
+
 jobs:
   build:
     name: 🔨 Build & Test
     uses: bauer-group/automation-templates/.github/workflows/makefile-build.yml@main
+    # What the template requests; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
     with:
       # Basic configuration
       config-file: 'default'

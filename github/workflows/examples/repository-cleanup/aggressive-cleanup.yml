@@ -48,18 +48,15 @@ on:
         required: false
         default: false
 
-# Required permissions for aggressive cleanup
-permissions:
-  contents: write
-  issues: write
-  pull-requests: write
-  actions: write
+permissions: {}
 
 jobs:
   # Comprehensive pre-cleanup safety validation
   safety-validation:
     name: 🛡️ Safety Validation & Warnings
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     
     outputs:
       proceed-with-cleanup: ${{ steps.safety-check.outputs.proceed }}
@@ -68,6 +65,8 @@ jobs:
     steps:
       - name: 🔄 Checkout Repository
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       
       - name: 🛡️ Safety Confirmation Check
         id: safety-check
@@ -171,6 +170,7 @@ jobs:
     needs: safety-validation
     if: needs.safety-validation.outputs.proceed-with-cleanup == 'true'
     runs-on: ubuntu-latest
+    permissions: {}
     
     steps:
       - name: 💾 Backup Status Check
@@ -203,6 +203,12 @@ jobs:
     needs: [safety-validation, backup-reminder]
     if: needs.safety-validation.outputs.proceed-with-cleanup == 'true'
     uses: bauer-group/automation-templates/.github/workflows/modules-repository-cleanup.yml@main
+    # What the template requests; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+      actions: write
     
     with:
       # Repository configuration
@@ -269,6 +275,7 @@ jobs:
     needs: [safety-validation, backup-reminder, aggressive-cleanup]
     if: always() && needs.safety-validation.outputs.proceed-with-cleanup == 'true'
     runs-on: ubuntu-latest
+    permissions: {}
     
     steps:
       - name: 📊 Analyze Aggressive Cleanup Impact

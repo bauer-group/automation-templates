@@ -39,17 +39,16 @@ on:
         type: boolean
         default: false
 
-permissions:
-  contents: write
-  packages: write   # for GitHub Packages (tool path)
-  issues: write
-  pull-requests: write
-  security-events: write
+permissions: {}
 
 jobs:
   validate:
     name: Build & Test
     uses: bauer-group/automation-templates/.github/workflows/dotnet-build.yml@main
+    # What the template requests; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       project-path: 'MyApp.slnx'
       dotnet-version: '10.0.x'
@@ -63,6 +62,10 @@ jobs:
       github.event_name == 'push' && github.ref == 'refs/heads/main' ||
       github.event_name == 'workflow_dispatch'
     uses: bauer-group/automation-templates/.github/workflows/modules-semantic-release.yml@main
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
     with:
       target-branch: 'main'
       force-release: ${{ inputs.force-release || false }}
@@ -81,6 +84,10 @@ jobs:
     needs: release
     if: needs.release.outputs.release-created == 'true'
     uses: bauer-group/automation-templates/.github/workflows/dotnet-publish-library.yml@main
+    permissions:
+      contents: write
+      packages: write # for GitHub Packages
+      security-events: write
     with:
       project-path: 'src/MyApp.CLI/MyApp.CLI.csproj'
       release-version: ${{ needs.release.outputs.version }}
@@ -114,6 +121,8 @@ jobs:
     needs: release
     if: needs.release.outputs.release-created == 'true'
     uses: bauer-group/automation-templates/.github/workflows/dotnet-publish-binaries.yml@main
+    permissions:
+      contents: write
     with:
       project-path: 'src/MyApp.CLI/MyApp.CLI.csproj'
       assembly-name: 'myapp'

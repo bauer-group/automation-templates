@@ -15,10 +15,15 @@ env:
   KBUILD_VERBOSE: 1
   MODULE_NAME: "my_module"
 
+permissions: {}
+
 jobs:
   build-module:
     name: 🐧 Build Kernel Module
     uses: bauer-group/automation-templates/.github/workflows/makefile-build.yml@main
+    # What the template requests; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
     with:
       # Use kernel module configuration
       config-file: 'kernel-module'
@@ -59,10 +64,14 @@ jobs:
             ubuntu_version: "ubuntu-26.04"
     
     runs-on: ${{ matrix.ubuntu_version }}
+    permissions:
+      contents: read
     
     steps:
       - name: 🔍 Checkout Code
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       
       # The runner runs an azure kernel, so $(uname -r) does not name the installed
       # headers. The module's Makefile has to take KDIR from the environment:
@@ -101,10 +110,14 @@ jobs:
   security-check:
     name: 🛡️ Security & Compliance
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     
     steps:
       - name: 🔍 Checkout Code
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       
       - name: 🛡️ Security Scan
         uses: bauer-group/automation-templates/.github/actions/gitleaks-scan@main
@@ -131,11 +144,15 @@ jobs:
     name: 🧪 Module Load Test
     needs: build-module
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     
     steps:
       - name: 🔍 Checkout Code
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       
       - name: 🔨 Build Module
         uses: bauer-group/automation-templates/.github/actions/makefile-build@main
@@ -169,11 +186,15 @@ jobs:
     name: 📚 Generate Documentation
     needs: build-module
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     if: github.ref == 'refs/heads/main'
     
     steps:
       - name: 🔍 Checkout Code
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       
       - name: 📚 Generate Module Documentation
         run: |

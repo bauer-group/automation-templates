@@ -11,7 +11,9 @@
 
 name: Comprehensive Teams Notifications
 
-on:
+# workflow_run: the job only reports the run. It checks out the default branch, uses nothing
+# from that run and has read access only.
+on: # zizmor: ignore[dangerous-triggers]
   # All workflow events
   workflow_run:
     # The workflows to report on, by name. Not "*" and not this workflow: it would
@@ -83,6 +85,8 @@ jobs:
     steps:
       - name: 📥 Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: 📊 Calculate Performance Metrics
         id: metrics
@@ -195,6 +199,8 @@ jobs:
     steps:
       - name: 📥 Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: 🏷️ Analyze Issue Priority
         id: priority
@@ -264,6 +270,8 @@ jobs:
     steps:
       - name: 📥 Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: 📊 Analyze PR Changes
         id: changes
@@ -356,6 +364,8 @@ jobs:
     steps:
       - name: 📥 Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: 🔔 Test Notification
         uses: bauer-group/automation-templates/.github/actions/teams-notification@main

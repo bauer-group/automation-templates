@@ -38,18 +38,18 @@ on:
         required: false
         default: true
 
-# Permissions for scheduled maintenance
-permissions:
-  contents: write
-  issues: write
-  pull-requests: write
-  actions: write
+permissions: {}
 
 jobs:
   # Pre-maintenance system check
   pre-maintenance-check:
     name: 🔍 Pre-Maintenance System Check
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+      actions: read
     
     outputs:
       maintenance-approved: ${{ steps.system-check.outputs.approved }}
@@ -59,6 +59,8 @@ jobs:
     steps:
       - name: 🔄 Checkout Repository
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       
       - name: ⚙️ Configure Maintenance Parameters
         id: config
@@ -188,6 +190,12 @@ jobs:
     needs: pre-maintenance-check
     if: needs.pre-maintenance-check.outputs.maintenance-approved == 'true'
     uses: bauer-group/automation-templates/.github/workflows/modules-repository-cleanup.yml@main
+    # What the template requests; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+      actions: write
     
     with:
       # Every setting is given below. The profile only names the run in the report;
@@ -263,6 +271,7 @@ jobs:
     needs: [pre-maintenance-check, execute-maintenance]
     if: always() && needs.pre-maintenance-check.outputs.maintenance-approved == 'true'
     runs-on: ubuntu-latest
+    permissions: {}
     
     steps:
       - name: 📊 Generate Maintenance Report

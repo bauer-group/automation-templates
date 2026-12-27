@@ -17,10 +17,15 @@ env:
   # Global build settings
   CTEST_OUTPUT_ON_FAILURE: 1
 
+permissions: {}
+
 jobs:
   matrix-build:
     name: 🌐 Build on ${{ matrix.os }} with ${{ matrix.compiler }}
     uses: bauer-group/automation-templates/.github/workflows/makefile-build.yml@main
+    # What the template requests; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -122,6 +127,8 @@ jobs:
   comprehensive-build:
     name: 🔨 Comprehensive Build
     uses: bauer-group/automation-templates/.github/workflows/makefile-build.yml@main
+    permissions:
+      contents: read
     with:
       config-file: 'autotools'
       
@@ -144,10 +151,14 @@ jobs:
     name: ⚡ Performance Test
     needs: matrix-build
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     
     steps:
       - name: 🔍 Checkout Code
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       
       - name: ⚡ Benchmark Build
         uses: bauer-group/automation-templates/.github/actions/makefile-build@main
@@ -181,10 +192,14 @@ jobs:
             platform: linux/arm/v7
     
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     
     steps:
       - name: 🔍 Checkout Code
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       
       - name: 🔧 Set up QEMU
         uses: docker/setup-qemu-action@v4
@@ -229,10 +244,14 @@ jobs:
   compatibility-test:
     name: 🔄 Compatibility Test
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     
     steps:
       - name: 🔍 Checkout Code
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       
       - name: 🔄 Test with Different Make Versions
         run: |

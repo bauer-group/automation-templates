@@ -11,9 +11,14 @@ env:
   TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
   TURBO_TEAM: ${{ vars.TURBO_TEAM }}
 
+permissions: {}
+
 jobs:
   detect-changes:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       packages: ${{ steps.filter.outputs.packages }}
       apps: ${{ steps.filter.outputs.apps }}
@@ -22,6 +27,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          # paths-filter fetches the commit to compare with from here.
+          persist-credentials: true
       
       - name: Path Filter
         uses: dorny/paths-filter@v3
@@ -90,11 +98,16 @@ jobs:
     needs: build-monorepo
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # push the version branch and the release tags
+      pull-requests: write
     
     steps:
       - name: Checkout
         uses: actions/checkout@v7
         with:
+          # changesets pushes the version branch and the tags from here.
+          persist-credentials: true
           fetch-depth: 0
       
       - name: Setup Node.js
@@ -143,10 +156,14 @@ jobs:
             deploy: docker
     
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       
       - name: Download Artifacts
         uses: actions/download-artifact@v8
@@ -166,10 +183,14 @@ jobs:
     needs: deploy-apps
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       
       - name: Setup Node.js
         uses: actions/setup-node@v6

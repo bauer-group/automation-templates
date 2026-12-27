@@ -18,6 +18,8 @@ env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}/nextjs-app
 
+permissions: {}
+
 jobs:
   build-and-test:
     # Pushing the built image to ghcr.io needs `packages: write`. Both repository
@@ -74,10 +76,14 @@ jobs:
   analyze:
     needs: build-and-test
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       
       - name: Setup Node.js
         uses: actions/setup-node@v6
@@ -101,6 +107,7 @@ jobs:
     needs: build-and-test
     if: github.ref == 'refs/heads/staging'
     runs-on: ubuntu-latest
+    permissions: {}
     environment: staging
     
     steps:
@@ -117,11 +124,16 @@ jobs:
     needs: build-and-test
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
     environment: production
     
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       
       - name: Login to Container Registry
         uses: docker/login-action@v4

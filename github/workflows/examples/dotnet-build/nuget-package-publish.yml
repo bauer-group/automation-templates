@@ -14,6 +14,8 @@ on:
         type: boolean
         default: false
 
+permissions: {}
+
 jobs:
   build-package:
     permissions:
@@ -56,6 +58,9 @@ jobs:
   publish-github-packages:
     needs: build-package
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     
     steps:
       - name: Download Package
@@ -72,7 +77,8 @@ jobs:
       - name: Publish to GitHub Packages
         env:
           SECRET_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
+        # GitHub Packages has no Trusted Publishing; the job token expires with the job.
+        run: | # zizmor: ignore[use-trusted-publishing]
           dotnet nuget push packages/*.nupkg \
             --api-key "$SECRET_GITHUB_TOKEN" \
             --source https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json \
@@ -81,10 +87,14 @@ jobs:
   create-release:
     needs: [build-package, publish-github-packages]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       
       - name: Download Artifacts
         uses: actions/download-artifact@v8
@@ -93,7 +103,9 @@ jobs:
           path: packages
       
       - name: Create Release
-        uses: softprops/action-gh-release@v3
+        # The action also adds to a release that exists already, e.g. when the job runs again;
+        # `gh release create` would fail then.
+        uses: softprops/action-gh-release@v3 # zizmor: ignore[superfluous-actions]
         with:
           files: packages/*
           generate_release_notes: true

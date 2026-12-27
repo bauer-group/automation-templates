@@ -10,9 +10,14 @@ on:
     types: [ published ]
   workflow_dispatch:
 
+permissions: {}
+
 jobs:
   create-msix:
     uses: bauer-group/automation-templates/.github/workflows/dotnet-desktop-build.yml@main
+    # What the template requests; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
     with:
       # Build Configuration
       dotnet-version: '8.0.x'
@@ -47,6 +52,7 @@ jobs:
   deploy-to-store:
     needs: create-msix
     runs-on: windows-latest
+    permissions: {}
     if: github.event_name == 'release'
     
     steps:

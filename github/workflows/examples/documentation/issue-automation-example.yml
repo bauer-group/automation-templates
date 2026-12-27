@@ -14,16 +14,18 @@ on:
   pull_request:
     types: [labeled]
 
-permissions:
-  contents: read        # the module checks out the label configuration
-  issues: write
-  pull-requests: write
+permissions: {}
 
 jobs:
   # Basic automation using the module
   auto-handle-labels:
     name: Auto-handle Based on Labels
     uses: bauer-group/automation-templates/.github/workflows/modules-issue-automation.yml@main
+    # What the template requests; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read # the module checks out the label configuration
+      issues: write
+      pull-requests: write
     with:
       label-config-path: '.github/config/issues/label-actions.yml'
       dry-run: false
@@ -34,6 +36,8 @@ jobs:
     name: Handle Support Issues
     if: contains(github.event.issue.labels.*.name, 'support')
     runs-on: ubuntu-latest
+    permissions:
+      issues: write
     timeout-minutes: 10
     steps:
       - name: Post Support Message
@@ -54,6 +58,8 @@ jobs:
     name: Handle Feature Requests
     if: contains(github.event.issue.labels.*.name, 'feature')
     runs-on: ubuntu-latest
+    permissions:
+      issues: write
     timeout-minutes: 10
     steps:
       - name: Thank and Close Feature Request

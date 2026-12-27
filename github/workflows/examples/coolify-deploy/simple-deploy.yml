@@ -30,10 +30,13 @@ on:
   # Allow manual deployment
   workflow_dispatch:
 
+permissions: {}
+
 jobs:
   deploy:
     name: Deploy
     uses: bauer-group/automation-templates/.github/workflows/coolify-deploy.yml@main
+    permissions: {}
     with:
       coolify-url: 'https://coolify.example.com'
       app-uuid: 'your-app-uuid-here'

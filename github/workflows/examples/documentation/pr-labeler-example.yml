@@ -9,9 +9,7 @@ on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
 
-permissions:
-  contents: read
-  pull-requests: write
+permissions: {}
 
 jobs:
   # Basic labeling using GitHub's labeler action
@@ -19,6 +17,9 @@ jobs:
     name: 📁 File-based Labels
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
     timeout-minutes: 10
     steps:
       - uses: actions/labeler@v6
@@ -31,6 +32,10 @@ jobs:
   advanced-triage:
     name: 🎯 Advanced Triage
     uses: bauer-group/automation-templates/.github/workflows/modules-pr-labeler.yml@main
+    # What the template requests; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       config-path: '.github/config/pr-labeler/path-labels.yml'
       sync-labels: true
@@ -46,6 +51,9 @@ jobs:
     name: 🎨 Custom Labels
     needs: [basic-labeler, advanced-triage]
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
     timeout-minutes: 10
     if: github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository
     steps:
@@ -94,6 +102,9 @@ jobs:
     name: 📢 Notify
     needs: [advanced-triage]
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
     timeout-minutes: 10
     if: always() && github.event.pull_request.head.repo.full_name == github.repository
     steps:

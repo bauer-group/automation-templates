@@ -26,10 +26,7 @@ on:
       - 'Directory.Build.props'
   workflow_dispatch:
 
-permissions:
-  contents: write
-  packages: write
-  security-events: write
+permissions: {}
 
 jobs:
   # ===========================================================================
@@ -39,6 +36,11 @@ jobs:
     name: Validate (PR)
     if: github.event_name == 'pull_request'
     uses: bauer-group/automation-templates/.github/workflows/dotnet-publish-library.yml@main
+    # What the template requests; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: write
+      packages: write
+      security-events: write
     with:
       project-path: 'src/MyDesktopLib/MyDesktopLib.csproj'
       dotnet-version: '8.0.x,9.0.x'
@@ -67,6 +69,10 @@ jobs:
     name: Publish (Release)
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     uses: bauer-group/automation-templates/.github/workflows/dotnet-publish-library.yml@main
+    permissions:
+      contents: write
+      packages: write
+      security-events: write
     with:
       project-path: 'src/MyDesktopLib/MyDesktopLib.csproj'
       dotnet-version: '8.0.x,9.0.x'

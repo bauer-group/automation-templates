@@ -41,18 +41,14 @@ on:
         required: false
         default: false
 
-# Permissions required for repository cleanup
-permissions:
-  contents: write
-  issues: write
-  pull-requests: write
-  actions: write
+permissions: {}
 
 jobs:
   # Pre-cleanup validation
   validate-inputs:
     name: 🔍 Validate Cleanup Request
     runs-on: ubuntu-latest
+    permissions: {}
     
     outputs:
       proceed-with-cleanup: ${{ steps.validation.outputs.proceed }}
@@ -107,6 +103,12 @@ jobs:
     needs: validate-inputs
     if: needs.validate-inputs.outputs.proceed-with-cleanup == 'true'
     uses: bauer-group/automation-templates/.github/workflows/modules-repository-cleanup.yml@main
+    # What the template requests; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+      actions: write
     
     with:
       # Repository configuration
@@ -161,6 +163,7 @@ jobs:
     needs: [validate-inputs, conservative-cleanup]
     if: always() && needs.validate-inputs.outputs.proceed-with-cleanup == 'true'
     runs-on: ubuntu-latest
+    permissions: {}
     
     steps:
       - name: 📊 Analyze Cleanup Results

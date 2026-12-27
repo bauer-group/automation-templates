@@ -7,6 +7,8 @@ on:
     tags:
       - 'v*'
 
+permissions: {}
+
 jobs:
   validate:
     uses: bauer-group/automation-templates/.github/workflows/php-build.yml@main
@@ -47,8 +49,12 @@ jobs:
   publish:
     needs: test-matrix
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
@@ -70,7 +76,9 @@ jobs:
           composer archive --format=tar --file=package
       
       - name: Upload to GitHub Release
-        uses: softprops/action-gh-release@v3
+        # The action also adds to a release that exists already, e.g. when the job runs again;
+        # `gh release create` would fail then.
+        uses: softprops/action-gh-release@v3 # zizmor: ignore[superfluous-actions]
         with:
           files: |
             package.zip

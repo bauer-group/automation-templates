@@ -15,10 +15,15 @@ env:
   CMAKE_BUILD_PARALLEL_LEVEL: 4
   CTEST_OUTPUT_ON_FAILURE: 1
 
+permissions: {}
+
 jobs:
   build-and-test:
     name: 🔨 CMake Build & Test
     uses: bauer-group/automation-templates/.github/workflows/makefile-build.yml@main
+    # What the template requests; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
     with:
       # Use CMake-specific configuration
       config-file: 'cmake-makefile'
@@ -63,10 +68,14 @@ jobs:
             enable_profiling: true
     
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     
     steps:
       - name: 🔍 Checkout Code
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       
       - name: 🔨 Build ${{ matrix.build_type }}
         uses: bauer-group/automation-templates/.github/actions/makefile-build@main
@@ -91,11 +100,15 @@ jobs:
     name: 📦 Create Package
     needs: build-and-test
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     if: github.ref == 'refs/heads/main'
     
     steps:
       - name: 🔍 Checkout Code
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       
       - name: 📦 Create Packages
         uses: bauer-group/automation-templates/.github/actions/makefile-build@main
@@ -123,10 +136,14 @@ jobs:
   windows-build:
     name: 🪟 Windows Build
     runs-on: windows-latest
+    permissions:
+      contents: read
     
     steps:
       - name: 🔍 Checkout Code
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       
       - name: 🔧 Setup MSVC
         uses: microsoft/setup-msbuild@v2

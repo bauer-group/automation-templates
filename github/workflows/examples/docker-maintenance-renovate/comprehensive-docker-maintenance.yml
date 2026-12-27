@@ -35,14 +35,7 @@ on:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
 
-permissions:
-  contents: write
-  packages: write
-  pull-requests: write
-  security-events: write
-  attestations: write
-  id-token: write
-  actions: read
+permissions: {}
 
 jobs:
   # ============================================
@@ -51,6 +44,14 @@ jobs:
   docker-build:
     name: Build Docker Image
     uses: bauer-group/automation-templates/.github/workflows/docker-build.yml@main
+    # What the template requests; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: write
+      packages: write
+      security-events: write
+      attestations: write
+      id-token: write
+      actions: read
     with:
       publish-to: 'ghcr'
       ghcr-image-name: 'my-maintained-app'
@@ -77,6 +78,9 @@ jobs:
     needs: docker-build
     if: github.event_name == 'pull_request'
     uses: bauer-group/automation-templates/.github/workflows/docker-maintenance-renovate.yml@main
+    permissions:
+      contents: write
+      pull-requests: write
     with:
       merge-method: 'squash'
       auto-approve: true

@@ -9,6 +9,8 @@ on:
     - cron: '0 2 * * 1'  # Weekly on Monday at 2 AM
   workflow_dispatch:
 
+permissions: {}
+
 jobs:
   # Define build matrix
   matrix-build:
@@ -32,6 +34,9 @@ jobs:
       fail-fast: false
     
     uses: bauer-group/automation-templates/.github/workflows/dotnet-desktop-build.yml@main
+    # What the template requests; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
     with:
       dotnet-version: ${{ matrix.dotnet }}
       configurations: '["${{ matrix.config }}"]'
@@ -53,6 +58,10 @@ jobs:
   test-report:
     needs: matrix-build
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write
+      actions: read
     if: always()
     
     steps:
@@ -63,7 +72,7 @@ jobs:
           path: test-results
       
       - name: Generate Test Report
-        uses: dorny/test-reporter@v1
+        uses: dorny/test-reporter@v3
         with:
           name: 'Test Results'
           path: 'test-results/**/*.trx'
@@ -74,6 +83,7 @@ jobs:
   performance-test:
     needs: matrix-build
     runs-on: windows-latest
+    permissions: {}
     
     steps:
       - name: Download Release x64 build

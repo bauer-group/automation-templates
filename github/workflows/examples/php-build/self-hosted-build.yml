@@ -45,10 +45,7 @@ on:
         type: string
         default: '8.2'
 
-# What the called workflows request; a called workflow can never hold more than its caller grants
-permissions:
-  contents: read
-  pull-requests: write
+permissions: {}
 
 jobs:
   # ============================================================================
@@ -58,6 +55,10 @@ jobs:
   # via workflow_dispatch input.
   build-dynamic:
     uses: bauer-group/automation-templates/.github/workflows/php-build.yml@main
+    # What the template requests; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       php-version: ${{ github.event.inputs.php-version || '8.2' }}
       run-tests: true
@@ -74,6 +75,9 @@ jobs:
   # Ideal for CI/CD pipelines with dedicated build infrastructure.
   build-self-hosted-linux:
     uses: bauer-group/automation-templates/.github/workflows/php-build.yml@main
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       php-version: '8.2'
       extensions: 'mbstring, xml, curl, zip, intl, gd, mysql, redis'
@@ -94,6 +98,9 @@ jobs:
   # Can access internal databases and services for integration tests.
   build-laravel:
     uses: bauer-group/automation-templates/.github/workflows/php-build.yml@main
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       php-version: '8.2'
       extensions: 'mbstring, xml, curl, zip, intl, gd, mysql, redis, pcntl'
@@ -114,6 +121,9 @@ jobs:
   # Includes framework-specific optimizations and caching.
   build-symfony:
     uses: bauer-group/automation-templates/.github/workflows/php-build.yml@main
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       php-version: '8.2'
       extensions: 'mbstring, xml, curl, zip, intl, gd, pdo_pgsql, redis, apcu'
@@ -134,6 +144,9 @@ jobs:
   # More CPU/RAM helps with extensive test suites and static analysis.
   build-high-performance:
     uses: bauer-group/automation-templates/.github/workflows/php-build.yml@main
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       php-version: '8.2'
       run-tests: true
@@ -155,6 +168,9 @@ jobs:
   # Requires Docker to be available on the self-hosted runner.
   build-with-docker:
     uses: bauer-group/automation-templates/.github/workflows/php-build.yml@main
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       php-version: '8.2'
       run-tests: true
@@ -172,6 +188,9 @@ jobs:
   # Self-hosted runners can access internal package servers.
   build-private-packages:
     uses: bauer-group/automation-templates/.github/workflows/php-build.yml@main
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       php-version: '8.2'
       run-tests: true
@@ -188,6 +207,9 @@ jobs:
   # Useful for libraries that need to support multiple PHP versions.
   build-matrix:
     uses: bauer-group/automation-templates/.github/workflows/php-build.yml@main
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       php-version: '8.1,8.2,8.3'
       enable-matrix: true
@@ -204,6 +226,9 @@ jobs:
   # Set PREFER_SELF_HOSTED=true in repository variables for self-hosted.
   build-with-fallback:
     uses: bauer-group/automation-templates/.github/workflows/php-build.yml@main
+    permissions:
+      contents: read
+      pull-requests: write
     with:
       php-version: '8.2'
       run-tests: true

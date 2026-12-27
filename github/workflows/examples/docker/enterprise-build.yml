@@ -30,15 +30,21 @@ on:
 env:
   APP_NAME: 'enterprise-app'
 
+permissions: {}
+
 jobs:
   compliance-check:
     name: Compliance Validation
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     outputs:
       approved: ${{ steps.compliance.outputs.approved }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Compliance Check
         id: compliance
@@ -130,6 +136,7 @@ jobs:
     needs: docker-build
     if: always()
     runs-on: ubuntu-latest
+    permissions: {}
     steps:
       - name: Generate Security Report
         env:

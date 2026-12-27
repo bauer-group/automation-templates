@@ -4,7 +4,8 @@
 
 name: Claude Code Review
 
-on:
+# Anyone can comment, but claude-code-action acts only for users with write access.
+on: # zizmor: ignore[dangerous-triggers]
   pull_request_review_comment:
     types: [created]
   pull_request_review:

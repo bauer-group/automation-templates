@@ -20,11 +20,16 @@ env:
   DEBIAN_FRONTEND: noninteractive
   BUILD_TYPE: "comprehensive"
 
+permissions: {}
+
 jobs:
   # Pre-flight checks
   pre-flight:
     name: 🔍 Pre-flight Checks
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
     
     outputs:
       should-build: ${{ steps.changes.outputs.code }}
@@ -35,6 +40,8 @@ jobs:
       - name: 🔍 Checkout Code
         uses: actions/checkout@v7
         with:
+          # paths-filter fetches the commit to compare with from here.
+          persist-credentials: true
           fetch-depth: 0
       
       - name: 🔍 Check for Code Changes
@@ -70,11 +77,14 @@ jobs:
     needs: pre-flight
     if: needs.pre-flight.outputs.should-build == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     
     steps:
       - name: 🔍 Checkout Code
         uses: actions/checkout@v7
         with:
+          persist-credentials: false
           fetch-depth: 0
       
       - name: 🛡️ Secret Detection
@@ -156,11 +166,14 @@ jobs:
             cxx: g++-13
     
     runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
     
     steps:
       - name: 🔍 Checkout Code
         uses: actions/checkout@v7
         with:
+          persist-credentials: false
           fetch-depth: 0
       
       - name: 🔧 Setup Compiler Environment
@@ -209,11 +222,15 @@ jobs:
     name: ⚡ Performance Benchmark
     needs: [pre-flight, build-matrix]
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     if: github.ref == 'refs/heads/main' || github.event_name == 'release'
     
     steps:
       - name: 🔍 Checkout Code
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       
       - name: ⚡ Build Optimized Version
         uses: bauer-group/automation-templates/.github/actions/makefile-build@main
@@ -253,11 +270,14 @@ jobs:
     needs: pre-flight
     if: needs.pre-flight.outputs.should-build == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     
     steps:
       - name: 🔍 Checkout Code
         uses: actions/checkout@v7
         with:
+          persist-credentials: false
           fetch-depth: 0
       
       - name: 📦 Install Analysis Tools
@@ -323,11 +343,15 @@ jobs:
     name: 📚 Generate Documentation
     needs: build-matrix
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     if: github.ref == 'refs/heads/main' || github.event_name == 'release'
     
     steps:
       - name: 🔍 Checkout Code
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       
       - name: 📚 Install Documentation Tools
         run: |
@@ -361,12 +385,15 @@ jobs:
     name: 🚀 Release Preparation
     needs: [pre-flight, build-matrix, code-quality, performance-benchmark]
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     if: github.event_name == 'release' || (github.ref == 'refs/heads/main' && needs.pre-flight.outputs.release-build == 'true')
     
     steps:
       - name: 🔍 Checkout Code
         uses: actions/checkout@v7
         with:
+          persist-credentials: false
           fetch-depth: 0
       
       - name: 🚀 Create Release Build
@@ -411,6 +438,7 @@ jobs:
     name: 📊 Build Summary
     needs: [pre-flight, security-compliance, build-matrix, code-quality, documentation, release-preparation]
     runs-on: ubuntu-latest
+    permissions: {}
     if: always()
     
     steps:

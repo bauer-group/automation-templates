@@ -36,10 +36,7 @@ on:
       - '.dockerignore'
   workflow_dispatch:
 
-permissions:
-  contents: write
-  packages: write
-  security-events: write
+permissions: {}
 
 jobs:
   # Build once, push to both registries
@@ -106,6 +103,7 @@ jobs:
     needs: docker-build
     if: always()
     runs-on: ubuntu-latest
+    permissions: {}
     steps:
       - name: Generate Summary
         env:

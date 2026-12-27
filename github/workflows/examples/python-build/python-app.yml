@@ -10,15 +10,17 @@ on:
     branches: [main, develop]
   workflow_dispatch:
 
-permissions:
-  contents: read
-  pull-requests: write    # required by modules-code-quality.yml
-  checks: write
+permissions: {}
 
 jobs:
   build:
     name: Build & Test Application
     uses: bauer-group/automation-templates/.github/workflows/python-build.yml@main
+    # What the template requests; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      pull-requests: write # required by modules-code-quality.yml
+      checks: write
     with:
       # Basic Configuration
       python-version: "3.12"
@@ -64,6 +66,7 @@ jobs:
     needs: build
     if: github.ref == 'refs/heads/develop' && github.event_name == 'push'
     runs-on: ubuntu-latest
+    permissions: {}
     environment:
       name: staging
       url: https://staging.example.com
@@ -81,6 +84,7 @@ jobs:
     needs: build
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
+    permissions: {}
     environment:
       name: production
       url: https://example.com

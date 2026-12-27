@@ -19,16 +19,21 @@ env:
   CXXFLAGS: "-O2 -g -Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2"
   LDFLAGS: "-Wl,-z,relro,-z,now"
 
+permissions: {}
+
 jobs:
   # Pre-build security scan
   security-scan:
     name: 🛡️ Pre-Build Security Scan
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     
     steps:
       - name: 🔍 Checkout Code
         uses: actions/checkout@v7
         with:
+          persist-credentials: false
           fetch-depth: 0  # Full history for better analysis
       
       - name: 🛡️ Gitleaks Secret Scan
@@ -51,6 +56,9 @@ jobs:
     name: 🔨 Secure Build & Test
     needs: security-scan
     uses: bauer-group/automation-templates/.github/workflows/makefile-build.yml@main
+    # What the template requests; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
     with:
       # Security-focused configuration
       config-file: 'default'
@@ -80,10 +88,14 @@ jobs:
     name: 🔍 Binary Security Analysis
     needs: secure-build
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     
     steps:
       - name: 🔍 Checkout Code
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       
       - name: 🔨 Build for Analysis
         uses: bauer-group/automation-templates/.github/actions/makefile-build@main
@@ -168,10 +180,14 @@ jobs:
   dependency-scan:
     name: 🔍 Dependency Vulnerability Scan
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     
     steps:
       - name: 🔍 Checkout Code
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       
       - name: 📦 Install Vulnerability Scanners
         run: |
@@ -215,10 +231,14 @@ jobs:
   license-compliance:
     name: 📋 License Compliance
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     
     steps:
       - name: 🔍 Checkout Code
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       
       - name: 📋 License Compliance Check
         uses: bauer-group/automation-templates/.github/actions/license-compliance@main
@@ -246,10 +266,14 @@ jobs:
   static-security-analysis:
     name: 🔍 Static Security Analysis
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     
     steps:
       - name: 🔍 Checkout Code
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       
       - name: 📦 Install Security Tools
         run: |
@@ -293,6 +317,7 @@ jobs:
     name: 📊 Security Summary
     needs: [security-scan, secure-build, binary-analysis, dependency-scan, license-compliance, static-security-analysis]
     runs-on: ubuntu-latest
+    permissions: {}
     if: always()
     
     steps:

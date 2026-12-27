@@ -4,7 +4,8 @@
 
 name: Claude Code Assistant (Multi-Trigger)
 
-on:
+# Anyone can comment, but claude-code-action acts only for users with write access.
+on: # zizmor: ignore[dangerous-triggers]
   issue_comment:
     types: [created]
   pull_request_review_comment:
@@ -14,12 +15,7 @@ on:
   pull_request_review:
     types: [submitted]
 
-# What the called workflows request; a called workflow can never hold more than its caller grants
-permissions:
-  contents: read
-  issues: write
-  pull-requests: write
-  id-token: write
+permissions: {}
 
 jobs:
   # General assistance with @claude
@@ -29,6 +25,12 @@ jobs:
       (github.event_name == 'issues' && contains(github.event.issue.body, '@claude'))
 
     uses: bauer-group/automation-templates/.github/workflows/claude-code.yml@main
+    # What the template requests; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+      id-token: write
     with:
       model: 'opus'
       trigger-phrase: '@claude'
@@ -44,6 +46,11 @@ jobs:
       (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude review'))
 
     uses: bauer-group/automation-templates/.github/workflows/claude-code.yml@main
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+      id-token: write
     with:
       model: 'opus'
       trigger-phrase: '@claude review'
@@ -60,6 +67,11 @@ jobs:
       (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude security'))
 
     uses: bauer-group/automation-templates/.github/workflows/claude-code.yml@main
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+      id-token: write
     with:
       model: 'opus'
       trigger-phrase: '@claude security'

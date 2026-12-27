@@ -52,14 +52,7 @@ on:
         type: string
         default: 'linux/amd64'
 
-# What the called workflows request; a called workflow can never hold more than its caller grants
-permissions:
-  contents: write
-  packages: write
-  security-events: write
-  attestations: write
-  id-token: write
-  actions: read
+permissions: {}
 
 jobs:
   # ============================================================================
@@ -69,6 +62,14 @@ jobs:
   # via workflow_dispatch input.
   build-dynamic:
     uses: bauer-group/automation-templates/.github/workflows/docker-build.yml@main
+    # What the template requests; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: write
+      packages: write
+      security-events: write
+      attestations: write
+      id-token: write
+      actions: read
     with:
       dockerfile-path: './Dockerfile'
       platforms: ${{ github.event.inputs.platforms || 'linux/amd64' }}
@@ -85,6 +86,13 @@ jobs:
   # Ideal for internal builds with access to private registries.
   build-self-hosted-linux:
     uses: bauer-group/automation-templates/.github/workflows/docker-build.yml@main
+    permissions:
+      contents: write
+      packages: write
+      security-events: write
+      attestations: write
+      id-token: write
+      actions: read
     with:
       dockerfile-path: './Dockerfile'
       platforms: 'linux/amd64'
@@ -103,6 +111,13 @@ jobs:
   # Self-hosted runners with QEMU can build for ARM without native hardware.
   build-multi-platform:
     uses: bauer-group/automation-templates/.github/workflows/docker-build.yml@main
+    permissions:
+      contents: write
+      packages: write
+      security-events: write
+      attestations: write
+      id-token: write
+      actions: read
     with:
       dockerfile-path: './Dockerfile'
       platforms: 'linux/amd64,linux/arm64'
@@ -120,6 +135,13 @@ jobs:
   # self-hosted runner's internal network.
   build-private-registry:
     uses: bauer-group/automation-templates/.github/workflows/docker-build.yml@main
+    permissions:
+      contents: write
+      packages: write
+      security-events: write
+      attestations: write
+      id-token: write
+      actions: read
     with:
       dockerfile-path: './Dockerfile'
       platforms: 'linux/amd64'
@@ -138,6 +160,13 @@ jobs:
   # More CPU/RAM helps with multi-stage builds and parallel operations.
   build-high-performance:
     uses: bauer-group/automation-templates/.github/workflows/docker-build.yml@main
+    permissions:
+      contents: write
+      packages: write
+      security-events: write
+      attestations: write
+      id-token: write
+      actions: read
     with:
       dockerfile-path: './Dockerfile'
       platforms: 'linux/amd64'
@@ -159,6 +188,13 @@ jobs:
   # Required for native Windows container images.
   build-windows-container:
     uses: bauer-group/automation-templates/.github/workflows/docker-build.yml@main
+    permissions:
+      contents: write
+      packages: write
+      security-events: write
+      attestations: write
+      id-token: write
+      actions: read
     with:
       dockerfile-path: './Dockerfile.windows'
       platforms: 'windows/amd64'
@@ -175,6 +211,13 @@ jobs:
   # Keeps signing keys within the self-hosted environment.
   build-with-signing:
     uses: bauer-group/automation-templates/.github/workflows/docker-build.yml@main
+    permissions:
+      contents: write
+      packages: write
+      security-events: write
+      attestations: write
+      id-token: write
+      actions: read
     with:
       dockerfile-path: './Dockerfile'
       platforms: 'linux/amd64'
@@ -196,6 +239,13 @@ jobs:
   # Set PREFER_SELF_HOSTED=true in repository variables for self-hosted.
   build-with-fallback:
     uses: bauer-group/automation-templates/.github/workflows/docker-build.yml@main
+    permissions:
+      contents: write
+      packages: write
+      security-events: write
+      attestations: write
+      id-token: write
+      actions: read
     with:
       dockerfile-path: './Dockerfile'
       platforms: 'linux/amd64'

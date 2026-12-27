@@ -7,10 +7,15 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions: {}
+
 jobs:
   # Build main WPF application
   build-wpf:
     uses: bauer-group/automation-templates/.github/workflows/dotnet-desktop-build.yml@main
+    # What the template requests; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
     with:
       dotnet-version: '8.0.x'
       configurations: '["Debug", "Release"]'
@@ -23,6 +28,8 @@ jobs:
   # Build Windows Forms utilities
   build-winforms:
     uses: bauer-group/automation-templates/.github/workflows/dotnet-desktop-build.yml@main
+    permissions:
+      contents: read
     with:
       dotnet-version: '8.0.x'
       configurations: '["Release"]'
@@ -35,6 +42,8 @@ jobs:
   # Build console tools
   build-console:
     uses: bauer-group/automation-templates/.github/workflows/dotnet-desktop-build.yml@main
+    permissions:
+      contents: read
     with:
       dotnet-version: '8.0.x'
       configurations: '["Release"]'
@@ -50,6 +59,8 @@ jobs:
   # Build MAUI Windows app
   build-maui:
     uses: bauer-group/automation-templates/.github/workflows/dotnet-desktop-build.yml@main
+    permissions:
+      contents: read
     with:
       dotnet-version: '8.0.x'
       configurations: '["Release"]'
@@ -64,10 +75,14 @@ jobs:
   create-installer:
     needs: [build-wpf, build-winforms, build-console, build-maui]
     runs-on: windows-latest
+    permissions:
+      contents: read
     
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       
       - name: Download all artifacts
         uses: actions/download-artifact@v8

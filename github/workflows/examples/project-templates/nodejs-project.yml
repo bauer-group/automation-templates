@@ -15,11 +15,15 @@ on:
         type: boolean
         default: false
 
+permissions: {}
+
 jobs:
   # Test the Node.js application
   test:
     name: Test Suite
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     strategy:
       matrix:
         node-version: [20, 22, 24]
@@ -27,6 +31,8 @@ jobs:
     steps:
       - name: 🚀 Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: 📦 Setup Node.js ${{ matrix.node-version }}
         uses: actions/setup-node@v6
@@ -132,12 +138,15 @@ jobs:
     if: needs.release.outputs.release-created == 'true'
     needs: release
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     
     steps:
       # Build the tagged release commit, so the published package matches the tag
       - name: 🚀 Checkout
         uses: actions/checkout@v7
         with:
+          persist-credentials: false
           ref: ${{ needs.release.outputs.tag-name }}
 
       - name: 📦 Setup Node.js
@@ -172,7 +181,10 @@ jobs:
 
       - name: 🚀 Publish to NPM
         if: inputs.npm-publish == true
-        run: npm publish --access public
+        # Trusted Publishing is better once the package exists: it is set up per package on
+        # npmjs.com, so the first version needs a token. Then drop NODE_AUTH_TOKEN and grant
+        # the job id-token: write.
+        run: npm publish --access public # zizmor: ignore[use-trusted-publishing]
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
@@ -199,6 +211,7 @@ jobs:
     if: always() && (github.event_name == 'push' && github.ref == 'refs/heads/main')
     needs: [test, security-scan, license-compliance, release, build-and-publish, artifacts]
     runs-on: ubuntu-latest
+    permissions: {}
     
     steps:
       - name: 📊 Generate Node.js Summary

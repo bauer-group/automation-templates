@@ -29,11 +29,7 @@ on:
         type: boolean
         default: false
 
-permissions:
-  contents: write
-  issues: write
-  pull-requests: write
-  packages: read # Required by modules-validate-compose to check internal/private images
+permissions: {}
 
 jobs:
   # ---------------------------------------------------------------------------
@@ -41,6 +37,10 @@ jobs:
   # ---------------------------------------------------------------------------
   validate-compose:
     uses: bauer-group/automation-templates/.github/workflows/modules-validate-compose.yml@main
+    # What the template requests; a called workflow can never hold more than its caller grants
+    permissions:
+      contents: read
+      packages: read # Check internal/private images
     with:
       compose-file: 'docker-compose.yml'
       # Provide dummy values for environment variables required by compose file
@@ -63,6 +63,8 @@ jobs:
   # ---------------------------------------------------------------------------
   validate-scripts:
     uses: bauer-group/automation-templates/.github/workflows/modules-validate-shellscript.yml@main
+    permissions:
+      contents: read
     with:
       scan-directory: '.'
       severity: 'warning'
@@ -77,6 +79,10 @@ jobs:
       needs.validate-compose.result == 'success' &&
       needs.validate-scripts.result == 'success'
     uses: bauer-group/automation-templates/.github/workflows/modules-semantic-release.yml@main
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
     with:
       target-branch: 'main'
       dry-run: false

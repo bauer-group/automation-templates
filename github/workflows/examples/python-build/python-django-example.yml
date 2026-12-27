@@ -14,13 +14,13 @@ env:
   PYTHON_version: "3.12"
   NODE_VERSION: "22"
 
-permissions:
-  contents: read
-  packages: write
+permissions: {}
 
 jobs:
   test:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     timeout-minutes: 30
 
     services:
@@ -51,6 +51,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Set up Python ${{ env.PYTHON_VERSION }}
         uses: actions/setup-python@v7
@@ -163,11 +165,16 @@ jobs:
   docker:
     needs: test
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     timeout-minutes: 20
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -208,6 +215,7 @@ jobs:
     if: github.ref == 'refs/heads/develop' && github.event_name == 'push'
     needs: [test, docker]
     runs-on: ubuntu-latest
+    permissions: {}
     environment:
       name: staging
       url: https://staging.example.com
@@ -232,6 +240,7 @@ jobs:
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     needs: [test, docker]
     runs-on: ubuntu-latest
+    permissions: {}
     environment:
       name: production
       url: https://example.com
