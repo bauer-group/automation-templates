@@ -9,7 +9,10 @@
 #   firmware/test_boot.py           test that runs in the simulator (pytest-embedded)
 #   firmware/keys/firmware.pub.pem  public key, committed. The private key is a secret
 #
-# A push to main and a pull request build, test and measure. Only a tag such as v1.4.0 signs.
+# A push to main and a pull request build, test and measure. Only a tag such as v1.4.0 signs and
+# makes the release with the signed files:
+#
+#   git tag v1.4.0 && git push origin v1.4.0
 name: "📟 Firmware"
 
 on:
@@ -62,3 +65,15 @@ jobs:
       signing-environment: firmware-release
     secrets:
       FIRMWARE_SIGNING_KEY_PEM: ${{ secrets.FIRMWARE_SIGNING_KEY_PEM }}
+
+  # Runs only if everything above is green, so no release has firmware without a test or a signature
+  publish:
+    needs: release
+    if: github.ref_type == 'tag'
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    uses: bauer-group/automation-templates/.github/workflows/firmware-release.yml@main
+    with:
+      tag: ${{ github.ref_name }}

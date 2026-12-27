@@ -58,23 +58,11 @@ Why the build comes before the publication: [Release Ordering](release-ordering.
 
 ## Signed Firmware in a Release
 
-**With a tag:** add this job to the workflow that signs, for example
-[`full.yml`](../../github/workflows/examples/esp32-build/full.yml) for ESP32 or
-[`mcuboot-signed.yml`](../../github/workflows/examples/zephyr-build/mcuboot-signed.yml) for Zephyr. These also run on `main` and
-for pull requests, so the job needs its `if:`.
-
-```yaml
-  publish:
-    needs: release                 # the job that signs: "release" for ESP32, "firmware" for Zephyr
-    if: github.ref_type == 'tag'
-    permissions:
-      contents: write
-      id-token: write
-      attestations: write
-    uses: bauer-group/automation-templates/.github/workflows/firmware-release.yml@main
-    with:
-      tag: ${{ github.ref_name }}
-```
+**With a tag:** two examples test, sign and release in one file:
+[`full.yml`](../../github/workflows/examples/esp32-build/full.yml) for ESP32 and
+[`mcuboot-signed.yml`](../../github/workflows/examples/zephyr-build/mcuboot-signed.yml) for Zephyr. If you have a workflow that
+signs already, copy the job `publish` from there. `needs:` must name the job that signs, and the job needs its `if:`, because
+these workflows also run on `main` and for pull requests.
 
 **With semantic-release:** give the job `firmware` of
 [`semantic-release.yml`](../../github/workflows/examples/firmware-release/semantic-release.yml) the inputs of the signed build
