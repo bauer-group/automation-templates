@@ -240,10 +240,10 @@ on:
         default: false
 
       provenance:
-        description: 'SLSA build provenance for the pushed image (false, true, or mode=max). Default false preserves the current single-manifest form; enabling it attaches an attestation manifest (opt-in).'
+        description: 'SLSA build provenance for the pushed image: false, mode=min or mode=max. Empty (default): mode=max in a public repository, otherwise mode=min. mode=max shows the complete Dockerfile and the values of build-args to everybody who can pull the image. Each value but false makes the image an index.'
         type: string
         required: false
-        default: 'false'
+        default: ''
 
       generate-vex:
         description: 'Generate an OpenVEX document from the Trivy scan report (requires security-scan=true with the trivy scanner). Default false.'
@@ -310,7 +310,7 @@ on:
       
       # Performance & Resource Configuration
       builder-driver:
-        description: 'Builder driver (docker, docker-container, kubernetes)'
+        description: 'Builder driver (docker, docker-container, kubernetes). docker needs provenance: false, unless the Docker daemon uses the containerd image store.'
         type: string
         required: false
         default: 'docker-container'
@@ -705,7 +705,9 @@ jobs:
           generate-sbom: ${{ inputs.generate-sbom }}
           sbom-format: ${{ inputs.sbom-format }}
           attest-sbom: ${{ inputs.attest-sbom }}
-          provenance: ${{ inputs.provenance }}
+          # mode=max contains the complete Dockerfile, and the image of a private repository can be
+          # public. Compared with 'public', so that an event without a repository gets mode=min
+          provenance: ${{ inputs.provenance || (github.event.repository.visibility == 'public' && 'mode=max' || 'mode=min') }}
           generate-vex: ${{ inputs.generate-vex }}
           builder-driver: ${{ inputs.builder-driver }}
           build-timeout: ${{ inputs.build-timeout }}

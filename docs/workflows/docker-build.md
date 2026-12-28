@@ -384,7 +384,7 @@ The Docker build action provides:
 | `sbom-format` | SBOM format: `'cyclonedx'`, `'spdx'` | `'cyclonedx'` |
 | `attest-sbom` | Create a GitHub (Sigstore) SBOM attestation for the pushed image digest. Requires `generate-sbom: true`; skipped when nothing is pushed | `false` |
 | `generate-vex` | Generate an OpenVEX document from the Trivy scan report (requires `security-scan: true` with the `trivy` scanner) | `false` |
-| `provenance` | SLSA build provenance for the pushed image: `'false'`, `'true'`, or `'mode=max'`. Enabling it attaches an attestation manifest | `'false'` |
+| `provenance` | SLSA build provenance for the pushed image: `'false'`, `'mode=min'` or `'mode=max'`. See [Build Provenance](#build-provenance) | `''`: `'mode=max'` in a public repository, otherwise `'mode=min'` |
 
 ### Docker Hub README Sync
 
@@ -400,7 +400,7 @@ The Docker build action provides:
 | `cache-enabled` | Enable build caching | `true` |
 | `cache-mode` | Cache mode: `'min'`, `'max'`, `'inline'` | `'max'` |
 | `free-disk-space` | Remove unused runner toolchains before building (GitHub-hosted Linux runners only; ignored on self-hosted runners) | `false` |
-| `builder-driver` | Builder driver: `'docker'`, `'docker-container'`, `'kubernetes'` | `'docker-container'` |
+| `builder-driver` | Builder driver: `'docker'`, `'docker-container'`, `'kubernetes'`. `'docker'` needs `provenance: 'false'`, unless the Docker daemon uses the containerd image store | `'docker-container'` |
 | `build-timeout` | Build timeout in minutes | `30` |
 
 #### Running out of disk space
@@ -650,20 +650,26 @@ for example `https://spdx.dev/Document/v2.3`.
 
 ### Build Provenance
 
-Attaches to the pushed image how it was built: source, commit, build arguments and base images.
+Attaches to the pushed image how it was built. On by default; how much it says depends on the repository:
 
-```yaml
-provenance: 'mode=max' # default: 'false'
-```
+| Value | Content | Default for |
+| --- | --- | --- |
+| `'mode=max'` | Source, commit, base images, **the complete Dockerfile with its comments, and the values of `build-args`** | Public repositories |
+| `'mode=min'` | Source, commit and base images | Private and internal repositories |
+| `'false'` | Nothing | - |
+
+`'true'` says as much as `'mode=max'`.
 
 ```bash
 docker buildx imagetools inspect <registry>/<image>:<tag> --format '{{json .Provenance}}'
 ```
 
-- The pushed image becomes an image index instead of a single manifest. Set `'false'` if you
-  depend on the exact single-manifest form.
-- With `mode=max` everybody who can pull the image can read the values of `build-args`. Never
-  pass a secret there; see [Build Secrets](#build-secrets).
+- Everybody who can pull the image can read it, also if the repository is private. Never pass a
+  secret in `build-args`; see [Build Secrets](#build-secrets).
+- The pushed image becomes an image index, also with a single platform. An image only for
+  `linux/amd64` can then no longer be pulled on a computer with another architecture, such as a
+  Mac with Apple silicon, without `--platform linux/amd64` ("no matching manifest"). Build both
+  platforms, or set `'false'` if you depend on the single manifest.
 
 [`demo-docker-build.yml`](../../.github/workflows/demo-docker-build.yml) publishes an image with both, checks it from
 outside and deletes it again. The commands are in [`demos/docker-build/`](../../demos/docker-build/README.md).
@@ -723,13 +729,13 @@ Verify the result:
 
 ```console
 $ docker buildx imagetools inspect ghcr.io/<owner>/<image>:<tag>
-MediaType: application/vnd.oci.image.index.v1+json   # manifest list
+MediaType: application/vnd.oci.image.index.v1+json
   Platform: linux/amd64
   Platform: linux/arm64
 ```
 
-A `vnd.oci.image.manifest.v1+json` media type with no `Platform:` lines means a
-single-platform image was published.
+Look at the `Platform:` lines, not at the media type: with [provenance](#build-provenance) an
+image with a single platform is an index too. The entries `unknown/unknown` are the provenance.
 
 > **Deprecated:** `multi-platform` is no longer required and is ignored. Before
 > this was fixed, omitting it silently narrowed `platforms` to `linux/amd64`, so

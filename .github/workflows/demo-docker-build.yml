@@ -54,7 +54,7 @@ jobs:
       # The findings of a demo do not belong in the Security tab of this repository
       security-scan: false
 
-      provenance: mode=max
+      # provenance is not set: this tests the default of a public repository
 
       cache-enabled: false
 
