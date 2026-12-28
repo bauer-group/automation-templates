@@ -1,5 +1,5 @@
 <!-- AUTO-GENERATED FILE. DO NOT EDIT. Edit docs/README.template.MD instead. -->
-<!-- Generated on 2026-12-27 19:28:04 UTC -->
+<!-- Generated on 2026-12-28 03:13:35 UTC -->
 
 # BAUER GROUP - Automation Templates
 
@@ -9,7 +9,7 @@ Enterprise-grade GitHub Actions automation repository providing comprehensive CI
 
 **Repository Information:**
 
-- **Version:** 12.2.0 (2026-12-27)
+- **Version:** 12.2.0 (2026-12-28)
 - **Repository:** [bauer-group/automation-templates](https://github.com/bauer-group/automation-templates)
 - **Branch:** main
 - **Architecture:** Modular, Reusable, Enterprise-Ready
@@ -240,6 +240,7 @@ jobs:
 │   │   ├── modules-validate-compose.md # Compose validation
 │   │   ├── modules-validate-dockerfile.md # Dockerfile validation (Hadolint)
 │   │   ├── modules-validate-shellscript.md # Shell validation
+│   │   ├── modules-vulnerability-scan.md # Vulnerability scan (Trivy, OSV-Scanner, Grype)
 │   │   ├── modules-zizmor-scan.md    # Workflow security scan (zizmor)
 │   │   ├── nodejs-build.md           # Node.js build system
 │   │   ├── php-build.md              # PHP build system
@@ -1011,6 +1012,7 @@ gh auth status --show-token
 
 #### 🔍 Validation Modules
 
+- [🛡️ **Vulnerability Scan**](docs/workflows/modules-vulnerability-scan.md) - Known vulnerabilities in dependencies and container images with Trivy, OSV-Scanner and Grype
 - [🔒 **Workflow Security Scan**](docs/workflows/modules-zizmor-scan.md) - Security check of workflows, actions and `dependabot.yml` with zizmor: one file per repository, rules and version maintained here for all
 - [🧪 **Backup Round-Trip Test**](docs/workflows/modules-backup-roundtrip-test.md) - Backup, delete, restore and verify real data of a compose stack before release, per compose variant (local, Traefik, Coolify), after an upgrade from the previous release, from an off-site S3 copy on a new host and for every job of a multi-job configuration
 - [🔍 **Docker Base Image Monitor**](docs/workflows/modules-docker-base-image-monitor.md) - Base image digest drift detection; digests stored once the release succeeded, failed releases retried, [operator recovery](docs/workflows/modules-docker-base-image-monitor.md#operator-recovery)
@@ -1137,5 +1139,5 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ---
 
-*Generated on 2026-12-27 19:28:04 UTC from [docs/README.template.MD](docs/README.template.MD)*
+*Generated on 2026-12-28 03:13:35 UTC from [docs/README.template.MD](docs/README.template.MD)*
 
