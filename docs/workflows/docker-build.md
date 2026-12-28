@@ -361,7 +361,7 @@ The Docker build action provides:
 | `github-token-secret-id` | Pass the workflow's own `GITHUB_TOKEN` to the build as a BuildKit secret with this id (e.g. `npm_token`), alongside `DOCKER_BUILD_SECRETS`. Replaces a PAT for GitHub Packages dependencies. The token is write-scoped - see [Build Secrets](#build-secrets) before mounting it | `''` |
 | `platforms` | Target platforms to build and push (comma-separated). Listing more than one produces a multi-arch manifest list | `'linux/amd64'` |
 | `multi-platform` | **Deprecated** - ignored. `platforms` alone decides what is built | `false` |
-| `checkout-fetch-depth` | Git history depth for the build checkout. `0` = full history (required for Dockerfile-version write-back and semver derivation); set `1` for a faster shallow checkout when neither is used | `0` |
+| `checkout-fetch-depth` | Git history depth for the build checkout. `1` = only the latest commit; set `0` if the build itself needs the history or tags, for example for `git describe`. Image tags and the Dockerfile-version write-back do not need it | `1` |
 | `checkout-lfs` | Fetch Git LFS objects on the build checkout; set `false` to skip LFS blobs for a faster checkout | `true` |
 
 ### Push Configuration
