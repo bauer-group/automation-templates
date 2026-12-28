@@ -49,7 +49,7 @@ jobs:
       test-command: test "$(git rev-parse --is-shallow-repository)" = true
 
       generate-sbom: true
-      attest-sbom: true
+      # attest-sbom is not set: this tests the default
 
       # The findings of a demo do not belong in the Security tab of this repository
       security-scan: false
