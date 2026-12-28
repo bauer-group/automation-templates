@@ -210,6 +210,7 @@ jobs:
 | **workflow-validation.yml** | PR/Push (Workflows, Actions, Beispiele, Markdown) | modules-validate-workflows | actionlint, Step-Tests, workflow-audit, Markdown-Links |
 | **workflow-security.yml** | PR/Push, Wöchentlich, Workflow Dispatch | modules-zizmor-scan | Sicherheitsprüfung der eigenen Workflows, Actions und Beispiele |
 | **demo-zizmor.yml** | PR/Push (Modul, Regeln, Demo), Wöchentlich, Workflow Dispatch | modules-zizmor-scan | Test des Moduls mit bekannten Funden und erwarteten Fehlern |
+| **demo-vulnerability-scan.yml** | PR/Push (Modul, Demo), Wöchentlich, Workflow Dispatch | modules-vulnerability-scan | Test des OSV-Scans mit bekannten Funden und erwarteten Abbrüchen |
 | **linter-update.yml** | Wöchentlich, Workflow Dispatch | tools/linter_update.py | Meldet neuere Releases von actionlint und zizmor als die verwendeten in je einem Issue |
 
 ### Reusable Workflows
@@ -224,6 +225,7 @@ jobs:
 | **fork-docker-build.yml** | workflow_call | Multi-Image Build, Trivy-Scan, GHCR (Fork-CI) | Linux |
 | **modules-auto-maintenance.yml** | workflow_call (Caller: `schedule`) | Base Images + Dependency-Updates mit Validierung und Rollback | Linux |
 | **modules-backup-roundtrip-test.yml** | workflow_call (Caller: `pull_request`, `push`, `workflow_dispatch`) | Backup → Löschen → Restore → Prüfen eines Compose-Stacks als Release-Gate | Linux |
+| **modules-vulnerability-scan.yml** | workflow_call (Caller: `pull_request`, `push`, `schedule`) | Schwachstellen in Abhängigkeiten und Container-Images mit Trivy, OSV-Scanner und Grype | Linux |
 | **modules-zizmor-scan.yml** | workflow_call (Caller: `pull_request`, `push`, `schedule`) | Sicherheitsprüfung von Workflows, Actions und `dependabot.yml` mit zentralen Regeln | Linux |
 | **docker-maintenance-dependabot.yml** | workflow_call (Caller: `pull_request`) | Dependabot-PRs nach grüner PR-CI mergen | Linux |
 | **modules-docker-base-image-monitor.yml** | workflow_call (Caller: `schedule`) | Digest-Überwachung, Release-Dispatch mit Bestätigung und Retries | Linux |
