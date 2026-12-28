@@ -157,6 +157,34 @@ check "file step passes only subject-path (provenance for the file)" "$(with_key
 
 lacks "deprecated actions/attest-sbom is gone" "$(cat "$ATTEST_ACTION")" "actions/attest-sbom@"
 
+# --- sbom-attest: the command in the summary ---------------------------------------
+
+echo "sbom-attest: verification command"
+
+# Without --predicate-type gh looks for a provenance, and without --signer-repo it expects a
+# workflow of the calling repository: the command found nothing although the image was signed.
+RESULT_STEP=$(step_block "$ATTEST_ACTION" result); require result "$RESULT_STEP"
+contains "the signer is the repository of the reusable workflow" "$RESULT_STEP" "SIGNER: \${{ job.workflow_repository || github.repository }}"
+run_body "$RESULT_STEP" > "$WORK/result.sh"
+printf '{"bomFormat":"CycloneDX","specVersion":"1.7"}' > "$WORK/cdx.json"
+printf '{"spdxVersion":"SPDX-2.3"}' > "$WORK/spdx.json"
+
+# summary <mode> <sbom>: the command in the summary
+summary() {
+  : > "$WORK/summary"
+  ATTESTATION_ID=1 MODE="$1" SBOM_PATH="$2" SBOM_FORMAT=x SUBJECT_NAME=ghcr.io/org/image SUBJECT_DIGEST="$DIGEST" \
+    SIGNER=org/templates GITHUB_REPOSITORY=org/app GITHUB_OUTPUT="$WORK/out" GITHUB_STEP_SUMMARY="$WORK/summary" \
+    bash -e -o pipefail "$WORK/result.sh" > "$WORK/log" 2>&1
+  VERIFY=$(sed -n 's/^Verify: `\(.*\)`$/\1/p' "$WORK/summary")
+}
+OCI="gh attestation verify oci://ghcr.io/org/image@$DIGEST --repo org/app"
+summary image "$WORK/cdx.json"
+check "CycloneDX" "$VERIFY" "$OCI --predicate-type https://cyclonedx.org/bom --signer-repo org/templates"
+summary image "$WORK/spdx.json"
+check "SPDX, with its version" "$VERIFY" "$OCI --predicate-type https://spdx.dev/Document/v2.3 --signer-repo org/templates"
+summary file "$WORK/cdx.json"
+check "file mode" "$VERIFY" "gh attestation verify $WORK/cdx.json --repo org/app --signer-repo org/templates"
+
 # --- docker-build: subject and gating ---------------------------------------------
 
 echo "docker-build: subject derivation and gating"

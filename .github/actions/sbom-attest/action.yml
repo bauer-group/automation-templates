@@ -8,12 +8,14 @@
 #          is the image digest and whose predicate is the SBOM - a signed statement
 #          "this image contains these components".
 #          Verify: gh attestation verify oci://<subject-name>@<digest> --repo <owner/repo>
+#                    --predicate-type <type of the SBOM> --signer-repo <repo of the workflow>
 #
 #   file   No subject given. Build provenance whose subject is the SBOM file
 #          itself - a signed statement "this file was produced by this workflow
 #          run". It says nothing about any image. Kept for callers that publish
 #          the SBOM as a release asset (e.g. the CRA release pipeline).
 #          Verify: gh attestation verify <sbom file> --repo <owner/repo>
+#                    --signer-repo <repo of the workflow>
 #
 # Until issue #104 the action only ever did the second, and called it an SBOM
 # attestation: it passed the SBOM to actions/attest-sbom as subject-path and never
@@ -170,17 +172,22 @@ runs:
         SBOM_FORMAT: ${{ inputs.sbom-format }}
         SUBJECT_NAME: ${{ inputs.subject-name }}
         SUBJECT_DIGEST: ${{ inputs.subject-digest }}
+        # The signature names the workflow of this job. In a reusable workflow that is not the caller
+        SIGNER: ${{ job.workflow_repository || github.repository }}
       run: |
         if [ -n "$ATTESTATION_ID" ]; then
           echo "attested=true" >> "$GITHUB_OUTPUT"
           if [ "$MODE" = "image" ]; then
             KIND="SBOM attestation for the image"
             SUBJECT="\`$SUBJECT_NAME@$SUBJECT_DIGEST\`"
-            VERIFY="gh attestation verify oci://$SUBJECT_NAME@$SUBJECT_DIGEST --repo $GITHUB_REPOSITORY"
+            # Without the type gh looks for a provenance and finds nothing. The types are those
+            # that actions/attest gives an SBOM
+            TYPE=$(jq -r 'if .spdxVersion then "https://spdx.dev/Document/v" + (.spdxVersion | ltrimstr("SPDX-")) else "https://cyclonedx.org/bom" end' "$SBOM_PATH")
+            VERIFY="gh attestation verify oci://$SUBJECT_NAME@$SUBJECT_DIGEST --repo $GITHUB_REPOSITORY --predicate-type $TYPE --signer-repo $SIGNER"
           else
             KIND="Build provenance for the SBOM file (not an attestation about any image)"
             SUBJECT="\`$SBOM_PATH\`"
-            VERIFY="gh attestation verify $SBOM_PATH --repo $GITHUB_REPOSITORY"
+            VERIFY="gh attestation verify $SBOM_PATH --repo $GITHUB_REPOSITORY --signer-repo $SIGNER"
           fi
           echo "✅ $KIND: $ATTESTATION_ID"
 

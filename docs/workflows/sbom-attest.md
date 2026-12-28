@@ -128,12 +128,20 @@ permissions:
 
 ```bash
 # image mode: verify the image, by tag or digest
-gh attestation verify oci://ghcr.io/org/image:1.2.3 --repo your-org/your-repo
+gh attestation verify oci://ghcr.io/org/image:1.2.3 --repo your-org/your-repo \
+  --predicate-type https://cyclonedx.org/bom --signer-repo your-org/your-repo
 
 # file mode: verify the downloaded SBOM file
 gh release download v1.0.0 --pattern 'sbom.cdx.json' --repo your-org/your-repo
-gh attestation verify sbom.cdx.json --repo your-org/your-repo
+gh attestation verify sbom.cdx.json --repo your-org/your-repo --signer-repo your-org/your-repo
 ```
+
+- `--predicate-type`: without it, `gh` looks for a provenance and does not find the SBOM. For an SPDX document the type is
+  `https://spdx.dev/Document/v` and the version from its `spdxVersion`, for example `https://spdx.dev/Document/v2.3`.
+- `--signer-repo`: the repository of the workflow that signs. For a reusable workflow that is not your repository, for example
+  `bauer-group/automation-templates` for `docker-build.yml`.
+
+The step summary of each run shows the complete command.
 
 ## Cosign vs. GitHub Attestation
 
