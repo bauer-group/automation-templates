@@ -4,6 +4,19 @@ All notable changes to this project are documented here. This file is maintained
 automatically by [semantic-release](https://github.com/semantic-release/semantic-release)
 on every release to `main`.
 
+## [12.2.1](https://github.com/bauer-group/automation-templates/compare/v12.2.0...v12.2.1) (2026-12-28)
+
+### 🐛 Bug Fixes
+
+* **security:** closed gaps in the result of the OSV scan ([6c1ac02](https://github.com/bauer-group/automation-templates/commit/6c1ac02d032c4a44dae97c7c3179aa5d04722ae9))
+* **security:** repaired the OSV scan of the vulnerability template ([62c29f8](https://github.com/bauer-group/automation-templates/commit/62c29f8b4795655a4d81a670e103ab29dfc97c8d))
+* **security:** simplified the argument check of the OSV scan ([29343a5](https://github.com/bauer-group/automation-templates/commit/29343a5f7c2239665a3b5f59511b7b305c8768a9))
+
+### 🔧 Maintenance
+
+* **ci:** updated osv-scanner-action to v2.8.1 ([#146](https://github.com/bauer-group/automation-templates/issues/146)) ([4eff66c](https://github.com/bauer-group/automation-templates/commit/4eff66cd85d63c223863e6301617c91a8b3673eb))
+* **ci:** updated the SonarQube scan action to v9.0.0 ([#145](https://github.com/bauer-group/automation-templates/issues/145)) ([a0202f7](https://github.com/bauer-group/automation-templates/commit/a0202f7b592dd01688460e7f2868aa4af2dc1839))
+
 ## [12.2.0](https://github.com/bauer-group/automation-templates/compare/v12.1.0...v12.2.0) (2026-12-27)
 
 ### 🚀 Features
