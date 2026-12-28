@@ -237,6 +237,7 @@ jobs:
 │   │   ├── modules-validate-compose.md # Compose validation
 │   │   ├── modules-validate-dockerfile.md # Dockerfile validation (Hadolint)
 │   │   ├── modules-validate-shellscript.md # Shell validation
+│   │   ├── modules-vulnerability-scan.md # Vulnerability scan (Trivy, OSV-Scanner, Grype)
 │   │   ├── modules-zizmor-scan.md    # Workflow security scan (zizmor)
 │   │   ├── nodejs-build.md           # Node.js build system
 │   │   ├── php-build.md              # PHP build system
@@ -1008,6 +1009,7 @@ gh auth status --show-token
 
 #### 🔍 Validation Modules
 
+- [🛡️ **Vulnerability Scan**](docs/workflows/modules-vulnerability-scan.md) - Known vulnerabilities in dependencies and container images with Trivy, OSV-Scanner and Grype
 - [🔒 **Workflow Security Scan**](docs/workflows/modules-zizmor-scan.md) - Security check of workflows, actions and `dependabot.yml` with zizmor: one file per repository, rules and version maintained here for all
 - [🧪 **Backup Round-Trip Test**](docs/workflows/modules-backup-roundtrip-test.md) - Backup, delete, restore and verify real data of a compose stack before release, per compose variant (local, Traefik, Coolify), after an upgrade from the previous release, from an off-site S3 copy on a new host and for every job of a multi-job configuration
 - [🔍 **Docker Base Image Monitor**](docs/workflows/modules-docker-base-image-monitor.md) - Base image digest drift detection; digests stored once the release succeeded, failed releases retried, [operator recovery](docs/workflows/modules-docker-base-image-monitor.md#operator-recovery)

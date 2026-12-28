@@ -88,12 +88,14 @@ with:
 ```
 
 **Ausgaben:**
-- `vulnerabilities-found`: Ob irgendeine Engine Schwachstellen gefunden hat
-- `trivy-result`: Trivy Ergebnis (pass/fail/skipped)
-- `osv-result`: OSV-Scanner Ergebnis (pass/fail/skipped)
+- `vulnerabilities-found`: Ob irgendeine Engine Schwachstellen gefunden hat (`true`/`false`; `unknown` = OSV-Scan abgebrochen oder nichts gescannt, also nicht sauber)
+- `trivy-result`: Trivy Ergebnis (pass/warning/fail/skipped)
+- `osv-result`: OSV-Scanner Ergebnis (pass/fail/error/skipped; `error` = Scan nicht fertig geworden, der Lauf ist rot; `skipped` = nicht gewählt oder keine Abhängigkeiten gefunden)
 - `container-result`: Container-Scan Ergebnis (pass/fail/skipped)
-- `security-score`: Kombinierte Sicherheitsbewertung (0-100)
+- `security-score`: Kombinierte Sicherheitsbewertung (0-100, 0 = nichts gescannt)
 - `scan-results`: Zusammenfassung der Ergebnisse
+
+**Docs:** [docs/workflows/modules-vulnerability-scan.md](../../docs/workflows/modules-vulnerability-scan.md) · **Demo:** [demo-vulnerability-scan.yml](./demo-vulnerability-scan.yml)
 
 ### 🐷 [TruffleHog Secret Scan](./modules-trufflehog-scan.yml)
 **Zweck:** Verified-first Secret-Scanning mit TruffleHog (800+ Detektoren mit Live-Verifizierung)

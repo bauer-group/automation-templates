@@ -346,6 +346,13 @@ jobs:
         shell: bash
         run: bash .github/actions/security-scan/tests/python-deps.test.sh
 
+      # The OSV job called an action that cannot run and reported that as "vulnerabilities
+      # found". Pins finding, broken scan and nothing to scan as three different results,
+      # what the summary makes of them, and that both parts of the action have one version.
+      - name: "🧪 vulnerability-scan: an OSV scan that broke off is neither clean nor a finding"
+        shell: bash
+        run: bash .github/workflows/tests/vulnerability-scan-osv.test.sh
+
       # Ubuntu 26.04 runners ship uutils date, which a GNU-or-BSD check could not
       # place: the security policy step of every release failed on `date -v`.
       # Pins a next review date that needs only -u and +FORMAT, and a numeric

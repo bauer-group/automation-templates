@@ -1,7 +1,8 @@
 # 📟 Firmware Demos
 
 > [`zizmor/`](zizmor/README.md) is not about firmware: it holds small workflows that test the
-> [workflow security scan](../docs/workflows/modules-zizmor-scan.md).
+> [workflow security scan](../docs/workflows/modules-zizmor-scan.md). [`vulnerability-scan/`](vulnerability-scan/README.md)
+> holds lockfiles for the [vulnerability scan](../docs/workflows/modules-vulnerability-scan.md).
 
 One small project per firmware template. They do two jobs:
 
