@@ -383,8 +383,8 @@ The Docker build action provides:
 | `generate-sbom` | Generate Software Bill of Materials | `false` |
 | `sbom-format` | SBOM format: `'cyclonedx'`, `'spdx'` | `'cyclonedx'` |
 | `attest-sbom` | Create a GitHub (Sigstore) SBOM attestation for the pushed image digest. Requires `generate-sbom: true`; skipped when nothing is pushed | `false` |
-| `provenance` | SLSA build provenance for the pushed image: `'false'`, `'true'`, or `'mode=max'`. Enabling it attaches an attestation manifest | `'false'` |
 | `generate-vex` | Generate an OpenVEX document from the Trivy scan report (requires `security-scan: true` with the `trivy` scanner) | `false` |
+| `provenance` | SLSA build provenance for the pushed image: `'false'`, `'true'`, or `'mode=max'`. Enabling it attaches an attestation manifest | `'false'` |
 
 ### Docker Hub README Sync
 
@@ -621,15 +621,13 @@ generate-sbom: true
 sbom-format: 'cyclonedx'  # or 'spdx'
 ```
 
-### SBOM Attestation & Build Provenance (opt-in)
+### SBOM Attestation
 
-Create a cryptographic, verifiable trail for the published image. Both default to
-today's behaviour (off) and require no changes for existing callers:
+Signs the SBOM for the pushed image, so that everybody can check who built the image and what is in it:
 
 ```yaml
 generate-sbom: true
-attest-sbom: true      # Sigstore-signed SBOM attestation for the pushed image digest
-provenance: 'mode=max' # SLSA build provenance attached to the pushed image
+attest-sbom: true      # default: false
 ```
 
 The workflow already requests `attestations: write` and `id-token: write`; a caller
@@ -639,15 +637,36 @@ is only created when the run pushes; a build without a push logs a notice instea
 Verify with:
 
 ```bash
-gh attestation verify oci://<registry>/<image>:<tag> --repo <owner>/<repo>
+gh attestation verify oci://<registry>/<image>:<tag> --repo <owner>/<repo> \
+  --predicate-type https://cyclonedx.org/bom \
+  --signer-workflow bauer-group/automation-templates/.github/workflows/docker-build.yml
 ```
+
+With `sbom-format: 'spdx'` the type is `https://spdx.dev/Document/v` and the version from `spdxVersion` in the SBOM,
+for example `https://spdx.dev/Document/v2.3`.
 
 > **Note:** for a multi-platform build the SBOM is generated from the image loaded on
 > the runner, i.e. the runner's platform, and attested for the pushed index digest.
 
-> **Note:** `provenance` attaches an attestation manifest, which changes the pushed
-> image from a single manifest to an image index. Leave it `'false'` (default) if you
-> depend on the exact single-manifest form.
+### Build Provenance
+
+Attaches to the pushed image how it was built: source, commit, build arguments and base images.
+
+```yaml
+provenance: 'mode=max' # default: 'false'
+```
+
+```bash
+docker buildx imagetools inspect <registry>/<image>:<tag> --format '{{json .Provenance}}'
+```
+
+- The pushed image becomes an image index instead of a single manifest. Set `'false'` if you
+  depend on the exact single-manifest form.
+- With `mode=max` everybody who can pull the image can read the values of `build-args`. Never
+  pass a secret there; see [Build Secrets](#build-secrets).
+
+[`demo-docker-build.yml`](../../.github/workflows/demo-docker-build.yml) publishes an image with both, checks it from
+outside and deletes it again. The commands are in [`demos/docker-build/`](../../demos/docker-build/README.md).
 
 ### OpenVEX Document (opt-in)
 
