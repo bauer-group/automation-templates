@@ -104,7 +104,7 @@ billed to the organization".
 #### 🐳 [docker-build.yml](./docker-build.yml) - Docker Build & Publish
 **Zweck:** Multi-Platform Docker Build mit Security-Scan, SBOM und Push nach GHCR und/oder Docker Hub (Composite Action [`docker-build`](../actions/docker-build/action.yml))  
 **Features:** Trivy/Grype-Gate vor dem Push, Cosign, SBOM-Attestation, Dockerfile-Version-Write-back mit Retry, `free-disk-space` für große Images (nur GitHub-hosted Runner)  
-**Docs:** [docs/workflows/docker-build.md](../../docs/workflows/docker-build.md) · **Beispiele:** [examples/docker/](../../github/workflows/examples/docker/README.md)
+**Docs:** [docs/workflows/docker-build.md](../../docs/workflows/docker-build.md) · **Demo:** [demo-docker-build.yml](./demo-docker-build.yml) · **Beispiele:** [examples/docker/](../../github/workflows/examples/docker/README.md)
 
 ### Container-Wartung & Release-Gate
 
@@ -210,6 +210,7 @@ jobs:
 | **workflow-validation.yml** | PR/Push (Workflows, Actions, Beispiele, Markdown) | modules-validate-workflows | actionlint, Step-Tests, workflow-audit, Markdown-Links |
 | **workflow-security.yml** | PR/Push, Wöchentlich, Workflow Dispatch | modules-zizmor-scan | Sicherheitsprüfung der eigenen Workflows, Actions und Beispiele |
 | **demo-zizmor.yml** | PR/Push (Modul, Regeln, Demo), Wöchentlich, Workflow Dispatch | modules-zizmor-scan | Test des Moduls mit bekannten Funden und erwarteten Fehlern |
+| **demo-docker-build.yml** | Push (Workflow, Actions, Demo), Workflow Dispatch | docker-build | Baut und veröffentlicht ein Test-Image, prüft Plattformen, Herkunftsnachweis und Signatur, löscht es wieder |
 | **demo-vulnerability-scan.yml** | PR/Push (Modul, Demo), Wöchentlich, Workflow Dispatch | modules-vulnerability-scan | Test des OSV-Scans mit bekannten Funden und erwarteten Abbrüchen |
 | **linter-update.yml** | Wöchentlich, Workflow Dispatch | tools/linter_update.py | Meldet neuere Releases von actionlint und zizmor als die verwendeten in je einem Issue |
 

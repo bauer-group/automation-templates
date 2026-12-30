@@ -1,0 +1,161 @@
+# Builds demos/docker-build with docker-build.yml, publishes it, and checks the published image
+# from outside: platforms, provenance, and the signature of the SBOM.
+#
+# As an example for an own workflow, see docs/workflows/docker-build.md.
+name: "🐳 Demo Docker Build"
+
+on:
+  # No pull_request: one from a fork cannot push. No schedule: each run adds an entry to the
+  # public log of Sigstore, which cannot be deleted.
+  push:
+    branches: [main, 'docker-build/**']
+    paths:
+      - '.github/workflows/demo-docker-build.yml'
+      - '.github/workflows/docker-build.yml'
+      # docker-build.yml takes the actions from @main, so a run on another branch does not
+      # test a change of them. The run after the merge does
+      - '.github/actions/docker-build/**'
+      - '.github/actions/sbom-attest/**'
+      - 'demos/docker-build/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: "🐳 Build"
+    # What docker-build.yml requests
+    permissions:
+      contents: write
+      packages: write
+      security-events: write
+      attestations: write
+      id-token: write
+      actions: read
+    uses: ./.github/workflows/docker-build.yml
+    with:
+      docker-context: demos/docker-build
+      dockerfile-path: demos/docker-build/Dockerfile
+      # A package for each run, so that runs do not delete each other's image
+      ghcr-image-name: ${{ github.repository }}/demo-docker-build-${{ github.run_id }}
+      platforms: linux/amd64,linux/arm64
+      auto-tags: false
+      image-tags: type=raw,value=demo
+      build-args: DEMO_VERSION=1.4.${{ github.run_number }}
+
+      checkout-fetch-depth: 1
+      run-tests: true
+      test-command: test "$(git rev-parse --is-shallow-repository)" = true
+
+      generate-sbom: true
+      attest-sbom: true
+
+      # The findings of a demo do not belong in the Security tab of this repository
+      security-scan: false
+
+      provenance: mode=max
+
+      cache-enabled: false
+
+  verify:
+    name: "🔍 Verify Published Image"
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: read
+      attestations: read
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}/demo-docker-build-${{ github.run_id }}
+      DIGEST: ${{ needs.build.outputs.image-digest }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: "🔐 Log in to GHCR"
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: "🔍 Platforms and Provenance"
+        shell: bash
+        env:
+          VERSION: 1.4.${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error title=Verify::$1"; exit 1; }
+
+          PUBLISHED=$(docker buildx imagetools inspect "$IMAGE:demo" --format '{{json .Manifest}}' | jq -r .digest) ||
+            fail "$IMAGE:demo cannot be read. Each run deletes its package at the end, so use 'Re-run all jobs' and not 'Re-run failed jobs'"
+          [ "$PUBLISHED" = "$DIGEST" ] || fail "the tag is $PUBLISHED, but the workflow reports '$DIGEST'"
+
+          docker buildx imagetools inspect --raw "$IMAGE@$DIGEST" > index.json
+          jq . index.json
+          # Each platform has one provenance entry that names its digest
+          jq -e '
+            [.manifests[] | select(.platform.architecture != "unknown")] as $images
+            | [.manifests[] | select(.annotations."vnd.docker.reference.type" == "attestation-manifest")] as $proofs
+            | ([$images[].platform | "\(.os)/\(.architecture)"] | sort) == ["linux/amd64", "linux/arm64"]
+              and ([$images[].digest] | sort) == ([$proofs[].annotations."vnd.docker.reference.digest"] | sort)
+          ' index.json || fail "not both platforms with a provenance"
+
+          docker buildx imagetools inspect "$IMAGE@$DIGEST" --format '{{json .Provenance}}' > provenance.json
+          jq -c 'map_values(keys)' provenance.json
+          for PLATFORM in linux/amd64 linux/arm64; do
+            jq -e --arg platform "$PLATFORM" --arg version "$VERSION" \
+              '.[$platform] | [.. | strings] | index($version) != null' provenance.json ||
+              fail "the provenance of $PLATFORM does not name the build argument $VERSION"
+          done
+
+          [ "$(docker run --rm "$IMAGE@$DIGEST")" = "demo $VERSION" ] || fail "the image does not print demo $VERSION"
+
+      - name: "🔏 Signature of the SBOM"
+        shell: bash
+        env:
+          ATTESTED: ${{ needs.build.outputs.sbom-attested }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error title=Verify::$1"; exit 1; }
+          [ "$ATTESTED" = true ] || fail "sbom-attested is '$ATTESTED'"
+
+          verify() {
+            gh attestation verify "oci://$IMAGE@$1" --repo "$GITHUB_REPOSITORY" \
+              --predicate-type https://cyclonedx.org/bom \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/docker-build.yml"
+          }
+          verify "$DIGEST" || fail "no valid signature for the image"
+
+          # A check that has never been red proves nothing
+          OTHER=$(docker buildx imagetools inspect --raw "$IMAGE@$DIGEST" | jq -r '.manifests[0].digest')
+          if OUTPUT=$(verify "$OTHER" 2>&1); then fail "a digest without a signature was accepted"; fi
+          echo "$OUTPUT"
+          grep -qi 'no attestations found\|HTTP 404' <<< "$OUTPUT" || fail "rejected for another reason than a missing signature"
+
+  clean-up:
+    name: "🧹 Delete Package"
+    needs: [build, verify]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      packages: write
+    steps:
+      - name: "🧹 Delete the Package of This Run"
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OWNER: ${{ github.repository_owner }}
+          REPOSITORY: ${{ github.event.repository.name }}
+          PACKAGE: demo-docker-build-${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          if OUTPUT=$(gh api --method DELETE "orgs/$OWNER/packages/container/$REPOSITORY%2F$PACKAGE" 2>&1); then
+            echo "Deleted $PACKAGE"
+          elif grep -q 'HTTP 404' <<< "$OUTPUT"; then
+            echo "$PACKAGE was not published"
+          else
+            echo "::error title=Clean up::$PACKAGE was not deleted: $OUTPUT"
+            exit 1
+          fi
