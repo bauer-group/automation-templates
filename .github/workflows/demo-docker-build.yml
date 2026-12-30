@@ -44,7 +44,7 @@ jobs:
       image-tags: type=raw,value=demo
       build-args: DEMO_VERSION=1.4.${{ github.run_number }}
 
-      checkout-fetch-depth: 1
+      # checkout-fetch-depth is not set: this tests the default
       run-tests: true
       test-command: test "$(git rev-parse --is-shallow-repository)" = true
 
