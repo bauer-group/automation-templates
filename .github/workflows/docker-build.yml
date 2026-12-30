@@ -234,10 +234,10 @@ on:
         default: 'cyclonedx'
 
       attest-sbom:
-        description: 'Create a GitHub (Sigstore) SBOM attestation for the pushed image digest. Requires generate-sbom=true; skipped when nothing is pushed. Default false.'
+        description: 'Create a GitHub (Sigstore) SBOM attestation for the pushed image digest. Takes effect with generate-sbom=true; skipped when nothing is pushed. Default true.'
         type: boolean
         required: false
-        default: false
+        default: true
 
       provenance:
         description: 'SLSA build provenance for the pushed image: false, mode=min or mode=max. Empty (default): mode=max in a public repository, otherwise mode=min. mode=max shows the complete Dockerfile and the values of build-args to everybody who can pull the image. Each value but false makes the image an index.'
@@ -423,7 +423,7 @@ permissions:
   contents: write        # For committing Dockerfile version updates
   packages: write        # For pushing to GHCR
   security-events: write # For uploading SARIF reports to GitHub Security
-  attestations: write    # For SBOM attestation (opt-in via attest-sbom; no effect otherwise)
+  attestations: write    # For SBOM attestation (attest-sbom)
   id-token: write        # OIDC token required by Sigstore-based SBOM attestation
   actions: read          # upload-sarif reads this workflow run (GET /actions/runs/{id}) - private repos only allow it with this scope
 

@@ -382,7 +382,7 @@ The Docker build action provides:
 | `sign-image` | Sign image with Cosign | `false` |
 | `generate-sbom` | Generate Software Bill of Materials | `false` |
 | `sbom-format` | SBOM format: `'cyclonedx'`, `'spdx'` | `'cyclonedx'` |
-| `attest-sbom` | Create a GitHub (Sigstore) SBOM attestation for the pushed image digest. Requires `generate-sbom: true`; skipped when nothing is pushed | `false` |
+| `attest-sbom` | Create a GitHub (Sigstore) SBOM attestation for the pushed image digest. Takes effect with `generate-sbom: true`; skipped when nothing is pushed | `true` |
 | `generate-vex` | Generate an OpenVEX document from the Trivy scan report (requires `security-scan: true` with the `trivy` scanner) | `false` |
 | `provenance` | SLSA build provenance for the pushed image: `'false'`, `'mode=min'` or `'mode=max'`. See [Build Provenance](#build-provenance) | `''`: `'mode=max'` in a public repository, otherwise `'mode=min'` |
 
@@ -623,11 +623,12 @@ sbom-format: 'cyclonedx'  # or 'spdx'
 
 ### SBOM Attestation
 
-Signs the SBOM for the pushed image, so that everybody can check who built the image and what is in it:
+Signs the SBOM for the pushed image, so that everybody can check who built the image and what is in it.
+On by default for each build with an SBOM:
 
 ```yaml
 generate-sbom: true
-attest-sbom: true      # default: false
+attest-sbom: true      # default; false switches it off
 ```
 
 The workflow already requests `attestations: write` and `id-token: write`; a caller
