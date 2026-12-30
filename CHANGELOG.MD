@@ -4,6 +4,33 @@ All notable changes to this project are documented here. This file is maintained
 automatically by [semantic-release](https://github.com/semantic-release/semantic-release)
 on every release to `main`.
 
+## [13.0.0](https://github.com/bauer-group/automation-templates/compare/v12.2.1...v13.0.0) (2026-12-30)
+
+### ⚠ BREAKING CHANGES
+
+* **docker-build:** attest-sbom defaults to true instead of false. Builds
+  with generate-sbom: true sign the SBOM on push. Set attest-sbom: false
+  to switch it off.
+* **docker-build:** checkout-fetch-depth defaults to 1 instead of 0. Set
+  checkout-fetch-depth: 0 if the build needs the git history or tags.
+* **docker-build:** provenance is on by default, so the pushed image is an
+  index. An image for one platform can no longer be pulled on another
+  architecture without --platform. Set provenance: 'false' to keep a
+  single manifest.
+
+### 🚀 Features
+
+* **docker-build:** attached build provenance by default ([9208aff](https://github.com/bauer-group/automation-templates/commit/9208aff01101a55eb2f6cd7defce00428b19706d))
+* **docker-build:** signed the SBOM of pushed images by default ([8c7cbf0](https://github.com/bauer-group/automation-templates/commit/8c7cbf0d2dab573658060b297149cb4078bf843a))
+
+### 🐛 Bug Fixes
+
+* **sbom-attest:** named a command that finds the signature ([55b21bb](https://github.com/bauer-group/automation-templates/commit/55b21bbb259adf407badcc1b17fa9c887d1cba75))
+
+### ⚡ Performance
+
+* **docker-build:** defaulted the checkout to the latest commit ([66977d5](https://github.com/bauer-group/automation-templates/commit/66977d561c04266c6680035bc5b83b3a5d75c381))
+
 ## [12.2.1](https://github.com/bauer-group/automation-templates/compare/v12.2.0...v12.2.1) (2026-12-28)
 
 ### 🐛 Bug Fixes
